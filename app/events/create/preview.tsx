@@ -30,10 +30,9 @@ import {
 import { EventLocationPreviewMap } from '@/components/events/EventPreviewMiniMap';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
 import { RequireCreateAccess } from '@/components/identity/RequireCreateAccess';
+import { isCreatorEditableEvent } from '@/utils/suggestion-history';
 
 const isRemoteUrl = (url?: string | null) => !!url && /^https?:\/\//i.test(url);
-
-const EDITABLE_EVENT_STATUSES = new Set(['draft', 'refused']);
 
 function CreateEventPreviewInner() {
   const router = useRouter();
@@ -207,11 +206,10 @@ function CreateEventPreviewInner() {
       if (edit) {
         try {
           const currentEvt = await EventsService.getById(edit);
-          const currentStatus = currentEvt?.status;
-          if (!currentStatus || !EDITABLE_EVENT_STATUSES.has(currentStatus)) {
+          if (!isCreatorEditableEvent(currentEvt?.status, currentEvt?.submission_source)) {
             Alert.alert(
               'Édition indisponible',
-              'Seuls les brouillons et les événements refusés peuvent être soumis à nouveau.'
+              'Seuls les brouillons, les suggestions en validation et les événements refusés peuvent être soumis à nouveau.'
             );
             return;
           }

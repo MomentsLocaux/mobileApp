@@ -10,6 +10,7 @@ import { HomeLumiaProposals } from '@/components/home/HomeLumiaProposals';
 import { LocalPulseCard } from '@/components/home/LocalPulseCard';
 import { NearbyMomentsSection } from '@/components/home/NearbyMomentsSection';
 import { NextMomentCard } from '@/components/home/NextMomentCard';
+import { PendingSuggestionAccess } from '@/components/home/PendingSuggestionAccess';
 import { SocialSignalCard } from '@/components/home/SocialSignalCard';
 import { AdCard } from '@/components/ads/AdCard';
 import { EmptyState } from '@/components/ui';
@@ -78,6 +79,7 @@ export default function HomeScreen() {
               onOpenAgenda={feed.openAgenda}
             />
           ) : null}
+          <PendingSuggestionAccess />
           {!feed.browseCenter ? <EmptyState
             icon={LocationGlyph}
             title={feed.locationLoading ? 'Choisis ton point de départ' : 'Où as-tu envie de sortir ?'}

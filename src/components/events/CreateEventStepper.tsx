@@ -347,7 +347,7 @@ export const CreateEventStepper = () => {
                     'Édition indisponible',
                     result.reason === 'missing'
                         ? 'Événement introuvable.'
-                        : 'Seuls les brouillons et les événements refusés peuvent être modifiés depuis l’app.',
+                        : 'Seuls les brouillons, les suggestions en validation et les événements refusés peuvent être modifiés.',
                     [{ text: 'OK', onPress: () => router.replace(`/events/${edit}` as any) }],
                 );
                 return;

@@ -87,6 +87,15 @@ export function isCommunitySuggestedEvent(source?: string | null): boolean {
   return source === 'community_suggest';
 }
 
+/** Draft and refused rows stay editable. A suggestion still in validation does too. */
+export function isCreatorEditableEvent(
+  status?: string | null,
+  submissionSource?: string | null,
+): boolean {
+  if (status === 'draft' || status === 'refused') return true;
+  return status === 'pending' && isCommunitySuggestedEvent(submissionSource);
+}
+
 export function labelForSuggestionKind(kind: SuggestionKind): string {
   if (kind === 'event_suggest') return 'Événement suggéré';
   if (kind === 'field_correction') return 'Correction';
@@ -143,7 +152,7 @@ export function eventSuggestToHistoryItem(event: SuggestionEventInput): Suggesti
   const meta = needsChanges
     ? { label: 'Correctifs demandés', tone: 'pending' as const }
     : eventModerationStatusMeta(status);
-  const editable = status === 'draft' || status === 'refused';
+  const editable = isCreatorEditableEvent(status, event.submission_source);
   const place = event.city || event.address || null;
   return {
     id: `event:${event.id}`,

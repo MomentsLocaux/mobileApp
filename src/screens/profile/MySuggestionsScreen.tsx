@@ -251,6 +251,9 @@ export default function MySuggestionsScreen() {
                       <Text style={styles.noteText}>{item.reviewNote}</Text>
                     </View>
                   ) : null}
+                  {item.href?.startsWith('/events/create?edit=') ? (
+                    <Text style={styles.editHint}>Modifier</Text>
+                  ) : null}
                   {item.createdAt ? (
                     <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
                   ) : null}
@@ -337,6 +340,11 @@ const styles = StyleSheet.create({
   metaText: {
     ...typography.bodySmall,
     color: colors.brand.textSecondary,
+  },
+  editHint: {
+    ...typography.bodySmall,
+    color: colors.brand.secondary,
+    fontWeight: '700',
   },
   dateText: {
     ...typography.caption,

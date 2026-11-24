@@ -6,6 +6,7 @@ import {
   eventSuggestToHistoryItem,
   filterSuggestionHistory,
   isCommunitySuggestedEvent,
+  isCreatorEditableEvent,
   isSuggestionHistoryCacheFresh,
   mergeSuggestionHistory,
 } from './suggestion-history';
@@ -32,6 +33,21 @@ test('suggested event maps status, place and edit href for refused rows', () => 
   assert.equal(item.subtitle, 'Lyon');
   assert.equal(item.href, '/events/create?edit=e1');
   assert.equal(item.reviewNote, 'Lieu trop vague');
+});
+
+test('a suggestion still in validation opens the editor', () => {
+  assert.equal(isCreatorEditableEvent('pending', 'community_suggest'), true);
+  assert.equal(isCreatorEditableEvent('pending', 'organizer_create'), false);
+  assert.equal(isCreatorEditableEvent('published', 'community_suggest'), false);
+  const item = eventSuggestToHistoryItem({
+    id: 'e-pending',
+    title: 'Atelier',
+    status: 'pending',
+    created_at: '2026-09-02T10:00:00.000Z',
+    submission_source: 'community_suggest',
+  });
+  assert.equal(item.statusLabel, 'En validation');
+  assert.equal(item.href, '/events/create?edit=e-pending');
 });
 
 test('published suggested event opens the public fiche', () => {

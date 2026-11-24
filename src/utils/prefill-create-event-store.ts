@@ -3,9 +3,8 @@ import { useCreateEventStore } from '@/hooks/useCreateEventStore';
 import { deriveScheduleStateFromEvent } from '@/utils/event-schedule';
 import { isEventSubmissionSource } from '@/types/event-submission';
 import { withoutNeedsChangesTag } from '@/constants/moderation-tags';
+import { isCreatorEditableEvent } from '@/utils/suggestion-history';
 import type { EventWithCreator } from '@/types/database';
-
-export const EDITABLE_EVENT_STATUSES = new Set(['draft', 'refused']);
 
 const extractStoragePath = (url: string | null | undefined) => {
   if (!url) return '';
@@ -19,7 +18,7 @@ export async function prefillCreateEventStore(
 ): Promise<{ ok: true; event: EventWithCreator } | { ok: false; reason: 'missing' | 'not_editable' }> {
   const evt = await EventsService.getById(eventId);
   if (!evt) return { ok: false, reason: 'missing' };
-  if (!EDITABLE_EVENT_STATUSES.has(evt.status || '')) {
+  if (!isCreatorEditableEvent(evt.status, evt.submission_source)) {
     return { ok: false, reason: 'not_editable' };
   }
 

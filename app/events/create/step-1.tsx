@@ -32,8 +32,7 @@ import {
   deriveScheduleStateFromEvent,
   isSameDayRange,
 } from '@/utils/event-schedule';
-
-const EDITABLE_EVENT_STATUSES = new Set(['draft', 'refused']);
+import { isCreatorEditableEvent } from '@/utils/suggestion-history';
 
 function CreateEventStep1Inner() {
   const router = useRouter();
@@ -114,10 +113,10 @@ function CreateEventStep1Inner() {
       try {
         const evt = await EventsService.getById(edit);
         if (!evt) return;
-        if (!EDITABLE_EVENT_STATUSES.has(evt.status || '')) {
+        if (!isCreatorEditableEvent(evt.status, evt.submission_source)) {
           Alert.alert(
             'Édition indisponible',
-            'Seuls les brouillons et les événements refusés peuvent être modifiés depuis l’app.',
+            'Seuls les brouillons, les suggestions en validation et les événements refusés peuvent être modifiés.',
             [{ text: 'OK', onPress: () => router.replace(`/events/${edit}` as any) }]
           );
           return;
