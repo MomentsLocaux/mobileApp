@@ -72,7 +72,7 @@ import { EventsService } from '../../services/events.service';
 import { useAuth } from '../../hooks';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { getCategoryLabel } from '../../constants/categories';
-import { formatResolvedEventTagLabel, getEventPriceLabel, getVisibleEventTags, isMeaningfulPriceLabel } from '../../utils/event-card-display';
+import { formatResolvedEventTagLabel, getEventPriceLabel, getVisibleEventTags, inscriptionPracticalRow, isMeaningfulPriceLabel } from '../../utils/event-card-display';
 import type { EventMediaSubmission, EventWithCreator } from '../../types/database';
 import { useComments } from '@/hooks/useComments';
 import { useLocationStore } from '@/store';
@@ -1255,10 +1255,12 @@ export default function EventDetailScreen() {
     if (knownPrice) {
       rows.push({ label: 'Tarif', value: knownPrice });
     }
-    if (event.registration_required !== null && event.registration_required !== undefined) {
+    const inscription = inscriptionPracticalRow(event.registration_required, event.external_url);
+    if (inscription) {
       rows.push({
         label: 'Inscription',
-        value: event.registration_required ? 'Requise' : 'Non requise',
+        value: inscription.value,
+        action: inscription.opensSite ? () => void openExternalUrl(event.external_url) : undefined,
       });
     }
     if (typeof event.max_participants === 'number' && Number.isFinite(event.max_participants)) {

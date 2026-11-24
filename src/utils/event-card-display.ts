@@ -145,6 +145,28 @@ export function getEventAccessLabel(
   return 'Entrée libre';
 }
 
+export const INSCRIPTION_REQUIRED_LABEL = 'Requise';
+export const INSCRIPTION_CHECK_SITE_LABEL = 'Vérifier sur le site';
+
+/**
+ * `registration_required = false` is the column default and the ingest fallback
+ * when no obligation was detected. It is not a confirmed "not required".
+ * Only an explicit true is shown as required. Otherwise send people to the
+ * organizer site, or omit the row.
+ */
+export function inscriptionPracticalRow(
+  registrationRequired: boolean | null | undefined,
+  externalUrl?: string | null,
+): { value: string; opensSite: boolean } | null {
+  if (registrationRequired === true) {
+    return { value: INSCRIPTION_REQUIRED_LABEL, opensSite: false };
+  }
+  if (externalUrl?.trim()) {
+    return { value: INSCRIPTION_CHECK_SITE_LABEL, opensSite: true };
+  }
+  return null;
+}
+
 export function isEventVerified(event: Pick<EventWithCreator, 'status'>): boolean {
   return event.status === 'published';
 }

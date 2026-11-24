@@ -10,6 +10,7 @@ import {
   EVENT_LIST_COVER_DECODE_PX,
   EVENT_SOCIAL_PROOF_FIRST_LIKE,
   getVisibleEventTags,
+  inscriptionPracticalRow,
   isHiddenDiscoveryTag,
   isInternalTagId,
   socialProofFirstName,
@@ -139,5 +140,23 @@ describe('event card social proof', () => {
     assert.equal(getEventEchoesLabel(0), null);
     assert.equal(getEventEchoesLabel(1), '1 écho');
     assert.equal(getEventEchoesLabel(3), '3 échos');
+  });
+});
+
+describe('inscription on the event fiche', () => {
+  it('says required only when registration is known to be required', () => {
+    assert.deepEqual(inscriptionPracticalRow(true, 'https://orga.example'), {
+      value: 'Requise',
+      opensSite: false,
+    });
+  });
+
+  it('does not claim registration is optional when it is unknown', () => {
+    assert.equal(inscriptionPracticalRow(false, null), null);
+    assert.equal(inscriptionPracticalRow(null, '   '), null);
+    assert.deepEqual(inscriptionPracticalRow(false, 'https://orga.example'), {
+      value: 'Vérifier sur le site',
+      opensSite: true,
+    });
   });
 });
