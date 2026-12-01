@@ -41,7 +41,7 @@ export function useCategoryMarkerVisuals(): Record<CategoryVisualSlug, CategoryM
   }, [categoriesMap]);
 }
 
-/** Registers shared category silhouettes and the existing cluster artwork. */
+/** Registers shared category pins and the existing cluster artwork. */
 export const CategoryMarkerImages = React.memo(function CategoryMarkerImages({
   visuals,
 }: {

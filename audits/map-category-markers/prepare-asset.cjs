@@ -1,4 +1,4 @@
-// Lossless asset packaging after imagegen: resize only, preserve the generated alpha.
+// Resize a generated pin into the 1×/2×/3× canvases. Width is 64 points; height keeps the source ratio.
 // node audits/map-category-markers/prepare-asset.cjs <category-slug> <generated.png>
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,8 +14,9 @@ const target = path.join(process.cwd(), 'assets/map-markers');
 fs.mkdirSync(target, { recursive: true });
 for (const density of [1, 2, 3]) {
   const file = path.join(target, `${slug}${density === 1 ? '' : `@${density}x`}.png`);
-  const size = String(64 * density);
-  execFileSync('sips', ['-z', size, size, source, '--out', file], { stdio: 'ignore' });
+  const width = String(64 * density);
+  const height = String(Math.round((64 * density * original.height) / original.width));
+  execFileSync('sips', ['-z', height, width, source, '--out', file], { stdio: 'ignore' });
   // Drop generator metadata after resizing without changing the RGBA pixels.
   fs.writeFileSync(file, PNG.sync.write(PNG.sync.read(fs.readFileSync(file))));
   console.log(`${path.basename(file)}: ${fs.statSync(file).size} bytes`);

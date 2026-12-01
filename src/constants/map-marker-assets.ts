@@ -12,9 +12,9 @@ type MapMarkerAsset = {
 };
 
 /**
- * Category collection. Adding an asset here activates it on both maps without
+ * Category pins. Adding an asset here activates it on both maps without
  * changing their sources, image IDs, event payloads or interaction handlers.
- * PNG canvases are 64 logical pixels (1x/2x/3x); displayed at 48 logical pixels.
+ * PNG canvases are 64×76 logical pixels (1x/2x/3x), the 256×304 pin ratio.
  * Exhaustive typing prevents a new canonical category from silently missing its asset.
  */
 export const CATEGORY_MAP_MARKER_ASSETS: Record<CategoryVisualSlug, MapMarkerAsset> = {
@@ -75,15 +75,34 @@ export const MAP_MARKER_IMAGES = Object.fromEntries(
   ]),
 );
 
-/** Mapbox queries this area around a tap, independent of the visible silhouette. */
-export const MAP_MARKER_HITBOX = { width: 48, height: 48 };
+/** Logical 1× canvas. Densities are 128×152 and 192×228. */
+export const MAP_PIN_CANVAS = { width: 64, height: 76 };
+
+/** Displayed pin width in points. Height follows the 64:76 canvas. */
+const MAP_PIN_DISPLAY_WIDTH = 48;
+
+/**
+ * The source art keeps 10 transparent pixels under the tip on a 304px canvas.
+ * Offset is in image pixels and Mapbox multiplies it by iconSize, so the tip
+ * stays on the coordinate at every selection scale.
+ */
+const MAP_PIN_TIP_OFFSET = (10 / 304) * MAP_PIN_CANVAS.height;
+
+/** Mapbox queries this area around a tap, covering the pin head and the tip. */
+export const MAP_MARKER_HITBOX = { width: 48, height: 64 };
 
 export function getMapMarkerLayout(iconKey: string, selectionScale = 1) {
   const hasAsset = Object.prototype.hasOwnProperty.call(MAP_MARKER_IMAGES, iconKey);
+  if (!hasAsset) {
+    return {
+      iconSize: selectionScale,
+      iconAnchor: 'center' as const,
+      iconOffset: [0, 0] as [number, number],
+    };
+  }
   return {
-    iconSize: (hasAsset ? 48 / 64 : 1) * selectionScale,
-    // Neither category silhouettes nor the neutral fallback have a pin tip.
-    iconAnchor: 'center' as const,
-    iconOffset: [0, 0] as [number, number],
+    iconSize: (MAP_PIN_DISPLAY_WIDTH / MAP_PIN_CANVAS.width) * selectionScale,
+    iconAnchor: 'bottom' as const,
+    iconOffset: [0, MAP_PIN_TIP_OFFSET] as [number, number],
   };
 }
