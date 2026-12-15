@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
@@ -117,8 +117,6 @@ export function AlbumPostCommentsSheet({
   const scrollY = useSharedValue(0);
   const touchStartY = useSharedValue(0);
   const touchStartX = useSharedValue(0);
-  const onCommentsOpenChangeRef = useRef(onCommentsOpenChange);
-  onCommentsOpenChangeRef.current = onCommentsOpenChange;
   const canSend = Boolean(draft.trim()) && !submitting && !loading;
   const sheetBottom = Platform.OS === 'android' ? (androidKeyboardOverlap ?? 0) : keyboardInset;
   const uri = imageUris[index] || imageUris[0];
@@ -144,8 +142,8 @@ export function AlbumPostCommentsSheet({
 
   const closeComments = useCallback(() => {
     Keyboard.dismiss();
-    onCommentsOpenChangeRef.current?.(false);
-  }, []);
+    onCommentsOpenChange?.(false);
+  }, [onCommentsOpenChange]);
 
   const lowerSheet = useCallback(() => {
     Keyboard.dismiss();
