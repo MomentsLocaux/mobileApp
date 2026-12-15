@@ -37,6 +37,7 @@ const VIEWER_CHROME = 40;
 
 export type PlaceMediaGalleryHandle = {
   openHero: () => void;
+  open: (tab: 'organizer' | 'community', index?: number) => void;
 };
 
 type Props = {
@@ -115,6 +116,7 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
 
   useImperativeHandle(ref, () => ({
     openHero: () => openViewer('organizer', 0),
+    open: (tab, index = 0) => openViewer(tab, index),
   }));
 
   const selectViewerTab = (tab: 'organizer' | 'community') => {

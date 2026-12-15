@@ -6,6 +6,7 @@ import {
   getEventEchoesLabel,
   getEventImageUrls,
   getEventPrefetchUrls,
+  uniqueImageUrls,
   getEventSocialProofLabel,
   EVENT_LIST_COVER_DECODE_PX,
   EVENT_SOCIAL_PROOF_FIRST_LIKE,
@@ -67,6 +68,20 @@ describe('event media prefetch urls', () => {
   it('skips empty or placeholder covers', () => {
     assert.deepEqual(getEventPrefetchUrls({ cover_url: 'null', media: [] }), []);
     assert.deepEqual(getEventPrefetchUrls(null), []);
+  });
+
+  it('counts one file once when the cover, the gallery and a contribution share it', () => {
+    const file =
+      'https://cdn.example/storage/v1/object/public/event-media/contrib/photo.jpg';
+    assert.deepEqual(
+      uniqueImageUrls([
+        'https://cdn.example/cover.jpg',
+        file,
+        `${file}?t=1`,
+        'https://cdn.example/storage/v1/render/image/public/event-media/contrib/photo.jpg',
+      ]),
+      ['https://cdn.example/cover.jpg', file],
+    );
   });
 
   it('can prefetch the gallery already attached to the event', () => {

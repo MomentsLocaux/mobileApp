@@ -58,7 +58,7 @@ export default function EventEchoesScreen() {
     hasCheckedIn,
   });
   const rootComments = useMemo(
-    () => comments.filter((comment) => !comment.parent_comment_id),
+    () => comments.filter((comment) => !comment.parent_comment_id && !comment.album_post_id),
     [comments],
   );
   const repliesByParent = useMemo(() => {

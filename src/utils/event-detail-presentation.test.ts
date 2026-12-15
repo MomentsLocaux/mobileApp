@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatCityDistanceLine,
+  formatDetailDateChip,
+  formatDetailDistanceChip,
   formatIntroPlace,
   formatPeerLikeLabel,
   formatPlaceDrawerLines,
@@ -19,6 +21,24 @@ test('the intro place keeps a known venue and distance, and skips a missing plac
   assert.equal(formatIntroPlace('La Manufacture', '2,4 km'), 'La Manufacture · à 2,4 km');
   assert.equal(formatIntroPlace('Lieu à venir', null), '');
   assert.equal(formatIntroPlace('Luxembourg', null), 'Luxembourg');
+});
+
+test('the detail date chip spells one day and shortens a range', () => {
+  const thursday = new Date(2023, 11, 14, 18, 0).toISOString();
+  assert.equal(formatDetailDateChip(thursday, thursday), 'Jeudi 14 décembre');
+  assert.equal(formatDetailDateChip(thursday, null), 'Jeudi 14 décembre');
+  const start = new Date(2026, 10, 11, 10, 0).toISOString();
+  const end = new Date(2026, 11, 24, 18, 0).toISOString();
+  assert.equal(formatDetailDateChip(start, end), '11 nov – 24 déc');
+  assert.equal(formatDetailDateChip(null, end), '');
+});
+
+test('the detail distance chip keeps a known distance and drops a trailing zero', () => {
+  assert.equal(formatDetailDistanceChip('8.0 km'), 'À 8 km');
+  assert.equal(formatDetailDistanceChip('1.2 km'), 'À 1.2 km');
+  assert.equal(formatDetailDistanceChip('350 m'), 'À 350 m');
+  assert.equal(formatDetailDistanceChip('  '), '');
+  assert.equal(formatDetailDistanceChip(null), '');
 });
 
 test('the closed place row keeps only the city and the distance', () => {

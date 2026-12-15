@@ -304,22 +304,36 @@ export function getEventLocationLabel(event: Pick<EventWithCreator, 'city' | 've
   return getEventCardCity(event);
 }
 
-export function getEventImageUrls(event: Pick<EventWithCreator, 'cover_url' | 'media'>): string[] {
-  const normalize = (value: unknown): string | null => {
-    if (typeof value !== 'string') return null;
+/** Stable key so a cover, a gallery row and a contribution of the same file count once. */
+export function imageIdentity(url: string): string {
+  const withoutDecorations = url.trim().split('#')[0].split('?')[0].toLowerCase();
+  return withoutDecorations
+    .replace('/storage/v1/render/image/public/', '/storage/v1/object/public/')
+    .replace(/\/storage\/v1\/object\/sign\/[^/]+\//, '/storage/v1/object/public/');
+}
+
+export function uniqueImageUrls(urls: (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of urls) {
+    if (typeof value !== 'string') continue;
     const trimmed = value.trim();
-    if (!trimmed) return null;
+    if (!trimmed) continue;
     const lower = trimmed.toLowerCase();
-    if (lower === 'null' || lower === 'undefined' || lower === 'none') return null;
-    return trimmed;
-  };
+    if (lower === 'null' || lower === 'undefined' || lower === 'none') continue;
+    const key = imageIdentity(trimmed);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
 
-  const urls = [
-    normalize(event.cover_url),
-    ...((event.media || []).map((m) => normalize(m.url))),
-  ].filter((u): u is string => !!u);
-
-  return Array.from(new Set(urls)).slice(0, 4);
+export function getEventImageUrls(event: Pick<EventWithCreator, 'cover_url' | 'media'>): string[] {
+  return uniqueImageUrls([
+    event.cover_url,
+    ...((event.media || []).map((media) => media.url)),
+  ]).slice(0, 4);
 }
 
 export function getEventPrefetchUrls(

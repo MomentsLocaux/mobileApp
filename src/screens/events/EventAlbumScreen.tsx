@@ -1,0 +1,850 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { MessageCircle, Star, Users } from 'lucide-react-native';
+import { AppBackground, Card, ScreenHeader, UserAvatar } from '@/components/ui';
+import { EventAlbumHero } from '@/components/events/album/EventAlbumHero';
+import {
+  EventAlbumTabBar,
+  type EventAlbumTab,
+} from '@/components/events/album/EventAlbumTabBar';
+import {
+  AlbumContributorStrip,
+  AlbumSourceFilters,
+  type AlbumContributor,
+  type AlbumSourceFilter,
+} from '@/components/events/album/AlbumSourceFilters';
+import {
+  AlbumPostCard,
+  type AlbumPostViewModel,
+} from '@/components/events/album/AlbumPostCard';
+import { AlbumContributionPrompt } from '@/components/events/album/AlbumContributionPrompt';
+import { AlbumPostCommentsSheet } from '@/components/events/album/AlbumPostCommentsSheet';
+import { AlbumDiscussionComposer } from '@/components/events/album/AlbumDiscussionComposer';
+import { EventPhotoContributionModal } from '@/components/events/EventPhotoContributionModal';
+import { GuestGateModal } from '@/components/auth/GuestGateModal';
+import { AlbumCommentsService } from '@/services/album-comments.service';
+import { EventsService } from '@/services/events.service';
+import {
+  EventMediaSubmissionsService,
+  type EventMediaSubmissionWithAuthor,
+} from '@/services/event-media-submissions.service';
+import { CommunityService, type EventLikerProfile } from '@/services/community.service';
+import { useComments } from '@/hooks/useComments';
+import { useAuth } from '@/hooks';
+import { supabase } from '@/lib/supabase/client';
+import { features } from '@/config/features';
+import { getCommunityPhotoEligibility } from '@/utils/community-photo-eligibility';
+import { isEventOrganizerOwner } from '@/utils/event-organizer';
+import {
+  getEventAlbumLifecycleConfig,
+  resolveEventAlbumLifecycle,
+} from '@/utils/event-album-lifecycle';
+import {
+  createAlbumPostReactionState,
+  emptyAlbumReactionCounts,
+  toggleAlbumPostReaction,
+  type AlbumPostReactionState,
+  type AlbumReactionType,
+} from '@/utils/album-post-reactions';
+import { imageIdentity, uniqueImageUrls } from '@/utils/event-card-display';
+import { formatTimeAgo } from '@/utils/relative-time';
+import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+import type { CommentWithAuthor, EventWithCreator } from '@/types/database';
+
+type ListItem =
+  | { kind: 'tabs' }
+  | { kind: 'photo-controls' }
+  | { kind: 'post'; post: AlbumPostViewModel }
+  | { kind: 'prompt' }
+  | { kind: 'info' }
+  | { kind: 'composer' }
+  | { kind: 'comment'; comment: CommentWithAuthor }
+  | { kind: 'people' }
+  | { kind: 'empty'; message: string };
+
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<ListItem>);
+
+function errorDetail(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+    return error.message;
+  }
+  return fallback;
+}
+
+export default function EventAlbumScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { profile, session } = useAuth();
+  const { comments, loading: commentsLoading, reload: reloadComments, addComment } = useComments(id || '');
+  const [event, setEvent] = useState<EventWithCreator | null>(null);
+  const [submissions, setSubmissions] = useState<EventMediaSubmissionWithAuthor[]>([]);
+  const [likers, setLikers] = useState<EventLikerProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState<EventAlbumTab>('photos');
+  const [sourceFilter, setSourceFilter] = useState<AlbumSourceFilter>('all');
+  const [contributorId, setContributorId] = useState<string | null>(null);
+  const [contributionOpen, setContributionOpen] = useState(false);
+  const [guestGate, setGuestGate] = useState<string | null>(null);
+  const [discussionDraft, setDiscussionDraft] = useState('');
+  const [discussionRating, setDiscussionRating] = useState<number | null>(null);
+  const [submittingDiscussion, setSubmittingDiscussion] = useState(false);
+  const [hasCheckedIn, setHasCheckedIn] = useState(false);
+  const [reactionByPost, setReactionByPost] = useState<Record<string, AlbumPostReactionState>>({});
+  const [commentsPost, setCommentsPost] = useState<AlbumPostViewModel | null>(null);
+  const [viewerIndex, setViewerIndex] = useState(0);
+  const [commentsSheetOpen, setCommentsSheetOpen] = useState(false);
+  const [postThread, setPostThread] = useState<CommentWithAuthor[]>([]);
+  const [postThreadLoading, setPostThreadLoading] = useState(false);
+  const [postThreadSubmitting, setPostThreadSubmitting] = useState(false);
+  const [activeAlbumPostId, setActiveAlbumPostId] = useState<string | null>(null);
+  const [commentCountByPost, setCommentCountByPost] = useState<Record<string, number>>({});
+  const listRef = useRef<FlatList<ListItem>>(null);
+  const reactionQueue = useRef<Promise<void>>(Promise.resolve());
+  const offsets = useRef<Record<EventAlbumTab, number>>({
+    info: 0,
+    photos: 0,
+    comments: 0,
+    people: 0,
+  });
+  const activeTabRef = useRef<EventAlbumTab>('photos');
+
+  const lifecycle = useMemo(() => resolveEventAlbumLifecycle(event), [event]);
+  const lifecycleConfig = useMemo(
+    () => getEventAlbumLifecycleConfig(lifecycle),
+    [lifecycle],
+  );
+  const isOwner = isEventOrganizerOwner(profile?.id, event);
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'moderateur';
+  const photoEligibility = getCommunityPhotoEligibility({
+    authenticated: !!session,
+    checkinEnabled: features.checkin,
+    isOwner,
+    isAdmin,
+    hasCheckedIn,
+  });
+
+  const loadData = useCallback(async (refresh = false) => {
+    if (!id) return;
+    refresh ? setRefreshing(true) : setLoading(true);
+    try {
+      const [nextEvent, nextSubmissions, nextLikers] = await Promise.all([
+        EventsService.getEventById(id),
+        EventMediaSubmissionsService.listApprovedWithAuthors(id),
+        CommunityService.listEventLikers(id, { limit: 100 }),
+      ]);
+      setEvent(nextEvent);
+      setSubmissions(nextSubmissions);
+      setLikers(nextLikers);
+      if (features.checkin && profile?.id) {
+        const { count } = await supabase
+          .from('event_checkins')
+          .select('id', { head: true, count: 'exact' })
+          .eq('event_id', id)
+          .eq('user_id', profile.id);
+        setHasCheckedIn((count || 0) > 0);
+      } else {
+        setHasCheckedIn(false);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [id, profile?.id]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const officialUrls = useMemo(() => {
+    if (!event) return [];
+    const communityKeys = new Set(submissions.map((submission) => imageIdentity(submission.url)));
+    return uniqueImageUrls([
+      event.cover_url,
+      ...event.media.map((media) => media.url),
+    ]).filter((url) => !communityKeys.has(imageIdentity(url)));
+  }, [event, submissions]);
+
+  const officialPost = useMemo<AlbumPostViewModel | null>(() => {
+    if (!event || officialUrls.length === 0) return null;
+    const postId = `official:${event.id}`;
+    const reaction = reactionByPost[postId];
+    return {
+      id: postId,
+      source: 'official_import',
+      authorId: event.creator_id,
+      authorName: event.creator?.display_name || 'Organisateur',
+      authorAvatarUrl: event.creator?.avatar_url || null,
+      createdAt: null,
+      caption: null,
+      media: officialUrls.map((uri, index) => ({ id: `official:${event.id}:${index}`, uri })),
+      commentCount: commentCountByPost[postId],
+      reactionCounts: reaction?.counts || emptyAlbumReactionCounts(),
+      viewerReaction: reaction?.selected || null,
+    };
+  }, [commentCountByPost, event, officialUrls, reactionByPost]);
+
+  const communityPosts = useMemo<AlbumPostViewModel[]>(
+    () =>
+      submissions.map((submission) => {
+        const postId = `submission:${submission.id}`;
+        const reaction = reactionByPost[postId];
+        return {
+          id: postId,
+          source: 'community' as const,
+          authorId: submission.author_id,
+          authorName: submission.author?.display_name || 'Membre',
+          authorAvatarUrl: submission.author?.avatar_url || null,
+          createdAt: submission.created_at,
+          caption: null,
+          media: [{ id: submission.id, uri: submission.url }],
+          commentCount: commentCountByPost[postId],
+          reactionCounts: reaction?.counts || emptyAlbumReactionCounts(),
+          viewerReaction: reaction?.selected || null,
+        };
+      }),
+    [commentCountByPost, reactionByPost, submissions],
+  );
+
+  const allPosts = useMemo(
+    () => [officialPost, ...communityPosts].filter(Boolean) as AlbumPostViewModel[],
+    [communityPosts, officialPost],
+  );
+  const filteredPosts = useMemo(
+    () =>
+      allPosts.filter((post) => {
+        if (sourceFilter === 'organizer' && post.source === 'community') return false;
+        if (sourceFilter === 'community' && post.source !== 'community') return false;
+        return !contributorId || post.authorId === contributorId;
+      }),
+    [allPosts, contributorId, sourceFilter],
+  );
+  const contributors = useMemo<AlbumContributor[]>(() => {
+    const map = new Map<string, AlbumContributor>();
+    allPosts.forEach((post) => {
+      if (!post.authorId) return;
+      map.set(post.authorId, {
+        id: post.authorId,
+        name: post.authorName,
+        avatarUrl: post.authorAvatarUrl,
+      });
+    });
+    return [...map.values()];
+  }, [allPosts]);
+  const counts = useMemo(
+    () => ({
+      all: allPosts.length,
+      organizer: allPosts.filter((post) => post.source !== 'community').length,
+      community: communityPosts.length,
+    }),
+    [allPosts, communityPosts.length],
+  );
+  const discussionComments = useMemo(
+    () =>
+      comments.filter(
+        (comment) =>
+          !comment.parent_comment_id && comment.rating == null && !comment.album_post_id,
+      ),
+    [comments],
+  );
+  const reviewComments = useMemo(
+    () =>
+      comments.filter(
+        (comment) =>
+          !comment.parent_comment_id && comment.rating != null && !comment.album_post_id,
+      ),
+    [comments],
+  );
+
+  const items = useMemo<ListItem[]>(() => {
+    const next: ListItem[] = [{ kind: 'tabs' }];
+    if (tab === 'photos') {
+      next.push({ kind: 'photo-controls' });
+      next.push(...filteredPosts.map((post) => ({ kind: 'post' as const, post })));
+      if (filteredPosts.length === 0) {
+        next.push({ kind: 'empty', message: 'Aucune publication pour ce filtre.' });
+      }
+      next.push({ kind: 'prompt' });
+      return next;
+    }
+    if (tab === 'info') return [...next, { kind: 'info' }];
+    if (tab === 'comments') {
+      const visibleComments = lifecycleConfig.ratingsEnabled
+        ? [...discussionComments, ...reviewComments]
+        : discussionComments;
+      next.push({ kind: 'composer' });
+      if (visibleComments.length === 0) {
+        next.push({ kind: 'empty', message: 'Aucune discussion pour le moment.' });
+      } else {
+        next.push(...visibleComments.map((comment) => ({ kind: 'comment' as const, comment })));
+      }
+      return next;
+    }
+    return [...next, { kind: 'people' }];
+  }, [
+    discussionComments,
+    filteredPosts,
+    lifecycleConfig.ratingsEnabled,
+    reviewComments,
+    tab,
+  ]);
+
+  const handleTabChange = useCallback((nextTab: EventAlbumTab) => {
+    activeTabRef.current = nextTab;
+    setTab(nextTab);
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToOffset({ offset: offsets.current[nextTab], animated: false });
+    });
+  }, []);
+
+  const handleContribute = useCallback(() => {
+    if (!session || !profile?.id) {
+      setGuestGate('Partager un moment');
+      return;
+    }
+    if (!photoEligibility.allowed) return;
+    setContributionOpen(true);
+  }, [photoEligibility.allowed, profile?.id, session]);
+
+  const handleSelectReaction = useCallback(
+    (post: AlbumPostViewModel, type: AlbumReactionType) => {
+      if (!session || !profile?.id) {
+        setGuestGate('Réagir à une publication');
+        return;
+      }
+      setReactionByPost((prev) => {
+        const current =
+          prev[post.id] ||
+          createAlbumPostReactionState(post.reactionCounts, post.viewerReaction || null);
+        return {
+          ...prev,
+          [post.id]: toggleAlbumPostReaction(current, type),
+        };
+      });
+      // Server persistence lands with the album reactions migration/RPC.
+      reactionQueue.current = reactionQueue.current.then(async () => undefined);
+    },
+    [profile?.id, session],
+  );
+
+  const openPostComments = useCallback(
+    async (post: AlbumPostViewModel) => {
+      if (!session || !profile?.id || !id) {
+        setGuestGate('Commenter une photo');
+        return;
+      }
+      setCommentsPost(post);
+      setPostThread([]);
+      setActiveAlbumPostId(null);
+      setPostThreadLoading(true);
+      try {
+        const submissionId = post.source === 'community' ? post.media[0]?.id ?? null : null;
+        const albumPostId = await AlbumCommentsService.ensureTarget(id, submissionId);
+        const rows = await AlbumCommentsService.list(albumPostId);
+        setActiveAlbumPostId(albumPostId);
+        setPostThread(rows);
+        setCommentCountByPost((prev) => ({ ...prev, [post.id]: rows.length }));
+      } catch (error) {
+        Alert.alert('Commentaires', errorDetail(error, 'Impossible d’ouvrir les commentaires.'));
+      } finally {
+        setPostThreadLoading(false);
+      }
+    },
+    [id, profile?.id, session],
+  );
+
+  const submitPostComment = useCallback(
+    async (message: string) => {
+      if (!session || !profile?.id || !id) {
+        setGuestGate('Commenter une photo');
+        throw new Error('Connexion requise');
+      }
+      if (!commentsPost) {
+        throw new Error('Les commentaires de cette photo ne sont pas encore prêts.');
+      }
+      setPostThreadSubmitting(true);
+      try {
+        const submissionId = commentsPost.source === 'community' ? commentsPost.media[0]?.id ?? null : null;
+        const albumPostId =
+          activeAlbumPostId ?? (await AlbumCommentsService.ensureTarget(id, submissionId));
+        if (!activeAlbumPostId) setActiveAlbumPostId(albumPostId);
+        await AlbumCommentsService.create(id, albumPostId, profile.id, message);
+        const rows = await AlbumCommentsService.list(albumPostId);
+        setPostThread(rows);
+        setCommentCountByPost((prev) => ({ ...prev, [commentsPost.id]: rows.length }));
+        void reloadComments();
+      } catch (error) {
+        Alert.alert('Commentaire', errorDetail(error, 'Impossible de publier ce commentaire.'));
+        throw error;
+      } finally {
+        setPostThreadSubmitting(false);
+      }
+    },
+    [activeAlbumPostId, commentsPost, id, profile?.id, reloadComments, session],
+  );
+
+  const handleSubmitDiscussion = useCallback(async () => {
+    const message = discussionDraft.trim();
+    if (!message || submittingDiscussion) return;
+    if (!session || !profile?.id) {
+      setGuestGate('Écrire un commentaire');
+      return;
+    }
+    setSubmittingDiscussion(true);
+    try {
+      const rating = lifecycleConfig.ratingsEnabled && !isOwner ? discussionRating : null;
+      await addComment(message, rating);
+      setDiscussionDraft('');
+      setDiscussionRating(null);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Impossible de publier ce commentaire.';
+      Alert.alert('Commentaire', detail);
+    } finally {
+      setSubmittingDiscussion(false);
+    }
+  }, [
+    addComment,
+    discussionDraft,
+    discussionRating,
+    isOwner,
+    lifecycleConfig.ratingsEnabled,
+    profile?.id,
+    session,
+    submittingDiscussion,
+  ]);
+
+  if (loading && !event) {
+    return (
+      <View style={styles.container}>
+        <AppBackground />
+        <ScreenHeader title="L’album du moment" onBack={() => router.back()} />
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.brand.secondary} />
+        </View>
+      </View>
+    );
+  }
+
+  if (!event) {
+    return (
+      <View style={styles.container}>
+        <AppBackground />
+        <ScreenHeader title="L’album du moment" onBack={() => router.back()} />
+        <View style={styles.center}>
+          <Text style={styles.emptyText}>Cet événement est indisponible.</Text>
+        </View>
+      </View>
+    );
+  }
+
+  const renderItem = ({ item, index }: { item: ListItem; index: number }) => {
+    if (item.kind === 'tabs') {
+      return <EventAlbumTabBar value={tab} onChange={handleTabChange} />;
+    }
+    if (item.kind === 'photo-controls') {
+      return (
+        <View style={styles.controls}>
+          <AlbumSourceFilters selected={sourceFilter} counts={counts} onSelect={setSourceFilter} />
+          <AlbumContributorStrip
+            contributors={contributors}
+            selectedId={contributorId}
+            onSelect={setContributorId}
+            onAdd={handleContribute}
+          />
+        </View>
+      );
+    }
+    if (item.kind === 'post') {
+      return (
+        <AlbumPostCard
+          post={item.post}
+          onPressMedia={(post, index) => {
+            setViewerIndex(index);
+            setCommentsSheetOpen(false);
+            void openPostComments(post);
+          }}
+          onPressComments={(post) => {
+            setViewerIndex(0);
+            setCommentsSheetOpen(true);
+            void openPostComments(post);
+          }}
+          onSelectReaction={handleSelectReaction}
+        />
+      );
+    }
+    if (item.kind === 'prompt') {
+      return (
+        <AlbumContributionPrompt
+          title={lifecycleConfig.contributionTitle}
+          description={lifecycleConfig.contributionDescription}
+          cta={lifecycleConfig.contributionCta}
+          thumbnailUrls={[...officialUrls, ...submissions.map((entry) => entry.url)]}
+          onPress={handleContribute}
+          disabled={!photoEligibility.allowed && !!session}
+        />
+      );
+    }
+    if (item.kind === 'composer') {
+      return (
+        <AlbumDiscussionComposer
+          value={discussionDraft}
+          onChangeText={setDiscussionDraft}
+          onSubmit={() => {
+            void handleSubmitDiscussion();
+          }}
+          submitting={submittingDiscussion}
+          ratingsEnabled={lifecycleConfig.ratingsEnabled && !isOwner}
+          ratingHint={
+            lifecycleConfig.ratingsEnabled
+              ? isOwner
+                ? 'L’organisateur ne note pas son propre événement.'
+                : null
+              : 'Les avis notés s’ouvrent une fois l’événement terminé.'
+          }
+          rating={discussionRating}
+          onChangeRating={setDiscussionRating}
+          onFocus={() => {
+            requestAnimationFrame(() => {
+              listRef.current?.scrollToIndex({
+                index,
+                viewPosition: 0,
+                viewOffset: 72,
+                animated: true,
+              });
+            });
+          }}
+        />
+      );
+    }
+    if (item.kind === 'info') {
+      return (
+        <View style={styles.section}>
+          <Card padding="lg">
+            <Text style={styles.sectionTitle}>À propos de ce moment</Text>
+            <Text style={styles.body}>{event.description}</Text>
+            <Pressable
+              style={styles.linkButton}
+              onPress={() => router.push(`/events/${event.id}` as never)}
+            >
+              <Text style={styles.linkText}>Voir tous les détails de l’événement</Text>
+            </Pressable>
+          </Card>
+        </View>
+      );
+    }
+    if (item.kind === 'comment') {
+      return (
+        <View style={styles.commentCard}>
+          <UserAvatar
+            uri={item.comment.author?.avatar_url}
+            name={item.comment.author?.display_name || 'Membre'}
+            size={40}
+          />
+          <View style={styles.commentContent}>
+            <View style={styles.commentHeader}>
+              <Text style={styles.commentAuthor}>
+                {item.comment.author?.display_name || 'Membre'}
+              </Text>
+              <Text style={styles.commentDate}>
+                {formatTimeAgo(item.comment.created_at)}
+              </Text>
+            </View>
+            {item.comment.rating != null ? (
+              <View style={styles.rating}>
+                <Star size={15} color={colors.brand.warning} fill={colors.brand.warning} />
+                <Text style={styles.ratingText}>{item.comment.rating}/5</Text>
+              </View>
+            ) : null}
+            <Text style={styles.body}>{item.comment.message}</Text>
+          </View>
+        </View>
+      );
+    }
+    if (item.kind === 'people') {
+      const people = new Map<string, AlbumContributor>();
+      contributors.forEach((person) => people.set(person.id, person));
+      likers.forEach((person) =>
+        people.set(person.id, {
+          id: person.id,
+          name: person.display_name,
+          avatarUrl: person.avatar_url,
+        }),
+      );
+      return (
+        <View style={styles.section}>
+          <View style={styles.peopleHeading}>
+            <Users size={20} color={colors.brand.secondary} />
+            <Text style={styles.sectionTitle}>
+              {people.size} personne{people.size > 1 ? 's' : ''}
+            </Text>
+          </View>
+          {[...people.values()].map((person) => (
+            <Pressable
+              key={person.id}
+              style={styles.personRow}
+              onPress={() => router.push(`/community/${person.id}` as never)}
+              accessibilityRole="button"
+              accessibilityLabel={`Profil de ${person.name}`}
+            >
+              <UserAvatar uri={person.avatarUrl} name={person.name} size={44} />
+              <Text style={styles.personName}>{person.name}</Text>
+            </Pressable>
+          ))}
+          {people.size === 0 ? <Text style={styles.emptyText}>Personne à afficher.</Text> : null}
+        </View>
+      );
+    }
+    return (
+      <View style={styles.empty}>
+        <MessageCircle size={26} color={colors.brand.textSecondary} />
+        <Text style={styles.emptyText}>{item.message}</Text>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      <AppBackground />
+      <ScreenHeader title="L’album du moment" onBack={() => router.back()} />
+      <AnimatedFlatList
+        ref={listRef}
+        data={items}
+        keyExtractor={(item, index) =>
+          item.kind === 'post'
+            ? item.post.id
+            : item.kind === 'comment'
+              ? item.comment.id
+              : `${item.kind}:${index}`
+        }
+        renderItem={renderItem}
+        stickyHeaderIndices={[1]}
+        style={styles.list}
+        ListHeaderComponent={
+          <EventAlbumHero
+            event={event}
+            lifecycle={lifecycle}
+            config={lifecycleConfig}
+            people={likers.map((person) => ({
+              id: person.id,
+              name: person.display_name,
+              avatarUrl: person.avatar_url,
+            }))}
+            peopleCount={likers.length}
+          />
+        }
+        onScroll={(event) => {
+          offsets.current[activeTabRef.current] = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || commentsLoading}
+            onRefresh={() => {
+              void Promise.all([loadData(true), reloadComments()]);
+            }}
+            tintColor={colors.brand.secondary}
+          />
+        }
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        onScrollToIndexFailed={(info) => {
+          listRef.current?.scrollToOffset({
+            offset: info.averageItemLength * info.index,
+            animated: true,
+          });
+        }}
+        showsVerticalScrollIndicator={false}
+      />
+
+      {profile?.id ? (
+        <EventPhotoContributionModal
+          visible={contributionOpen}
+          eventId={event.id}
+          eventTitle={event.title}
+          userId={profile.id}
+          onClose={() => setContributionOpen(false)}
+          onSubmitted={() => {
+            setContributionOpen(false);
+            void loadData(true);
+          }}
+        />
+      ) : null}
+      <GuestGateModal
+        visible={guestGate != null}
+        title={guestGate ?? 'Connexion'}
+        onClose={() => setGuestGate(null)}
+        onSignUp={() => {
+          setGuestGate(null);
+          router.push('/auth/register' as never);
+        }}
+        onSignIn={() => {
+          setGuestGate(null);
+          router.push('/auth/login' as never);
+        }}
+      />
+      <AlbumPostCommentsSheet
+        visible={commentsPost != null}
+        targetKey={commentsPost?.id}
+        postAuthorName={commentsPost?.authorName || 'Membre'}
+        createdAt={commentsPost?.createdAt}
+        caption={commentsPost?.caption}
+        imageUris={commentsPost?.media.map((media) => media.uri) ?? []}
+        imageIndex={viewerIndex}
+        reactionCounts={
+          commentsPost
+            ? reactionByPost[commentsPost.id]?.counts || commentsPost.reactionCounts
+            : undefined
+        }
+        selectedReaction={
+          commentsPost
+            ? (reactionByPost[commentsPost.id]?.selected ?? commentsPost.viewerReaction ?? null)
+            : null
+        }
+        onSelectReaction={(type) => {
+          if (commentsPost) handleSelectReaction(commentsPost, type);
+        }}
+        comments={postThread}
+        commentsOpen={commentsSheetOpen}
+        onCommentsOpenChange={setCommentsSheetOpen}
+        loading={postThreadLoading}
+        submitting={postThreadSubmitting}
+        onSubmit={submitPostComment}
+        onClose={() => {
+          setCommentsSheetOpen(false);
+          setCommentsPost(null);
+          setActiveAlbumPostId(null);
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.brand.page,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  list: {
+    backgroundColor: colors.brand.surface,
+  },
+  listContent: {
+    paddingBottom: spacing.xxl,
+  },
+  controls: {
+    backgroundColor: colors.brand.page,
+  },
+  section: {
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  sectionTitle: {
+    ...typography.h4,
+    color: colors.brand.text,
+  },
+  body: {
+    ...typography.body,
+    color: colors.brand.text,
+    lineHeight: 23,
+  },
+  linkButton: {
+    minHeight: 44,
+    marginTop: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.brand.tint,
+  },
+  linkText: {
+    ...typography.bodySmall,
+    color: colors.brand.secondary,
+    fontWeight: '800',
+  },
+  commentCard: {
+    marginHorizontal: spacing.md,
+    marginVertical: spacing.xs,
+    padding: spacing.md,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.brand.surface,
+  },
+  commentContent: {
+    flex: 1,
+    gap: 5,
+  },
+  commentHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  commentAuthor: {
+    ...typography.bodySmall,
+    color: colors.brand.text,
+    fontWeight: '800',
+  },
+  commentDate: {
+    ...typography.caption,
+    color: colors.brand.textSecondary,
+  },
+  rating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ratingText: {
+    ...typography.caption,
+    color: colors.brand.text,
+    fontWeight: '700',
+  },
+  peopleHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  personRow: {
+    minHeight: 60,
+    paddingHorizontal: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.brand.line,
+  },
+  personName: {
+    ...typography.body,
+    color: colors.brand.text,
+    fontWeight: '700',
+  },
+  empty: {
+    margin: spacing.md,
+    padding: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.brand.surface,
+  },
+  emptyText: {
+    ...typography.body,
+    color: colors.brand.textSecondary,
+    textAlign: 'center',
+  },
+});

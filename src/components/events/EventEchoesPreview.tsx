@@ -23,7 +23,7 @@ const CARD_GAP = spacing.sm;
 export function EventEchoesPreview({ comments, onOpenAll }: Props) {
   const { width: windowWidth } = useWindowDimensions();
   const rootComments = useMemo(
-    () => comments.filter((comment) => !comment.parent_comment_id),
+    () => comments.filter((comment) => !comment.parent_comment_id && !comment.album_post_id),
     [comments],
   );
   const cardWidth = Math.max(240, windowWidth - spacing.lg * 2 - PEEK);

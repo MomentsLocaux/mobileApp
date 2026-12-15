@@ -57,6 +57,8 @@
     "src/utils/event-share-host.test.ts",
     "src/utils/auth-error-message.test.ts",
     "src/utils/event-detail-presentation.test.ts",
+    "src/utils/event-album-lifecycle.test.ts",
+    "src/utils/album-post-reactions.test.ts",
     "src/utils/map-sheet-layout.test.ts",
     "src/utils/map-discovery-presentation.test.ts",
     "src/utils/map-sheet-camera.test.ts",

@@ -1,0 +1,148 @@
+<!--
+  Email de sortie stores — personnes qui ont laissé leur email sur le site,
+  y compris celles qui ont installé la version de test.
+
+  Expéditeur : Moments Locaux <hello@moments-locaux.com>
+  Coller ce HTML dans Brevo (Campagnes → Email → Éditeur HTML / code).
+
+  Avant envoi :
+    1. App Store : remplacer idAPPLE_ID par l’identifiant numérique de la fiche.
+       App Store Connect → Moments Locaux → Informations → Identifiant Apple.
+       Le lien doit s’ouvrir sur la fiche, pas sur une page d’erreur.
+       Exemple : https://apps.apple.com/fr/app/moments-locaux/id1234567890
+    2. Google Play : vérifier que ce lien ouvre la fiche
+       https://play.google.com/store/apps/details?id=com.momentslocs.app&hl=fr
+    3. Ne pas renvoyer les liens TestFlight ni l’APK expo.dev.
+
+  Désinscription (obligatoire, liste du site) :
+    https://www.moments-locaux.com/fr/desinscription?email={{ contact.EMAIL }}
+
+  Objet :
+    Moments Locaux est sur l’App Store et Google Play
+
+  Préheader :
+    L’application est disponible. Si tu l’avais installée pour le test, désinstalle-la, puis reprends-la depuis le store.
+-->
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Moments Locaux — disponible</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F4FBF6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
+      L’application est disponible. Si tu l’avais installée pour le test, désinstalle-la, puis reprends-la depuis le store.
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4FBF6;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #D5E6DA;">
+            <tr>
+              <td align="center" style="padding:36px 32px 24px 32px;background-color:#E8F5E9;">
+                <img
+                  src="https://prymkgkafaovhzopslea.supabase.co/storage/v1/object/public/avatar/branding/moments-locaux-organizer.png?v=20261111"
+                  width="72"
+                  height="72"
+                  alt="Moments Locaux"
+                  style="display:block;border:0;border-radius:16px;margin:0 auto 16px auto;"
+                />
+                <p style="margin:0;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#7CB518;font-weight:600;">
+                  Moments Locaux · Disponible
+                </p>
+                <h1 style="margin:10px 0 0 0;font-size:26px;line-height:1.25;color:#1A3329;font-weight:700;font-family:Georgia,'Times New Roman',serif;">
+                  C’est sur les stores
+                </h1>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:28px 32px 8px 32px;color:#1A3329;">
+                <p style="margin:0 0 14px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Salut,
+                </p>
+                <p style="margin:0 0 14px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Tu avais laissé ton email sur <a href="https://www.moments-locaux.com/fr" style="color:#557C10;text-decoration:underline;">moments-locaux.com</a>. Moments Locaux est maintenant sur l’App Store et Google Play. Merci d’avoir attendu ce moment.
+                </p>
+                <p style="margin:0 0 28px 0;font-size:16px;line-height:1.55;color:#5B7A6A;">
+                  Installe-la sur ton téléphone, crée un compte ou reconnecte-toi, et regarde ce qu’il y a près de chez toi.
+                </p>
+
+                <p style="margin:0 0 10px 0;font-size:18px;line-height:1.4;color:#1A3329;font-weight:700;">
+                  <img src="https://prymkgkafaovhzopslea.supabase.co/storage/v1/object/public/avatar/branding/icon-apple.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:8px;" />
+                  iPhone
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px 0;">
+                  <tr>
+                    <td align="center" bgcolor="#7CB518" style="border-radius:999px;">
+                      <a
+                        href="https://apps.apple.com/fr/app/moments-locaux/idAPPLE_ID"
+                        style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:#1A3329;text-decoration:none;border-radius:999px;"
+                      >
+                        Télécharger sur l’App Store
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0 0 10px 0;font-size:18px;line-height:1.4;color:#1A3329;font-weight:700;">
+                  <img src="https://prymkgkafaovhzopslea.supabase.co/storage/v1/object/public/avatar/branding/icon-android.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:8px;" />
+                  Android
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px 0;">
+                  <tr>
+                    <td align="center" bgcolor="#1A3329" style="border-radius:999px;">
+                      <a
+                        href="https://play.google.com/store/apps/details?id=com.momentslocs.app&amp;hl=fr"
+                        style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:#F4FBF6;text-decoration:none;border-radius:999px;"
+                      >
+                        Télécharger sur Google Play
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px 0;">
+                  <tr>
+                    <td style="padding:16px 18px;background-color:#F4FBF6;border:1px solid #D5E6DA;border-radius:16px;">
+                      <p style="margin:0 0 8px 0;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#7CB518;font-weight:600;">
+                        Tu as testé l’application&nbsp;?
+                      </p>
+                      <p style="margin:0 0 12px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                        Si tu l’avais installée pendant la phase de test, via TestFlight ou le fichier Android, cette version ne devient pas toute seule celle du store. Désinstalle-la, puis réinstalle-la avec le bouton ci-dessus.
+                      </p>
+                      <p style="margin:0;font-size:16px;line-height:1.55;color:#1A3329;">
+                        Ton compte reste. Après la réinstallation, reconnecte-toi avec le même email, Google ou Apple.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0 0 14px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  La suite des fonctionnalités est sur
+                  <a href="https://www.moments-locaux.com/fr/roadmap" style="color:#557C10;text-decoration:underline;">la roadmap</a>.
+                  Un retour, même court, m’aide encore :
+                  <a href="mailto:hello@moments-locaux.com" style="color:#557C10;text-decoration:underline;">hello@moments-locaux.com</a>.
+                </p>
+                <p style="margin:0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Romain
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:20px 32px 28px 32px;border-top:1px solid #D5E6DA;">
+                <p style="margin:0;font-size:12px;line-height:1.5;color:#5B7A6A;text-align:center;">
+                  <a href="https://www.moments-locaux.com/fr/desinscription?email={{ contact.EMAIL }}" style="color:#557C10;text-decoration:underline;">Se désinscrire</a><br />
+                  <a href="https://www.moments-locaux.com/fr/roadmap" style="color:#557C10;text-decoration:underline;">moments-locaux.com/fr/roadmap</a><br />
+                  Moments Locaux · hello@moments-locaux.com
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

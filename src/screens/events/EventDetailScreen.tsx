@@ -21,7 +21,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronRight, Edit, Trash2 } from 'lucide-react-native';
+import { ChevronRight, Edit, Trash2 } from 'lucide-react-native';
 import {
   Button,
   AppBackground,
@@ -72,7 +72,7 @@ import { EventsService } from '../../services/events.service';
 import { useAuth } from '../../hooks';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { getCategoryLabel } from '../../constants/categories';
-import { formatResolvedEventTagLabel, getEventPriceLabel, getVisibleEventTags, inscriptionPracticalRow, isMeaningfulPriceLabel } from '../../utils/event-card-display';
+import { formatResolvedEventTagLabel, getEventPriceLabel, getVisibleEventTags, imageIdentity, inscriptionPracticalRow, isMeaningfulPriceLabel } from '../../utils/event-card-display';
 import type { EventMediaSubmission, EventWithCreator } from '../../types/database';
 import { useComments } from '@/hooks/useComments';
 import { useLocationStore } from '@/store';
@@ -84,6 +84,7 @@ import { EventNearbySection, type EventNearbySectionHandle } from '@/components/
 import { EventWeatherSection } from '@/components/events/EventWeatherSection';
 import { EventMiniatureCarousel } from '@/components/events/EventMiniatureCarousel';
 import { EventEchoesPreview } from '@/components/events/EventEchoesPreview';
+import { EventAlbumEntryCard } from '@/components/events/album/EventAlbumEntryCard';
 import { supabase } from '@/lib/supabase/client';
 import { useFavoritesStore } from '@/store/favoritesStore';
 import { GuestGateModal } from '@/components/auth/GuestGateModal';
@@ -107,8 +108,7 @@ import { toggleEventHeart } from '@/utils/event-heart';
 import { likesCountAfterHeartToggle } from '@/utils/likes-count';
 import { getCommunityPhotoEligibility } from '@/utils/community-photo-eligibility';
 import { getDistanceText } from '@/utils/sort-events';
-import { formatEventCardRangeLine } from '@/utils/event-card-meta';
-import { formatCityDistanceLine, formatPeerLikeLabel, formatPlaceDrawerLines } from '@/utils/event-detail-presentation';
+import { formatDetailDateChip, formatDetailDistanceChip, formatPeerLikeLabel, formatPlaceDrawerLines } from '@/utils/event-detail-presentation';
 import MapboxGL from '@rnmapbox/maps';
 import { useMapDetailTransitionStore } from '@/store/mapDetailTransitionStore';
 import {
@@ -946,6 +946,11 @@ export default function EventDetailScreen() {
     router.push(`/events/echoes?id=${event.id}` as any);
   };
 
+  const handleGoToAlbum = () => {
+    if (!event) return;
+    router.push(`/events/${event.id}/album` as any);
+  };
+
   const calendarPayload = () => {
     if (!event) return null;
     const locationLabel = [event.address, [event.postal_code, event.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -1070,30 +1075,20 @@ export default function EventDetailScreen() {
     });
   }, [currentLocation, eventCoordinates]);
 
-  const startDateLabel = useMemo(() => {
-    if (!event?.starts_at) return '';
-    const end = event.ends_at ? new Date(event.ends_at) : null;
-    const start = new Date(event.starts_at);
-    const spansSeveralDays = Boolean(
-      end
-      && !Number.isNaN(end.getTime())
-      && !Number.isNaN(start.getTime())
-      && end.getTime() >= start.getTime()
-      && !isSameLocalDay(event.starts_at, event.ends_at),
-    );
-    if (spansSeveralDays) {
-      return formatEventCardRangeLine(event, 'compact', { includeTime: false });
-    }
-    return formatDateLong(event.starts_at);
-  }, [event]);
-
-  const placeSummary = useMemo(
-    () => formatCityDistanceLine(cityLabel, distanceLabel),
-    [cityLabel, distanceLabel],
+  const startDateLabel = useMemo(
+    () => formatDetailDateChip(event?.starts_at, event?.ends_at),
+    [event],
   );
 
+  const placeChipLabel = useMemo(() => {
+    const distance = formatDetailDistanceChip(distanceLabel);
+    if (distance) return distance;
+    if (cityLabel) return cityLabel;
+    return '';
+  }, [cityLabel, distanceLabel]);
+
   const placeDrawerAvailable = placeDrawerLines.length > 0 || Boolean(eventCoordinates);
-  const showPlaceRow = Boolean(placeSummary) || placeDrawerAvailable;
+  const showPlaceChip = Boolean(placeChipLabel) || placeDrawerAvailable;
 
   const peerLikeLabel = useMemo(
     () => formatPeerLikeLabel(peersEngaged.map((peer) => peer.display_name)),
@@ -1220,14 +1215,17 @@ export default function EventDetailScreen() {
 
     const coverUri = normalizeImageUrl(event.cover_url);
     const cover = coverUri ? [{ id: `cover-${event.id}`, uri: coverUri, isUserGenerated: false }] : [];
+    const communityKeys = new Set(
+      (communityPhotos || []).map((photo) => imageIdentity(photo.url || '')),
+    );
     const merged = [...cover, ...media];
     const seen = new Set<string>();
     return merged.filter((item) => {
-      if (!item.uri || seen.has(item.uri)) return false;
+      if (!item.uri || seen.has(item.uri) || communityKeys.has(imageIdentity(item.uri))) return false;
       seen.add(item.uri);
       return true;
     });
-  }, [event]);
+  }, [communityPhotos, event]);
 
   const communityMediaImages = useMemo<MediaImage[]>(() => {
     const seen = new Set<string>();
@@ -1524,28 +1522,48 @@ export default function EventDetailScreen() {
               ))}
             </View>
           ) : null}
-          {startDateLabel ? (
-            <TouchableOpacity
-              style={[styles.factPress, stackActions && styles.factPressStacked]}
-              onPress={() => setCalendarExpanded((prev) => !prev)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: calendarExpanded }}
-              accessibilityLabel={
-                calendarExpanded ? 'Masquer le détail des horaires' : 'Afficher le détail des horaires'
-              }
-            >
-              <View style={styles.factCopy}>
-                <Text style={styles.introDate}>{startDateLabel}</Text>
-              </View>
-              <View style={[styles.disclosure, stackActions && styles.disclosureStacked]}>
-                <Text style={styles.disclosureText}>Détail des horaires</Text>
-                <ChevronDown
-                  size={16}
-                  color={colors.brand.secondary}
-                  style={{ transform: [{ rotate: calendarExpanded ? '180deg' : '0deg' }] }}
-                />
-              </View>
-            </TouchableOpacity>
+          {startDateLabel || showPlaceChip || knownPrice ? (
+            <View style={styles.factChipRow}>
+              {startDateLabel ? (
+                <TouchableOpacity
+                  style={styles.factChip}
+                  onPress={() => setCalendarExpanded((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: calendarExpanded }}
+                  accessibilityLabel={
+                    calendarExpanded ? 'Masquer le détail des horaires' : 'Afficher le détail des horaires'
+                  }
+                >
+                  <BrandIcon name="calendar" size={16} />
+                  <Text style={styles.factChipText}>{startDateLabel}</Text>
+                </TouchableOpacity>
+              ) : null}
+              {showPlaceChip ? (
+                <TouchableOpacity
+                  style={styles.factChip}
+                  disabled={!placeDrawerAvailable}
+                  activeOpacity={placeDrawerAvailable ? 0.7 : 1}
+                  onPress={() => setLocationExpanded((prev) => !prev)}
+                  accessibilityRole={placeDrawerAvailable ? 'button' : 'text'}
+                  accessibilityState={placeDrawerAvailable ? { expanded: locationExpanded } : undefined}
+                  accessibilityLabel={
+                    placeDrawerAvailable
+                      ? locationExpanded
+                        ? 'Masquer les informations du lieu'
+                        : 'Afficher les informations du lieu'
+                      : placeChipLabel
+                  }
+                >
+                  <BrandIcon name="pin" size={16} />
+                  <Text style={styles.factChipText}>{placeChipLabel || 'Lieu'}</Text>
+                </TouchableOpacity>
+              ) : null}
+              {knownPrice ? (
+                <View style={[styles.factChip, styles.factChipStatic, knownPrice === 'Gratuit' && styles.factChipFree]}>
+                  <Text style={[styles.factChipText, knownPrice === 'Gratuit' && styles.factChipFreeText]}>{knownPrice}</Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
           {calendarExpanded && startDateLabel ? (
             <View style={styles.calendarExpandedWrap}>
@@ -1555,38 +1573,17 @@ export default function EventDetailScreen() {
                   <Text style={styles.calendarExpandedValue}>{line.value}</Text>
                 </View>
               ))}
+              <PushButton
+                icon="calendar"
+                iconSize={18}
+                tone="secondary"
+                label={calendarBusy ? 'Ouverture…' : EVENT_CALENDAR_LABEL}
+                disabled={calendarBusy}
+                onPress={() => void handleAddToCalendar()}
+                accessibilityLabel={EVENT_CALENDAR_LABEL}
+                style={styles.calendarCta}
+              />
             </View>
-          ) : null}
-          {showPlaceRow ? (
-            <TouchableOpacity
-              style={[styles.factPress, stackActions && styles.factPressStacked]}
-              disabled={!placeDrawerAvailable}
-              activeOpacity={placeDrawerAvailable ? 0.7 : 1}
-              onPress={() => setLocationExpanded((prev) => !prev)}
-              accessibilityRole={placeDrawerAvailable ? 'button' : 'text'}
-              accessibilityState={placeDrawerAvailable ? { expanded: locationExpanded } : undefined}
-              accessibilityLabel={
-                placeDrawerAvailable
-                  ? locationExpanded
-                    ? 'Masquer les informations du lieu'
-                    : 'Afficher les informations du lieu'
-                  : placeSummary
-              }
-            >
-              <View style={styles.factCopy}>
-                {placeSummary ? <Text style={styles.introPlace}>{placeSummary}</Text> : null}
-              </View>
-              {placeDrawerAvailable ? (
-                <View style={[styles.disclosure, stackActions && styles.disclosureStacked]}>
-                  <Text style={styles.disclosureText}>Plus d’info</Text>
-                  <ChevronDown
-                    size={16}
-                    color={colors.brand.secondary}
-                    style={{ transform: [{ rotate: locationExpanded ? '180deg' : '0deg' }] }}
-                  />
-                </View>
-              ) : null}
-            </TouchableOpacity>
           ) : null}
           {locationExpanded && placeDrawerAvailable ? (
             <View style={styles.locationExpandedWrap}>
@@ -1700,24 +1697,34 @@ export default function EventDetailScreen() {
 
           <View style={styles.actionRow}>
             <PushButton
-              icon="calendar"
+              icon="heart"
               iconSize={18}
               tone="secondary"
-              label={calendarBusy ? 'Ouverture…' : EVENT_CALENDAR_LABEL}
-              disabled={calendarBusy}
-              onPress={() => void handleAddToCalendar()}
-              accessibilityLabel={EVENT_CALENDAR_LABEL}
+              toggled={isEventHearted}
+              label="Favori"
+              disabled={heartPending}
+              onPress={() => void handleToggleHeart()}
+              accessibilityLabel={`${isEventHearted ? 'Retirer le favori' : 'Mettre en favori'} ${event.title}`}
               style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
             />
             <PushButton
-              icon="navigation"
+              icon="share"
               iconSize={18}
-              label="Itinéraire"
-              onPress={handleOpenNavigationOptions}
-              accessibilityLabel="Ouvrir l’itinéraire"
+              tone="secondary"
+              label="Partager"
+              onPress={() => void handleShare()}
+              accessibilityLabel={`Partager ${event.title}`}
               style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
             />
           </View>
+          <PushButton
+            icon="navigation"
+            iconSize={18}
+            label="Voir l’itinéraire"
+            onPress={handleOpenNavigationOptions}
+            accessibilityLabel="Ouvrir l’itinéraire"
+            style={styles.itineraryButton}
+          />
 
           {practicalInfoRows.length > 0 ? (
             <MotionReveal delay={Motion.stagger.content * 3.5} enabled={!seededEvent}>
@@ -1768,7 +1775,19 @@ export default function EventDetailScreen() {
             getScrollOffset={() => scrollOffsetRef.current}
           />
 
-          <EventEchoesPreview comments={comments} onOpenAll={handleGoToEchoes} />
+          {features.eventAlbum ? (
+            <EventAlbumEntryCard
+              officialPhotoCount={mediaImages.length}
+              communityPostCount={communityPhotos.length}
+              thumbnailUrls={[
+                ...mediaImages.map((image) => image.uri),
+                ...communityMediaImages.map((image) => image.uri),
+              ]}
+              onPress={handleGoToAlbum}
+            />
+          ) : (
+            <EventEchoesPreview comments={comments} onOpenAll={handleGoToEchoes} />
+          )}
 
           {loadingCommunityPhotos ? <ActivityIndicator color={colors.brand.secondary} style={{ marginTop: spacing.md }} /> : null}
 
@@ -1833,6 +1852,31 @@ export default function EventDetailScreen() {
             loading={similarLoading}
             onPressEvent={handlePressSimilarEvent}
           />
+
+          <EventDetailSection title="Assistance">
+            <View style={styles.actionRow}>
+              <PushButton
+                icon="flag"
+                iconSize={18}
+                tone="secondary"
+                label={eventReported ? 'Déjà signalé' : 'Signaler'}
+                onPress={handleOpenEventReport}
+                accessibilityLabel={eventReported ? 'Déjà signalé' : 'Signaler cet événement'}
+                style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
+              />
+              {event.status === 'published' ? (
+                <PushButton
+                  icon="pen"
+                  iconSize={18}
+                  tone="secondary"
+                  label="Modifier"
+                  onPress={handleOpenEventCorrection}
+                  accessibilityLabel="Proposer une correction"
+                  style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
+                />
+              ) : null}
+            </View>
+          </EventDetailSection>
         </View>
         </View>
             </ScrollView>
@@ -1879,24 +1923,6 @@ export default function EventDetailScreen() {
               name="share"
               label={`Partager ${event.title}`}
               onPress={() => void handleShare()}
-              washScroll={scrollY}
-              washEnd={washEnd}
-            />
-            {event.status === 'published' ? (
-              <PhotoGlyphButton
-                name="pen"
-                label="Proposer une correction"
-                onPress={handleOpenEventCorrection}
-                washScroll={scrollY}
-                washEnd={washEnd}
-              />
-            ) : null}
-            <PhotoGlyphButton
-              name="flag"
-              label={eventReported ? 'Déjà signalé' : 'Signaler cet événement'}
-              onPress={handleOpenEventReport}
-              color={eventReported ? colors.error[500] : undefined}
-              fillColor={eventReported ? colors.error[500] : 'transparent'}
               washScroll={scrollY}
               washEnd={washEnd}
             />
@@ -2215,6 +2241,41 @@ const styles = StyleSheet.create({
     color: colors.brand.textSecondary,
     fontWeight: '600',
   },
+  factChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: spacing.sm,
+  },
+  factChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    maxWidth: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.brand.line,
+    backgroundColor: colors.brand.page,
+  },
+  factChipStatic: {
+    minHeight: 36,
+  },
+  factChipFree: {
+    borderColor: 'transparent',
+    backgroundColor: `${colors.brand.secondary}22`,
+  },
+  factChipText: {
+    ...typography.bodySmall,
+    color: colors.brand.text,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  factChipFreeText: {
+    color: colors.brand.secondary,
+  },
   socialRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -2407,6 +2468,10 @@ const styles = StyleSheet.create({
   },
   actionButtonStacked: {
     flexBasis: '100%',
+  },
+  itineraryButton: {
+    marginTop: spacing.sm,
+    alignSelf: 'stretch',
   },
   weatherBlock: {
     paddingVertical: spacing.md,

@@ -1,0 +1,151 @@
+<!--
+  Email de test — iPhone (TestFlight) et Android (test interne Play).
+
+  Expéditeur : Moments Locaux <hello@moments-locaux.com>
+  Coller ce HTML dans Brevo (Campagnes → Email → Éditeur HTML / code).
+
+  Avant envoi :
+    1. iPhone : le build affiché dans le groupe externe TestFlight doit être
+       celui qui s’ouvre (1.0.0, build 10 une fois qu’Apple l’a passé en
+       « Prêt à tester »). Lien du groupe :
+       https://testflight.apple.com/join/nWSpua5Z
+    2. Android : Play Console → Test interne → Testeurs. La liste est cochée.
+       Les adresses Gmail du mail sont dans cette liste, et le Play Store
+       du téléphone utilise ce compte.
+       https://play.google.com/apps/internaltest/4700649227068767645
+    3. Ne pas renvoyer le lien de l’APK expo.dev.
+    4. Les deux boutons ont clicktracking="off". Brevo ne doit pas
+       réécrire ces adresses, sinon Play Store et TestFlight ne les ouvrent pas.
+       Dans la campagne, laisser aussi le suivi Google Analytics désactivé.
+
+  Désinscription (obligatoire, liste du site) :
+    https://www.moments-locaux.com/fr/desinscription?email={{ contact.EMAIL }}
+
+  Objet :
+    Moments Locaux — les liens pour installer la version de test
+
+  Préheader :
+    iPhone via TestFlight, Android via Google Play. Ouvre le lien qui correspond à ton téléphone.
+-->
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Moments Locaux — test interne</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F4FBF6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
+      iPhone via TestFlight, Android via Google Play. Ouvre le lien qui correspond à ton téléphone.
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4FBF6;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #D5E6DA;">
+            <tr>
+              <td align="center" style="padding:36px 32px 24px 32px;background-color:#E8F5E9;">
+                <img
+                  src="https://prymkgkafaovhzopslea.supabase.co/storage/v1/object/public/avatar/branding/moments-locaux-organizer.png?v=20261111"
+                  width="72"
+                  height="72"
+                  alt="Moments Locaux"
+                  style="display:block;border:0;border-radius:16px;margin:0 auto 16px auto;"
+                />
+                <p style="margin:0;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#7CB518;font-weight:600;">
+                  Moments Locaux · Test
+                </p>
+                <h1 style="margin:10px 0 0 0;font-size:26px;line-height:1.25;color:#1A3329;font-weight:700;font-family:Georgia,'Times New Roman',serif;">
+                  Les liens pour installer
+                </h1>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:28px 32px 8px 32px;color:#1A3329;">
+                <p style="margin:0 0 14px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Salut,
+                </p>
+                <p style="margin:0 0 28px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Voici les liens pour installer une version de test de <strong>Moments Locaux</strong>. Ouvre celui qui correspond à ton téléphone.
+                </p>
+
+                <p style="margin:0 0 10px 0;font-size:18px;line-height:1.4;color:#1A3329;font-weight:700;">
+                  <img src="https://prymkgkafaovhzopslea.supabase.co/storage/v1/object/public/avatar/branding/icon-apple.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:8px;" />
+                  Tu as un iPhone&nbsp;?
+                </p>
+                <p style="margin:0 0 16px 0;font-size:16px;line-height:1.55;color:#5B7A6A;">
+                  Installe TestFlight si tu ne l’as pas, c’est gratuit sur l’App Store. Reviens dans cet email et ouvre le bouton. Il installe l’application.
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px 0;">
+                  <tr>
+                    <td align="center" bgcolor="#7CB518" style="border-radius:999px;">
+                      <a
+                        href="https://testflight.apple.com/join/nWSpua5Z"
+                        clicktracking="off"
+                        style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:#1A3329;text-decoration:none;border-radius:999px;"
+                      >
+                        Installer sur iPhone
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0 0 10px 0;font-size:18px;line-height:1.4;color:#1A3329;font-weight:700;">
+                  <img src="https://prymkgkafaovhzopslea.supabase.co/storage/v1/object/public/avatar/branding/icon-android.png" width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:8px;" />
+                  Tu as un téléphone Android&nbsp;?
+                </p>
+                <p style="margin:0 0 16px 0;font-size:16px;line-height:1.55;color:#5B7A6A;">
+                  Ouvre le bouton avec le compte Google auquel je t’écris. La page te propose de devenir testeur. Accepte, attends une minute, puis installe. L’application peut s’afficher sous le nom «&nbsp;com.momentslocs.app (unreviewed)&nbsp;». C’est normal.
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px 0;">
+                  <tr>
+                    <td align="center" bgcolor="#1A3329" style="border-radius:999px;">
+                      <a
+                        href="https://play.google.com/apps/internaltest/4700649227068767645"
+                        clicktracking="off"
+                        style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:700;color:#F4FBF6;text-decoration:none;border-radius:999px;"
+                      >
+                        Installer sur Android
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px 0;">
+                  <tr>
+                    <td style="padding:16px 18px;background-color:#F4FBF6;border:1px solid #D5E6DA;border-radius:16px;">
+                      <p style="margin:0 0 8px 0;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#7CB518;font-weight:600;">
+                        Tu l’avais déjà installée sur Android&nbsp;?
+                      </p>
+                      <p style="margin:0;font-size:16px;line-height:1.55;color:#1A3329;">
+                        Si c’était avec l’ancien fichier, supprime d’abord cette application, puis réinstalle-la depuis le bouton Android. Ensuite, reconnecte-toi avec le même email, Google ou Apple.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0 0 14px 0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Si le lien ne s’ouvre pas, réponds à
+                  <a href="mailto:hello@moments-locaux.com" style="color:#557C10;text-decoration:underline;">hello@moments-locaux.com</a>.
+                </p>
+                <p style="margin:0;font-size:16px;line-height:1.55;color:#1A3329;">
+                  Romain
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:20px 32px 28px 32px;border-top:1px solid #D5E6DA;">
+                <p style="margin:0;font-size:12px;line-height:1.5;color:#5B7A6A;text-align:center;">
+                  <a href="https://www.moments-locaux.com/fr/desinscription?email={{ contact.EMAIL }}" style="color:#557C10;text-decoration:underline;">Se désinscrire</a><br />
+                  Moments Locaux · hello@moments-locaux.com
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

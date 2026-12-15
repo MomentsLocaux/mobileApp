@@ -1,0 +1,120 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Star } from 'lucide-react-native';
+import { Button } from '@/components/ui/Button';
+import { borderRadius, colors, spacing, typography } from '@/constants/theme';
+
+type Props = {
+  value: string;
+  onChangeText: (value: string) => void;
+  onSubmit: () => void;
+  submitting?: boolean;
+  ratingsEnabled?: boolean;
+  ratingHint?: string | null;
+  rating: number | null;
+  onChangeRating: (rating: number | null) => void;
+  onFocus?: () => void;
+};
+
+export function AlbumDiscussionComposer({
+  value,
+  onChangeText,
+  onSubmit,
+  submitting = false,
+  ratingsEnabled = false,
+  ratingHint = null,
+  rating,
+  onChangeRating,
+  onFocus,
+}: Props) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>Écrire un commentaire</Text>
+      {ratingsEnabled ? (
+        <View style={styles.stars}>
+          {[1, 2, 3, 4, 5].map((value) => {
+            const active = (rating ?? 0) >= value;
+            return (
+              <Pressable
+                key={value}
+                style={styles.star}
+                onPress={() => onChangeRating(rating === value ? null : value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Noter ${value} sur 5`}
+              >
+                <Star
+                  size={22}
+                  color={colors.brand.warning}
+                  fill={active ? colors.brand.warning : 'transparent'}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : ratingHint ? (
+        <Text style={styles.hint}>{ratingHint}</Text>
+      ) : null}
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={ratingsEnabled ? 'Partage une discussion ou un avis' : 'Partage une discussion'}
+        placeholderTextColor={colors.brand.textSecondary}
+        multiline
+        maxLength={1000}
+        textAlignVertical="top"
+        onFocus={onFocus}
+        accessibilityLabel="Commentaire"
+      />
+      <Button
+        title="Publier"
+        onPress={onSubmit}
+        loading={submitting}
+        disabled={!value.trim() || submitting}
+        fullWidth
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.brand.surface,
+  },
+  title: {
+    ...typography.h6,
+    color: colors.brand.text,
+    fontWeight: '800',
+  },
+  hint: {
+    ...typography.caption,
+    color: colors.brand.textSecondary,
+  },
+  stars: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  star: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  input: {
+    minHeight: 88,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.brand.page,
+    ...typography.body,
+    color: colors.brand.text,
+  },
+});

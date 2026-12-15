@@ -362,6 +362,7 @@ export interface EventComment {
   parent_comment_id: string | null;
   message: string;
   rating?: number | null;
+  album_post_id?: string | null;
   created_at: string;
   updated_at: string;
 }

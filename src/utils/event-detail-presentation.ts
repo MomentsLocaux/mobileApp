@@ -16,6 +16,50 @@ export function formatIntroPlace(place: string, distance: string | null | undefi
   return [usable, away].filter(Boolean).join(' · ');
 }
 
+const formatChipMonthDay = (value: string) =>
+  new Date(value)
+    .toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+    .replace(/\./g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const formatChipWeekday = (value: string) => {
+  const label = new Date(value).toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : label;
+};
+
+function spansSeveralLocalDays(start?: string | null, end?: string | null): boolean {
+  if (!start || !end) return false;
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate.getTime() < startDate.getTime()) {
+    return false;
+  }
+  return startDate.getFullYear() !== endDate.getFullYear()
+    || startDate.getMonth() !== endDate.getMonth()
+    || startDate.getDate() !== endDate.getDate();
+}
+
+/** Date chip: one full weekday, or a short day range when the event covers several days. */
+export function formatDetailDateChip(start?: string | null, end?: string | null): string {
+  if (!start || Number.isNaN(new Date(start).getTime())) return '';
+  if (spansSeveralLocalDays(start, end) && end) {
+    return `${formatChipMonthDay(start)} – ${formatChipMonthDay(end)}`;
+  }
+  return formatChipWeekday(start);
+}
+
+/** Distance chip. Drops a trailing “.0” so 8.0 km reads “À 8 km”. */
+export function formatDetailDistanceChip(distance?: string | null): string {
+  const clean = distance?.trim() ?? '';
+  if (!clean) return '';
+  return `À ${clean.replace(/\.0(?= km$)/, '')}`;
+}
+
 /** City and distance only. A missing city or distance is omitted. */
 export function formatCityDistanceLine(
   city: string | null | undefined,

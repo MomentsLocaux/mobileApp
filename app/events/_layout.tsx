@@ -33,6 +33,7 @@ export default function EventsLayout() {
           ...stackModalOptions,
         }}
       />
+      {/* Historical echoes route kept until album validation; album lives under [id]/album. */}
       {/* Nested folder app/events/create — declare the group, not create/step-* */}
       <Stack.Screen
         name="create"

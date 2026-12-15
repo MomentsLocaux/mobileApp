@@ -3,6 +3,14 @@ import type { EventMediaSubmission } from '@/types/database';
 
 const MAX_SUBMISSIONS_PER_EVENT = 5;
 
+export type EventMediaSubmissionWithAuthor = EventMediaSubmission & {
+  author: {
+    id: string;
+    display_name: string | null;
+    avatar_url: string | null;
+  } | null;
+};
+
 const formatError = (error: any, context: string) => {
   const message =
     (typeof error?.message === 'string' && error.message) || (typeof error === 'string' && error) || 'Erreur Supabase';
@@ -19,6 +27,26 @@ export const EventMediaSubmissionsService = {
       .order('created_at', { ascending: false });
     if (error) throw formatError(error, 'listApproved');
     return (data || []) as EventMediaSubmission[];
+  },
+
+  listApprovedWithAuthors: async (eventId: string) => {
+    const { data, error } = await supabase
+      .from('event_media_submissions')
+      .select(
+        `
+          *,
+          author:profiles!event_media_submissions_author_id_fkey(
+            id,
+            display_name,
+            avatar_url
+          )
+        `,
+      )
+      .eq('event_id', eventId)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false });
+    if (error) throw formatError(error, 'listApprovedWithAuthors');
+    return (data || []) as unknown as EventMediaSubmissionWithAuthor[];
   },
 
   listPendingForEvent: async (eventId: string) => {
