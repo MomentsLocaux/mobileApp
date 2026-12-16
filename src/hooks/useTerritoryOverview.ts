@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { persistStorage } from '@/store/persistStorage';
+import {
+  TerritoryOverviewService,
+  type TerritoryOverview,
+  type TerritoryOverviewQuery,
+} from '@/services/territory-overview.service';
+import {
+  freezeVisitThreshold,
+  localDayStartIso,
+  type TerritoryPoint,
+} from '@/utils/territory-activity';
+import { TERRITORY_CACHE_TTL } from '@/utils/territory-cache';
+
+const VISIT_KEY = 'home-last-successful-visit-v1';
+const CACHE_MS = TERRITORY_CACHE_TTL.overviewMs;
+
+const sessionThresholds = new Map<string, string | null>();
+const sessionVisitWritten = new Set<string>();
+const overviewCache = new Map<string, { at: number; data: TerritoryOverview }>();
+
+type VisitMap = Record<string, string>;
+
+const readVisits = (raw: string | null): VisitMap => {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+    );
+  } catch {
+    return {};
+  }
+};
+
+export function useTerritoryOverview(input: {
+  enabled: boolean;
+  snapped: TerritoryPoint | null;
+  cellKey: string | null;
+  radiusKm: number;
+  userKey: string;
+  previewDay?: string;
+}) {
+  const { enabled, snapped, cellKey, radiusKm, userKey, previewDay } = input;
+  const [overview, setOverview] = useState<TerritoryOverview | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [since, setSince] = useState<string | null>(null);
+  const [readyKey, setReadyKey] = useState('');
+  const [now, setNow] = useState(() => new Date());
+  const requestRef = useRef(0);
+  const territoryKey = cellKey ? `${userKey}:${cellKey}:${radiusKm}${previewDay ? ':' + previewDay : ''}` : '';
+
+  const visitReady = enabled && Boolean(territoryKey) && readyKey === territoryKey;
+
+  useEffect(() => {
+    requestRef.current++;
+    setReadyKey('');
+    setOverview(null);
+    setError(null);
+    setSince(null);
+    if (!enabled || !territoryKey) return;
+    if (previewDay) { setReadyKey(territoryKey); return; }
+    let cancelled = false;
+    void persistStorage.getItem(VISIT_KEY).then((raw) => {
+      if (cancelled) return;
+      const stored = readVisits(raw)[territoryKey] ?? null;
+      setSince(freezeVisitThreshold(sessionThresholds, territoryKey, stored));
+    }).finally(() => {
+      if (!cancelled) setReadyKey(territoryKey);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, territoryKey, previewDay]);
+
+  const load = useCallback((force = false) => {
+    if (!enabled || !visitReady || !snapped || !cellKey) return Promise.resolve();
+    const currentNow = previewDay ? new Date(previewDay + 'T12:00:00') : new Date();
+    setNow(currentNow);
+    const dayStart = localDayStartIso(currentNow);
+    const cacheKey = `${cellKey}:${radiusKm}:${dayStart}:${since ?? ''}`;
+    const request = ++requestRef.current;
+    const cached = overviewCache.get(cacheKey);
+    if (!force && cached && Date.now() - cached.at < CACHE_MS) {
+      setOverview(cached.data);
+      setError(null);
+      setLoading(false);
+      return Promise.resolve();
+    }
+    setLoading(true);
+    setError(null);
+    const query: TerritoryOverviewQuery = {
+      latitude: snapped.latitude,
+      longitude: snapped.longitude,
+      radiusKm,
+      dayStart,
+      now: currentNow.toISOString(),
+      since,
+    };
+    return TerritoryOverviewService.get(query)
+      .then(async (data) => {
+        if (request !== requestRef.current) return;
+        overviewCache.set(cacheKey, { at: Date.now(), data });
+        if (overviewCache.size > 32) overviewCache.delete([...overviewCache.keys()][0]);
+        setOverview(data);
+        const visitKey = `${userKey}:${cellKey}:${radiusKm}`;
+        if (!previewDay && !sessionVisitWritten.has(visitKey)) {
+          sessionVisitWritten.add(visitKey);
+          const raw = await persistStorage.getItem(VISIT_KEY);
+          const visits = readVisits(raw);
+          visits[visitKey] = new Date().toISOString();
+          await persistStorage.setItem(VISIT_KEY, JSON.stringify(visits));
+        }
+      })
+      .catch((reason: unknown) => {
+        if (request !== requestRef.current) return;
+        setError(reason instanceof Error ? reason.message : 'La mise à jour du territoire est indisponible.');
+      })
+      .finally(() => {
+        if (request === requestRef.current) setLoading(false);
+      });
+  }, [cellKey, enabled, radiusKm, since, snapped, userKey, visitReady, previewDay]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!enabled || previewDay) return;
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void load();
+    });
+    return () => {
+      clearInterval(timer);
+      listener.remove();
+    };
+  }, [enabled, load, previewDay]);
+
+  return {
+    overview: visitReady ? overview : null,
+    loading: enabled && Boolean(snapped) && (!visitReady || loading || (!overview && !error)),
+    error,
+    since,
+    now,
+    refresh: () => load(true),
+  };
+}

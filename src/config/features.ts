@@ -77,6 +77,11 @@ export const features = {
    */
   eventAlbum: process.env.EXPO_PUBLIC_FEATURE_EVENT_ALBUM === 'true',
   /**
+   * Home territory block: activity index, outing counters, discoveries since last visit.
+   * Default OFF so the Alpha home stays unchanged until the lot is accepted.
+   */
+  homeTerritory: process.env.EXPO_PUBLIC_FEATURE_HOME_TERRITORY === 'true',
+  /**
    * Free-tier native ad cards (Google AdMob).
    * Default OFF. A native rebuild with this flag on is required before any ad request.
    * Real AdMob IDs stay in EAS env, not in git.

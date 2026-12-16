@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { FeatureCollection } from 'geojson';
 import type { MapWrapperHandle } from '@/components/map';
-import { useMapResultsUIStore } from '@/store';
+import { useDiscoveryFiltersStore, useMapResultsUIStore } from '@/store';
+import { useTerritoryPinStore } from '@/store/territoryPinStore';
 import type { EventWithCreator } from '@/types/database';
 import type { EventFilters, SortOption, SortOrder } from '@/types/filters';
 import { type EventMapFeatureCollection, type MapBounds, filterFeatureCollectionByEventIds } from '@/types/map-events';
@@ -190,6 +191,32 @@ export function useViewportEventsFetch({
       options?: ClientFilterOverrides
     ) => {
       // Sheet list order is owned here — map.tsx must not re-sort displaySheetEvents.
+      const pin = useTerritoryPinStore.getState();
+      const revision = useDiscoveryFiltersStore.getState().searchRevision;
+      if (pin.ids.length && pin.revision !== revision) {
+        useTerritoryPinStore.getState().clear();
+      } else if (pin.ids.length) {
+        const cached = useEventPreviewStore.getState().getCachedEvents(pin.ids);
+        const fromPayload = new Map(events.map((event) => [event.id, event]));
+        const pinned = pin.ids
+          .map((id) => fromPayload.get(id) ?? cached.find((event) => event.id === id))
+          .filter((event): event is EventWithCreator => Boolean(event));
+        const canPublishPin = shouldPublishViewportToMap({
+          frozen: viewportFrozenRef.current,
+          sheetStatus: useMapResultsUIStore.getState().sheetStatus,
+          ignoreFreeze: options?.ignoreFreeze,
+        });
+        if (!canPublishPin) return;
+        mapRef.current?.setShape(buildMapMarkerCollection(pinned));
+        displayViewportResults(pinned, { totalCount: pinned.length });
+        useEventPreviewStore.getState().rememberEvents(pinned);
+        useEventPreviewStore.getState().pinVisibleEvents(
+          'map-sheet',
+          pinned.slice(0, DISCOVERY_LIST_PAGE_SIZE).map((event) => event.id),
+        );
+        return;
+      }
+
       const currentMetaFilter = options?.metaFilter ?? metaFilterRef.current;
       const currentSearchApplied = searchAppliedRef.current;
       const currentHasSearchCriteria = hasSearchCriteriaRef.current;

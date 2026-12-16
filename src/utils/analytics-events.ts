@@ -5,6 +5,16 @@ export const ANALYTICS_EVENT_NAMES = [
   'home_viewed',
   'home_card_tapped',
   'home_card_dismissed',
+  'home_module_impression',
+  'home_territory_changed',
+  'home_new_discoveries_opened',
+  'territory_metric_clicked',
+  'local_activity_info_opened',
+  'local_activity_index_viewed',
+  'daily_gem_revealed',
+  'daily_gem_opened',
+  'local_memory_opened',
+  'local_pulse_opened',
   'event_viewed',
   'event_favorited',
   'search_performed',
@@ -121,6 +131,67 @@ export function sanitizeAnalyticsProps(
       const duration = asInt(source.duration_seconds, 86_400);
       if (duration == null) return null;
       return { duration_seconds: duration };
+    }
+    case 'home_module_impression': {
+      const moduleName = asToken(source.module);
+      const radiusBucket = asInt(source.radius_bucket, 80);
+      if (!moduleName || radiusBucket == null) return null;
+      return { module: moduleName, radius_bucket: radiusBucket };
+    }
+    case 'home_territory_changed': {
+      const sourceName = source.source === 'gps' || source.source === 'manual' || source.source === 'last_known'
+        ? source.source
+        : null;
+      const radiusBucket = asInt(source.radius_bucket, 80);
+      if (!sourceName || radiusBucket == null) return null;
+      return { source: sourceName, radius_bucket: radiusBucket };
+    }
+    case 'home_new_discoveries_opened':
+    case 'territory_metric_clicked': {
+      const metric = asToken(source.metric);
+      const count = asInt(source.count, 10_000);
+      if (!metric || count == null) return null;
+      return { metric, count };
+    }
+    case 'local_activity_info_opened': {
+      const reliability = source.reliability === 'ok' || source.reliability === 'insufficient'
+        ? source.reliability
+        : null;
+      if (!reliability) return null;
+      return { reliability };
+    }
+    case 'daily_gem_revealed': {
+      const radiusBucket = asInt(source.radius_bucket, 80);
+      const replaced = asBool(source.replaced);
+      if (radiusBucket == null || replaced == null) return null;
+      return { radius_bucket: radiusBucket, replaced };
+    }
+    case 'daily_gem_opened':
+    case 'local_memory_opened': {
+      const eventId = asUuid(source.event_id);
+      if (!eventId) return null;
+      return { event_id: eventId };
+    }
+    case 'local_pulse_opened': {
+      const kind = source.kind === 'starting_soon'
+        || source.kind === 'new_event'
+        || source.kind === 'memory'
+        || source.kind === 'interest'
+        ? source.kind
+        : null;
+      if (!kind) return null;
+      return { kind };
+    }
+    case 'local_activity_index_viewed': {
+      const reliability = source.reliability === 'ok' || source.reliability === 'insufficient'
+        ? source.reliability
+        : null;
+      const radiusBucket = asInt(source.radius_bucket, 80);
+      if (!reliability || radiusBucket == null) return null;
+      if (reliability === 'insufficient') return { reliability, radius_bucket: radiusBucket };
+      const index = asInt(source.index, 100);
+      if (index == null) return null;
+      return { reliability, index, radius_bucket: radiusBucket };
     }
     default:
       return null;

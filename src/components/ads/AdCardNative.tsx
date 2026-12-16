@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import {
   NativeAd,
   NativeAdView,
+  NativeAdEventType,
   NativeAsset,
   NativeAssetType,
   NativeMediaView,
@@ -73,6 +74,12 @@ export function AdCardNative({ slotId, inset = false }: { slotId: string; inset?
           return;
         }
         loaded = nativeAd;
+        // A ScrollView lays out off-screen cards too. Only the SDK confirms exposure.
+        nativeAd.addAdEventListener(NativeAdEventType.IMPRESSION, () => {
+          if (cancelled || displayed.current) return;
+          displayed.current = true;
+          commitAdImpression(slotId);
+        });
         setAd(nativeAd);
       } catch (error) {
         if (!cancelled) dropPending();
@@ -95,11 +102,6 @@ export function AdCardNative({ slotId, inset = false }: { slotId: string; inset?
       style={[styles.listing, inset && styles.listingInset]}
       accessibilityRole="summary"
       accessibilityLabel="Publicité"
-      onLayout={() => {
-        if (displayed.current) return;
-        displayed.current = true;
-        commitAdImpression(slotId);
-      }}
     >
       <NativeAdView key={ad.responseId} nativeAd={ad} style={[styles.ad, { height: adHeight }]}>
         {/* Keep one native content container so Fabric preserves asset coordinates. */}
@@ -169,7 +171,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   listingInset: {
-    marginHorizontal: spacing.lg,
+    marginHorizontal: spacing.l,
+    marginBottom: 0,
   },
   ad: {
     width: '100%',

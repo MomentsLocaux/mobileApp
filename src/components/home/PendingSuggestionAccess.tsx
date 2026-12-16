@@ -50,7 +50,7 @@ export function PendingSuggestionAccess() {
       style={styles.row}
     >
       <View style={styles.copy}>
-        <Text style={styles.kicker}>TA SUGGESTION</Text>
+        <Text style={styles.kicker}>Ta suggestion</Text>
         <Text style={styles.title} numberOfLines={1}>
           {item.title}
         </Text>
@@ -78,8 +78,8 @@ const styles = StyleSheet.create({
   kicker: {
     ...typography.caption,
     color: colors.brand.textSecondary,
-    fontWeight: '700',
-    letterSpacing: 1.1,
+    fontFamily: typography.subtitle.fontFamily,
+    fontWeight: '500',
   },
   title: {
     ...typography.body,

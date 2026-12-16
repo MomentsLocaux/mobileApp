@@ -34,6 +34,7 @@ import { AlbumDiscussionComposer } from '@/components/events/album/AlbumDiscussi
 import { EventPhotoContributionModal } from '@/components/events/EventPhotoContributionModal';
 import { GuestGateModal } from '@/components/auth/GuestGateModal';
 import { AlbumCommentsService } from '@/services/album-comments.service';
+import { AlbumReactionsService } from '@/services/album-reactions.service';
 import { EventsService } from '@/services/events.service';
 import {
   EventMediaSubmissionsService,
@@ -84,7 +85,8 @@ function errorDetail(error: unknown, fallback: string): string {
 }
 
 export default function EventAlbumScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, postId } = useLocalSearchParams<{ id: string; postId?: string }>();
+  const focusedPostId = Array.isArray(postId) ? postId[0] : postId;
   const router = useRouter();
   const { profile, session } = useAuth();
   const { comments, loading: commentsLoading, reload: reloadComments, addComment } = useComments(id || '');
@@ -113,6 +115,8 @@ export default function EventAlbumScreen() {
   const [commentCountByPost, setCommentCountByPost] = useState<Record<string, number>>({});
   const listRef = useRef<FlatList<ListItem>>(null);
   const reactionQueue = useRef<Promise<void>>(Promise.resolve());
+  const reactionStateRef = useRef<Record<string, AlbumPostReactionState>>({});
+  const focusedPostRef = useRef(false);
   const offsets = useRef<Record<EventAlbumTab, number>>({
     info: 0,
     photos: 0,
@@ -138,7 +142,8 @@ export default function EventAlbumScreen() {
 
   const loadData = useCallback(async (refresh = false) => {
     if (!id) return;
-    refresh ? setRefreshing(true) : setLoading(true);
+    if (refresh) setRefreshing(true);
+    else setLoading(true);
     try {
       const [nextEvent, nextSubmissions, nextLikers] = await Promise.all([
         EventsService.getEventById(id),
@@ -148,6 +153,13 @@ export default function EventAlbumScreen() {
       setEvent(nextEvent);
       setSubmissions(nextSubmissions);
       setLikers(nextLikers);
+      try {
+        const reactions = await AlbumReactionsService.loadForEvent(id, profile?.id ?? null);
+        reactionStateRef.current = reactions;
+        setReactionByPost(reactions);
+      } catch {
+        // The album stays readable if the reaction tables are unavailable.
+      }
       if (features.checkin && profile?.id) {
         const { count } = await supabase
           .from('event_checkins')
@@ -301,6 +313,16 @@ export default function EventAlbumScreen() {
     tab,
   ]);
 
+  useEffect(() => {
+    if (!focusedPostId || focusedPostRef.current || loading) return;
+    const index = items.findIndex((item) => item.kind === 'post' && item.post.id === focusedPostId);
+    if (index < 0) return;
+    focusedPostRef.current = true;
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToIndex({ index, viewPosition: 0.15, animated: true });
+    });
+  }, [focusedPostId, items, loading]);
+
   const handleTabChange = useCallback((nextTab: EventAlbumTab) => {
     activeTabRef.current = nextTab;
     setTab(nextTab);
@@ -320,23 +342,34 @@ export default function EventAlbumScreen() {
 
   const handleSelectReaction = useCallback(
     (post: AlbumPostViewModel, type: AlbumReactionType) => {
-      if (!session || !profile?.id) {
+      if (!session || !profile?.id || !id) {
         setGuestGate('Réagir à une publication');
         return;
       }
-      setReactionByPost((prev) => {
-        const current =
-          prev[post.id] ||
-          createAlbumPostReactionState(post.reactionCounts, post.viewerReaction || null);
-        return {
-          ...prev,
-          [post.id]: toggleAlbumPostReaction(current, type),
-        };
+      const baseline =
+        reactionStateRef.current[post.id] ||
+        createAlbumPostReactionState(post.reactionCounts, post.viewerReaction || null);
+      const next = toggleAlbumPostReaction(baseline, type);
+      reactionStateRef.current = { ...reactionStateRef.current, [post.id]: next };
+      setReactionByPost(reactionStateRef.current);
+      const submissionId = post.source === 'community' ? post.media[0]?.id ?? null : null;
+      reactionQueue.current = reactionQueue.current.then(async () => {
+        try {
+          if (post.source === 'community' && !submissionId) {
+            throw new Error('Publication introuvable');
+          }
+          const albumPostId = await AlbumCommentsService.ensureTarget(id, submissionId);
+          const saved = await AlbumReactionsService.set(albumPostId, next.selected);
+          reactionStateRef.current = { ...reactionStateRef.current, [post.id]: saved };
+          setReactionByPost(reactionStateRef.current);
+        } catch {
+          reactionStateRef.current = { ...reactionStateRef.current, [post.id]: baseline };
+          setReactionByPost(reactionStateRef.current);
+          Alert.alert('Réaction', 'Ta réaction n’a pas pu être enregistrée.');
+        }
       });
-      // Server persistence lands with the album reactions migration/RPC.
-      reactionQueue.current = reactionQueue.current.then(async () => undefined);
     },
-    [profile?.id, session],
+    [id, profile?.id, session],
   );
 
   const openPostComments = useCallback(
@@ -629,6 +662,12 @@ export default function EventAlbumScreen() {
               : `${item.kind}:${index}`
         }
         renderItem={renderItem}
+        onScrollToIndexFailed={(info) => {
+          listRef.current?.scrollToOffset({
+            offset: Math.max(0, info.averageItemLength * info.index),
+            animated: false,
+          });
+        }}
         stickyHeaderIndices={[1]}
         style={styles.list}
         ListHeaderComponent={
@@ -659,12 +698,6 @@ export default function EventAlbumScreen() {
         }
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
-        onScrollToIndexFailed={(info) => {
-          listRef.current?.scrollToOffset({
-            offset: info.averageItemLength * info.index,
-            animated: true,
-          });
-        }}
         showsVerticalScrollIndicator={false}
       />
 

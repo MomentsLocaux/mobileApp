@@ -330,6 +330,8 @@ export interface Event {
   rating_avg: number;
   created_at: string;
   updated_at: string;
+  /** Set once when the event becomes published. Null until then. */
+  published_at?: string | null;
   status: EventModerationStatus | string | null;
   refusal_reason?: string | null;
   ambiance: string | null;

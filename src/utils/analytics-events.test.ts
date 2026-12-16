@@ -18,8 +18,8 @@ const queued = (id: string): QueuedAnalyticsEvent => ({
   created_at: '2026-10-07T10:00:00.000Z',
 });
 
-test('the twelve engagement events are the only names', () => {
-  assert.equal(ANALYTICS_EVENT_NAMES.length, 12);
+test('the engagement events are the only names', () => {
+  assert.equal(ANALYTICS_EVENT_NAMES.length, 22);
   assert.equal(sanitizeAnalyticsProps('app_opened', { platform: 'ios', version: '1.0.0', email: 'a@b.c' })?.email, undefined);
 });
 

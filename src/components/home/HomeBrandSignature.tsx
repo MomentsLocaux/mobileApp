@@ -7,7 +7,7 @@ import { colors, spacing, typography } from '@/constants/theme';
 // In-memory only: survives navigation/remounts; a fresh JS runtime is a new launch.
 let signatureClaimed = false;
 
-export function HomeBrandSignature() {
+export function HomeBrandSignature({ compact = false }: { compact?: boolean }) {
   const focused = useIsFocused();
   const [playSignature] = useState(() => !signatureClaimed);
 
@@ -18,7 +18,7 @@ export function HomeBrandSignature() {
   return (
     <View style={styles.row} accessible accessibilityLabel="Moments Locaux" pointerEvents="none">
       <AnimatedBrandMark size={36} variant={playSignature ? 'signature' : 'static'} active={focused} />
-      <Text style={styles.name}>Moments Locaux</Text>
+      <Text style={styles.name}>{compact ? 'Moments\nLocaux' : 'Moments Locaux'}</Text>
     </View>
   );
 }

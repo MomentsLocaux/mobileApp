@@ -1,0 +1,69 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronDown, ChevronUp, LocateFixed, MapPin, Search } from 'lucide-react-native';
+import { colors, spacing, typography } from '@/constants/theme';
+import { TERRITORY_RADII_KM, type TerritoryRadiusKm } from '@/utils/territory-activity';
+
+type Props = {
+  greeting: string;
+  label: string | null;
+  radiusKm: number;
+  onRadius: (radius: TerritoryRadiusKm) => void;
+  onSearch: () => void;
+  onUseMyPosition?: () => void;
+};
+
+export function TerritoryIntro({ greeting, label, radiusKm, onRadius, onSearch, onUseMyPosition }: Props) {
+  const [expanded, setExpanded] = useState(false);
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  return (
+    <View style={styles.intro}>
+      <Text accessibilityRole="header" style={styles.title}>{greeting}</Text>
+      <View style={styles.row}>
+        <Pressable style={styles.place} accessibilityRole="button" accessibilityState={{ expanded }}
+          accessibilityLabel={label ? `${label}, ${radiusKm} kilomètres. Modifier le territoire.` : 'Choisir un lieu'}
+          onPress={() => (label ? setExpanded(!expanded) : onSearch())}>
+          <MapPin color={colors.brand.secondary} size={18} />
+          <Text numberOfLines={1} style={styles.placeLabel}>
+            {label ? `${label} · ${radiusKm} km` : 'Choisir un lieu'}
+          </Text>
+          {label ? <Chevron size={18} color={colors.brand.textSecondary} /> : null}
+        </Pressable>
+        <View style={styles.space} />
+        {onUseMyPosition ? (
+          <Pressable style={styles.icon} onPress={onUseMyPosition} accessibilityRole="button" accessibilityLabel="Utiliser ma position">
+            <LocateFixed size={20} color={colors.brand.text} />
+          </Pressable>
+        ) : null}
+        <Pressable style={styles.icon} accessibilityRole="button" onPress={onSearch} accessibilityLabel="Rechercher des événements ou explorer un lieu">
+          <Search size={20} color={colors.brand.text} />
+        </Pressable>
+      </View>
+      {expanded && label ? (
+        <View style={styles.row}>
+          {TERRITORY_RADII_KM.map(radius => (
+            <Pressable key={radius} accessibilityRole="button" accessibilityState={{ selected: radius === radiusKm }}
+              style={[styles.option, radius === radiusKm && styles.selected]}
+              onPress={() => { onRadius(radius); setExpanded(false); }}>
+              <Text style={[styles.optionLabel, radius === radiusKm && styles.optionSelected]}>{radius} km</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  intro: { paddingHorizontal: spacing.l, gap: 2 },
+  title: { ...typography.h2, fontSize: 26, lineHeight: 32, color: colors.brand.text },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  place: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, flexShrink: 1 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  placeLabel: { ...typography.subtitle, color: colors.brand.text, flexShrink: 1 },
+  optionLabel: { ...typography.label, color: colors.brand.text },
+  optionSelected: { color: colors.brand.onAccent },
+  space: { flex: 1 },
+  option: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.brand.surfaceMuted },
+  selected: { backgroundColor: colors.brand.secondary },
+});

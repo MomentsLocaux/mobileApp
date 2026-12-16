@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { RadarEventCard } from './RadarEventCard';
 import { DiscoveryLoadingState } from '@/components/ui/DiscoveryLoadingState';
-import { BrandIcon } from '@/components/ui/BrandIcon';
+import { HomeMapAction } from './HomeMapAction';
 import { DISCOVERY_MIN_RADIUS_KM, DISCOVERY_RADIUS_STEP_KM, HOME_NEARBY_MAX_RADIUS_KM } from '@/constants/filters';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { EventWithCreator } from '@/types/database';
@@ -10,6 +11,9 @@ import { HomeEventCard } from './HomeEventCard';
 import { HomeTimeSelector } from './HomeTimeSelector';
 
 type Props = {
+  radar?: boolean;
+  dated?: boolean;
+  footer?: React.ReactNode;
   slot: HomeTimeSlot;
   events: EventWithCreator[];
   totalCount: number;
@@ -35,7 +39,9 @@ type Props = {
 };
 
 export function NearbyMomentsSection({
-  slot,
+  radar = false,
+  footer,
+  dated, slot,
   events,
   totalCount, complete, loading, error, zoneLabel, radiusKm, onRadiusChange, reasonFor, pendingHearts, onRetry,
   distanceLabelFor,
@@ -50,44 +56,65 @@ export function NearbyMomentsSection({
   onNextDays,
 }: Props) {
   const { width } = useWindowDimensions();
-  const cardWidth = Math.min(320, Math.max(240, width - 72));
+  const [page, setPage] = useState(0);
+  const Card = radar ? RadarEventCard : HomeEventCard;
+  const cardWidth = radar ? width - (events.length > 1 ? 52 : 40) : Math.min(320, Math.max(240, width - 72));
   return (
-    <View style={styles.section}>
-      <Text style={styles.title}>Autour de toi</Text>
-      <View style={styles.radiusRow}>
-        <Text style={styles.zone}>{zoneLabel}</Text>
-        <View style={styles.radiusControls}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Réduire le rayon"
-            disabled={radiusKm <= DISCOVERY_MIN_RADIUS_KM}
-            onPress={() => onRadiusChange(radiusKm - DISCOVERY_RADIUS_STEP_KM)}
-            style={[styles.radiusButton, radiusKm <= DISCOVERY_MIN_RADIUS_KM && styles.radiusButtonDisabled]}
-          >
-            <Text style={styles.radiusButtonLabel}>−</Text>
-          </Pressable>
-          <Text style={styles.radiusValue}>{radiusKm} km</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Augmenter le rayon"
-            disabled={radiusKm >= HOME_NEARBY_MAX_RADIUS_KM}
-            onPress={() => onRadiusChange(radiusKm + DISCOVERY_RADIUS_STEP_KM)}
-            style={[styles.radiusButton, radiusKm >= HOME_NEARBY_MAX_RADIUS_KM && styles.radiusButtonDisabled]}
-          >
-            <Text style={styles.radiusButtonLabel}>+</Text>
-          </Pressable>
+    <View style={[styles.section, radar && styles.radar]}>
+      {radar ? (
+        <View style={styles.radarHeader}>
+          <Text style={styles.radarTitle} accessibilityRole="header">Où sortir ?</Text>
+          <HomeMapAction accessibilityLabel={mapMomentsCta(totalCount, complete)} onPress={onOpenMap} />
         </View>
-      </View>
-      <HomeTimeSelector value={slot} onChange={onSlotChange} />
+      ) : (
+        <>
+          <Text style={styles.title}>Autour de toi</Text>
+          <View style={styles.radiusRow}>
+            <Text style={styles.zone}>{zoneLabel}</Text>
+            <View style={styles.radiusControls}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Réduire le rayon"
+                disabled={radiusKm <= DISCOVERY_MIN_RADIUS_KM}
+                onPress={() => onRadiusChange(radiusKm - DISCOVERY_RADIUS_STEP_KM)}
+                style={[styles.radiusButton, radiusKm <= DISCOVERY_MIN_RADIUS_KM && styles.radiusButtonDisabled]}
+              >
+                <Text style={styles.radiusButtonLabel}>−</Text>
+              </Pressable>
+              <Text style={styles.radiusValue}>{radiusKm} km</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Augmenter le rayon"
+                disabled={radiusKm >= HOME_NEARBY_MAX_RADIUS_KM}
+                onPress={() => onRadiusChange(radiusKm + DISCOVERY_RADIUS_STEP_KM)}
+                style={[styles.radiusButton, radiusKm >= HOME_NEARBY_MAX_RADIUS_KM && styles.radiusButtonDisabled]}
+              >
+                <Text style={styles.radiusButtonLabel}>+</Text>
+              </Pressable>
+            </View>
+          </View>
+        </>
+      )}
+      {!dated && <HomeTimeSelector radar={radar} value={slot} onChange={onSlotChange} />}
       {error ? <View style={styles.empty}><Text style={styles.zone}>{error}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={styles.secondary}><Text style={styles.secondaryLabel}>Réessayer</Text></Pressable></View> : null}
       {loading && events.length === 0 ? <DiscoveryLoadingState title="On regarde autour de toi" subtitle="On prépare quelques idées de sortie." /> : events.length > 0 ? (
-        <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
-          {events.map((event) => (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          snapToInterval={radar ? cardWidth + 12 : undefined}
+          decelerationRate={radar ? 'fast' : 'normal'}
+          onScroll={radar ? e => setPage(Math.max(0, Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 12)))) : undefined}
+          scrollEventThrottle={64}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.carousel}
+        >
+          {events.map((event, index) => (
             <View key={event.id} style={{ width: cardWidth }}>
-              <HomeEventCard
+              <Card
+                featured={!dated && index === 0 && (slot === 'now' || slot === 'tonight')}
                 event={event}
                 carousel
-                reason={reasonFor(event)}
+                reason={dated ? null : reasonFor(event)}
                 pending={pendingHearts.has(event.id)}
                 distanceLabel={distanceLabelFor(event)}
                 hearted={isHearted(event.id)}
@@ -99,7 +126,7 @@ export function NearbyMomentsSection({
         </ScrollView>
       ) : !error ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>{totalCount > 0 ? 'Ton moment pour cette période est dans ton agenda, juste au-dessus.' : emptyHomeSlotCopy(slot, complete)}</Text>
+          <Text style={styles.emptyTitle}>{dated ? 'Aucune sortie annoncée pour cette date dans ce rayon.' : totalCount > 0 ? 'Ton moment pour cette période est dans ton agenda, juste au-dessus.' : emptyHomeSlotCopy(slot, complete)}</Text>
           <View style={styles.emptyActions}>
             {canWiden ? (
               <Pressable accessibilityRole="button" onPress={onWiden} style={styles.secondary}>
@@ -114,20 +141,35 @@ export function NearbyMomentsSection({
           </View>
         </View>
       ) : null}
-          <Pressable
-            accessibilityRole="button"
+      {radar && events.length > 1 ? (
+        <View style={styles.dots}>
+          {events.map((event, index) => (
+            <View key={event.id} style={[styles.dot, index === Math.min(page, events.length - 1) && styles.currentDot]} />
+          ))}
+        </View>
+      ) : null}
+      {!radar ? (
+        <View style={styles.cta}>
+          <HomeMapAction
+            variant="wide"
+            label={mapMomentsCta(totalCount, complete)}
             accessibilityLabel={mapMomentsCta(totalCount, complete)}
             onPress={onOpenMap}
-            style={styles.cta}
-          >
-            <BrandIcon name="map" size={22} />
-            <Text style={styles.ctaLabel}>{mapMomentsCta(totalCount, complete)}</Text>
-          </Pressable>
+          />
+        </View>
+      ) : null}
+      {footer}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginRight: spacing.md, marginBottom: 4 },
+  dot: { height: 7, width: 7, borderRadius: 5, backgroundColor: colors.brand.line },
+  currentDot: { width: 13, backgroundColor: colors.brand.secondary },
+  radar: { gap: spacing.xs, paddingLeft: spacing.l, paddingRight: 0 },
+  radarHeader: { gap: spacing.sm, flexDirection: 'row', alignItems: 'center', marginRight: spacing.l, minHeight: 44 },
+  radarTitle: { ...typography.h4, fontFamily: typography.h2.fontFamily, fontWeight: '700', letterSpacing: -0.5, color: colors.brand.text, flex: 1 },
   section: {
     gap: spacing.sm,
     paddingLeft: spacing.lg,
@@ -175,25 +217,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
   },
-  cta: {
-    marginRight: spacing.lg,
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    gap: 8,
-    minHeight: 48,
-    borderRadius: 16,
-    backgroundColor: colors.brand.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  ctaLabel: {
-    ...typography.bodySmall,
-    fontWeight: '700',
-    flexShrink: 1,
-    color: colors.brand.onAccent,
-    textAlign: 'center',
-  },
+  cta: { marginRight: spacing.lg, marginTop: spacing.sm },
   empty: {
     marginRight: spacing.lg,
     gap: spacing.sm,

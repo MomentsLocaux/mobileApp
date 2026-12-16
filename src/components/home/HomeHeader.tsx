@@ -1,11 +1,13 @@
 import React from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BrandIcon } from '@/components/ui/BrandIcon';
 import { LUMIA_AVATAR_LOCAL, LUMIA_NAME } from '@/constants/lumia';
 import { isLumiaTourHeaderTarget, type LumiaTourTargetId } from '@/constants/lumiaTour';
 import { colors, spacing, typography } from '@/constants/theme';
 import { UserAvatar } from '@/components/ui';
 import { useLumiaTourStore } from '@/store/lumiaTourStore';
+import type { TerritoryWeather } from '@/hooks/useTerritoryWeather';
+import { HomeWeatherBadge } from './HomeWeatherBadge';
 import { HomeBrandSignature } from './HomeBrandSignature';
 
 type TourTarget = {
@@ -23,6 +25,9 @@ type Props = {
   onPressProfile: () => void;
   onPressLumia: () => void;
   onPressNotifications: () => void;
+  territoryMode?: boolean;
+  conditions?: TerritoryWeather;
+  weatherPlace?: string | null;
   profileTour?: TourTarget;
   lumiaTour?: TourTarget;
   notificationsTour?: TourTarget;
@@ -38,49 +43,63 @@ export function HomeHeader({
   onPressProfile,
   onPressLumia,
   onPressNotifications,
+  territoryMode = false,
+  conditions,
+  weatherPlace,
   profileTour,
   lumiaTour,
   notificationsTour,
 }: Props) {
+  const { width, fontScale } = useWindowDimensions();
+  const showWeather = territoryMode && conditions && conditions.weather !== 'unknown';
+  const compactWeather = width < 375 || fontScale > 1.15;
+  const tight = showWeather && (width < 400 || compactWeather);
   const activeTargetId = useLumiaTourStore((s) => s.activeTargetId);
   const setHeaderBandHeight = useLumiaTourStore((s) => s.setHeaderBandHeight);
   const headerTour = Platform.OS === 'android' && isLumiaTourHeaderTarget(activeTargetId);
   const highlighted = (id: LumiaTourTargetId) => headerTour && activeTargetId === id;
 
+  const profileButton = (
+    <View
+      ref={profileTour?.ref}
+      collapsable={false}
+      onLayout={profileTour?.onLayout}
+      style={[
+        highlighted('headerProfile') && styles.tourTarget,
+        headerTour && !highlighted('headerProfile') && styles.tourDimmed,
+      ]}
+    >
+      <Pressable
+        onPress={onPressProfile}
+        accessibilityRole="button"
+        accessibilityLabel="Ouvrir mon profil"
+      >
+        <View style={styles.avatarWrap}>
+          {avatarUrl ? (
+            <UserAvatar uri={avatarUrl} name={displayName} size={40} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}><BrandIcon name="user" size={24} /></View>
+          )}
+        </View>
+      </Pressable>
+    </View>
+  );
+
   return (
     <View
-      style={styles.header}
+      style={[styles.header, territoryMode && styles.compact, tight && styles.tightHeader]}
       onLayout={(event) => setHeaderBandHeight(Math.round(event.nativeEvent.layout.height))}
     >
-      <HomeBrandSignature />
-      <View style={styles.headerTop}>
-        <View
-          ref={profileTour?.ref}
-          collapsable={false}
-          onLayout={profileTour?.onLayout}
-          style={[
-            highlighted('headerProfile') && styles.tourTarget,
-            headerTour && !highlighted('headerProfile') && styles.tourDimmed,
-          ]}
-        >
-          <Pressable
-            onPress={onPressProfile}
-            accessibilityRole="button"
-            accessibilityLabel="Ouvrir mon profil"
-          >
-            <View style={styles.avatarWrap}>
-              {avatarUrl ? (
-                <UserAvatar uri={avatarUrl} name={displayName} size={40} style={styles.avatar} />
-              ) : (
-                <View style={[styles.avatar, styles.avatarFallback]}><BrandIcon name="user" size={24} /></View>
-              )}
-            </View>
-          </Pressable>
-        </View>
-        <Text style={styles.greeting} numberOfLines={1}>
-          {greeting}
-        </Text>
-        <View style={styles.actions}>
+      {!territoryMode ? <HomeBrandSignature /> : null}
+      <View style={[styles.headerTop, tight && styles.tightRow]}>
+        {territoryMode ? <View style={styles.brand}><HomeBrandSignature compact /></View> : profileButton}
+        {!territoryMode ? (
+          <Text style={styles.greeting} numberOfLines={1}>{greeting}</Text>
+        ) : null}
+        <View style={[styles.actions, tight && styles.tightRow]}>
+          {showWeather ? (
+            <HomeWeatherBadge place={weatherPlace} conditions={conditions} compact={compactWeather} paused={headerTour} />
+          ) : null}
           {showLumia ? (
             <View
               ref={lumiaTour?.ref}
@@ -125,12 +144,15 @@ export function HomeHeader({
             </Pressable>
           </View>
         </View>
+        {territoryMode ? profileButton : null}
       </View>
-      <Pressable style={styles.search} onPress={onSubmitSearch} accessibilityRole="button" accessibilityLabel="Rechercher un moment ou un lieu sur la carte">
-        <BrandIcon name="search" size={22} />
-        <Text style={styles.input}>Rechercher un moment ou un lieu</Text>
-        <BrandIcon name="map" size={22} />
-      </Pressable>
+      {!territoryMode ? (
+        <Pressable style={styles.search} onPress={onSubmitSearch} accessibilityRole="button" accessibilityLabel="Rechercher un moment ou un lieu sur la carte">
+          <BrandIcon name="search" size={22} />
+          <Text style={styles.input}>Rechercher un moment ou un lieu</Text>
+          <BrandIcon name="map" size={22} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -141,6 +163,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.sm,
   },
+  compact: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  tightHeader: { paddingHorizontal: spacing.sm },
+  tightRow: { gap: 2 },
   headerTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -167,6 +192,7 @@ const styles = StyleSheet.create({
     color: colors.brand.text,
     flex: 1,
   },
+  brand: { flex: 1 },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,19 +208,17 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   iconBtn: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderRadius: 22,
-    backgroundColor: colors.brand.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.neutral[200],
     overflow: 'hidden',
   },
   lumia: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
   },
   badge: {
     position: 'absolute',

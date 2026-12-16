@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BrandIcon } from '@/components/ui/BrandIcon';
+import { StyleSheet, Text, View } from 'react-native';
+import { CalendarDays } from 'lucide-react-native';
+import { HomeMapAction } from './HomeMapAction';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { EventWithCreator } from '@/types/database';
 import { HomeEventCard } from './HomeEventCard';
@@ -20,11 +21,11 @@ export function NextMomentCard({ event, distanceLabel, hearted, pending, onPress
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.kicker}>Ton prochain moment</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir l’agenda à la date de ce moment" onPress={onOpenAgenda} style={styles.agenda}>
-          <BrandIcon name="calendar" size={18} /><Text style={styles.agendaLabel}>Agenda</Text>
-        </Pressable>
+        <HomeMapAction icon={CalendarDays} label="Agenda"
+          accessibilityLabel="Ouvrir l’agenda à la date de ce moment" onPress={onOpenAgenda} />
       </View>
       <HomeEventCard
+        carousel
         event={event}
         distanceLabel={distanceLabel}
         hearted={hearted}
@@ -37,9 +38,7 @@ export function NextMomentCard({ event, distanceLabel, hearted, pending, onPress
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: spacing.lg, paddingTop: spacing.md },
+  card: { marginHorizontal: spacing.l },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: spacing.sm },
-  kicker: { ...typography.caption, fontWeight: '700', color: colors.brand.text, flexShrink: 1 },
-  agenda: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  agendaLabel: { ...typography.caption, fontWeight: '700', color: colors.brand.text },
+  kicker: { ...typography.h6, fontWeight: '700', color: colors.brand.text, flexShrink: 1 },
 });

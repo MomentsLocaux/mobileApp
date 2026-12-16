@@ -1,26 +1,35 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { LUMIA_AVATAR_LOCAL, LUMIA_NAME } from '@/constants/lumia';
 import { colors, spacing, typography } from '@/constants/theme';
 
 type Props = {
+  compact?: boolean;
   onPress: () => void;
 };
 
-export function HomeLumiaProposals({ onPress }: Props) {
+export function HomeLumiaProposals({ compact = false, onPress }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${LUMIA_NAME} te propose des idées à explorer`}
       onPress={onPress}
-      style={styles.card}
+      style={[styles.card, compact && styles.compact]}
     >
       <Image source={LUMIA_AVATAR_LOCAL} style={styles.avatar} accessibilityIgnoresInvertColors />
-      <View style={styles.copy}>
-        <Text style={styles.kicker}>{LUMIA_NAME.toUpperCase()}</Text>
-        <Text style={styles.title}>Je te glisse des idées à explorer</Text>
-        <Text style={styles.detail}>Swipe, garde, ou passe — à ton rythme.</Text>
-      </View>
+      {compact ? (
+        <>
+          <Text style={[styles.copy, styles.title]}>Les idées de {LUMIA_NAME}</Text>
+          <ChevronRight size={19} color={colors.brand.textSecondary} />
+        </>
+      ) : (
+        <View style={styles.copy}>
+          <Text style={styles.kicker}>{LUMIA_NAME.toUpperCase()}</Text>
+          <Text style={styles.title}>Je te glisse des idées à explorer</Text>
+          <Text style={styles.detail}>Swipe, garde, ou passe — à ton rythme.</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -35,6 +44,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  compact: { paddingVertical: spacing.sm },
   avatar: {
     width: 48,
     height: 48,
