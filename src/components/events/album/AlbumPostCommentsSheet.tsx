@@ -1,3 +1,5 @@
+import type { Mention } from '@/utils/comment-mentions';
+import { MentionInput, MentionText } from '@/components/events/CommentMentions';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,7 +12,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -80,11 +81,12 @@ type Props = {
   selectedReaction?: AlbumReactionType | null;
   onSelectReaction?: (type: AlbumReactionType) => void;
   comments: CommentWithAuthor[];
+  focusCommentId?: string;
   commentsOpen?: boolean;
   onCommentsOpenChange?: (open: boolean) => void;
   loading?: boolean;
   submitting?: boolean;
-  onSubmit: (message: string) => Promise<void>;
+  onSubmit: (message: string, mentions: Mention[]) => Promise<void>;
   onClose: () => void;
 };
 
@@ -100,7 +102,7 @@ export function AlbumPostCommentsSheet({
   selectedReaction = null,
   onSelectReaction,
   comments,
-  commentsOpen = false,
+  focusCommentId, commentsOpen = false,
   onCommentsOpenChange,
   loading = false,
   submitting = false,
@@ -111,6 +113,7 @@ export function AlbumPostCommentsSheet({
   const reduceMotion = useReduceMotion();
   const androidKeyboardOverlap = useAndroidKeyboardOverlap();
   const [keyboardInset, setKeyboardInset] = useState(0);
+  const [mentions, setMentions] = useState<Mention[]>([]);
   const [draft, setDraft] = useState('');
   const [index, setIndex] = useState(imageIndex);
   const translateY = useSharedValue(SHEET_OFFSCREEN);
@@ -123,7 +126,7 @@ export function AlbumPostCommentsSheet({
   const commentCount = comments.length;
 
   useEffect(() => {
-    if (!visible) setDraft('');
+    if (!visible) { setDraft(''); setMentions([]); }
     setIndex(imageIndex);
   }, [imageIndex, targetKey, visible]);
 
@@ -367,7 +370,7 @@ export function AlbumPostCommentsSheet({
                 ) : comments.length === 0 ? (
                   <Text style={styles.empty}>Sois le premier à commenter cette photo.</Text>
                 ) : (
-                  comments.map((item) => (
+                  [...comments].sort((a, b) => Number(b.id === focusCommentId) - Number(a.id === focusCommentId)).map((item) => (
                     <View key={item.id} style={styles.row}>
                       <UserAvatar
                         uri={item.author?.avatar_url}
@@ -381,7 +384,8 @@ export function AlbumPostCommentsSheet({
                           </Text>
                           <Text style={styles.date}>{formatTimeAgo(item.created_at)}</Text>
                         </View>
-                        <Text style={styles.message}>{item.message}</Text>
+                        {item.id === focusCommentId && <Text style={styles.name}>Ta mention</Text>}
+                        <Text style={styles.message}><MentionText comment={item} onNavigate={onClose} /></Text>
                       </View>
                     </View>
                   ))
@@ -391,7 +395,7 @@ export function AlbumPostCommentsSheet({
                 </Animated.View>
               </GestureDetector>
               <View style={styles.composer}>
-                <TextInput
+                <MentionInput inline mentions={mentions} onMentionsChange={setMentions}
                   style={styles.input}
                   value={draft}
                   onChangeText={setDraft}
@@ -408,8 +412,8 @@ export function AlbumPostCommentsSheet({
                   onPress={() => {
                     const message = draft.trim();
                     if (!message || !canSend) return;
-                    void onSubmit(message)
-                      .then(() => setDraft(''))
+                    void onSubmit(draft, mentions)
+                      .then(() => { setDraft(''); setMentions([]); })
                       .catch(() => undefined);
                   }}
                   accessibilityRole="button"
@@ -601,7 +605,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.brand.line,
   },
   input: {
-    flex: 1,
     minHeight: 44,
     maxHeight: 120,
     paddingHorizontal: spacing.md,

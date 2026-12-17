@@ -1,7 +1,9 @@
+import type { Mention } from '@/utils/comment-mentions';
+import { MentionInput } from '@/components/events/CommentMentions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
@@ -80,6 +82,7 @@ export function PublicationViewer({ selection, isHearted, pendingHearts, onToggl
   const { events, userId } = selection;
   const [index, setIndex] = useState(selection.index);
   const [details, setDetails] = useState<Record<string, EventWithCreator>>({});
+  const [mentions, setMentions] = useState<Record<string, Mention[]>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -173,7 +176,8 @@ export function PublicationViewer({ selection, isHearted, pendingHearts, onToggl
     sendingRef.current = true;
     setSending(true);
     try {
-      await CommentsService.create(event.id, userId, message, null, null);
+      await CommentsService.create(event.id, userId, draft, null, null, mentions[event.id]);
+      setMentions(prev => ({ ...prev, [event.id]: [] }));
       setDrafts(prev => ({ ...prev, [event.id]: '' }));
       setSent(event.id);
       setTyping(false);
@@ -246,7 +250,8 @@ export function PublicationViewer({ selection, isHearted, pendingHearts, onToggl
         </Text>}
         <View style={styles.actions} onTouchStart={() => { ignoreDrag.current = true; }} pointerEvents={moving ? 'none' : 'auto'}>
           {features.eventAlbum && (userId ? (
-            <TextInput key={event.id} value={draft} style={styles.input} placeholder="Commenter dans l’album"
+            <MentionInput inline key={event.id} mentions={mentions[event.id] ?? []}
+              onMentionsChange={items => setMentions(prev => ({ ...prev, [event.id]: items }))} value={draft} style={styles.input} placeholder={features.socialPeers ? "Commenter · @ami" : "Commenter dans l’album"}
               placeholderTextColor={colors.brand.surfaceMuted} accessibilityLabel="Commentaire public dans l’album"
               multiline maxLength={1000} editable={!sending} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
               onChangeText={value => { setSent(undefined); setDrafts(prev => ({ ...prev, [event.id]: value })); }} />
@@ -297,6 +302,6 @@ const styles = StyleSheet.create({
   details: { flexDirection: 'row', gap: 6, alignItems: 'center', marginLeft: 'auto', paddingHorizontal: 16, minHeight: 44, backgroundColor: accent, borderRadius: 24 },
   detailsLabel: { ...typography.label, color: colors.brand.onAccent },
   actions: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 4 },
-  input: { ...typography.bodySmall, color: white, flex: 1, minHeight: 46, maxHeight: 112, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 23, justifyContent: 'center' },
+  input: { ...typography.bodySmall, color: white, minHeight: 46, maxHeight: 112, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', borderRadius: 23, justifyContent: 'center' },
   hint: { ...typography.caption, color: white, marginLeft: 18, marginTop: 8 },
 });

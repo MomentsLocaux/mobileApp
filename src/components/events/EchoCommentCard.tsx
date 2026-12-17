@@ -1,3 +1,4 @@
+import { MentionText } from '@/components/events/CommentMentions';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Star } from 'lucide-react-native';
@@ -71,7 +72,7 @@ export function EchoCommentCard({ comment, compact = false, size = 'default' }: 
       ) : null}
 
       <Text style={styles.message} numberOfLines={compact ? 5 : undefined}>
-        {comment.message}
+        <MentionText comment={comment} />
       </Text>
       {showMore ? <Text style={styles.more}>Afficher plus</Text> : null}
     </View>

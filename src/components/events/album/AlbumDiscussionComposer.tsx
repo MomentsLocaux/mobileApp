@@ -1,10 +1,14 @@
+import type { Mention } from '@/utils/comment-mentions';
+import { MentionInput } from '@/components/events/CommentMentions';
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Star } from 'lucide-react-native';
 import { Button } from '@/components/ui/Button';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 
 type Props = {
+  mentions: Mention[];
+  onMentionsChange: (mentions: Mention[]) => void;
   value: string;
   onChangeText: (value: string) => void;
   onSubmit: () => void;
@@ -17,7 +21,7 @@ type Props = {
 };
 
 export function AlbumDiscussionComposer({
-  value,
+  value, mentions, onMentionsChange,
   onChangeText,
   onSubmit,
   submitting = false,
@@ -55,7 +59,7 @@ export function AlbumDiscussionComposer({
       ) : ratingHint ? (
         <Text style={styles.hint}>{ratingHint}</Text>
       ) : null}
-      <TextInput
+      <MentionInput mentions={mentions} onMentionsChange={onMentionsChange} editable={!submitting}
         style={styles.input}
         value={value}
         onChangeText={onChangeText}

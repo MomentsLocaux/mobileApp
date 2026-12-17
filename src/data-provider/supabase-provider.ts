@@ -1,3 +1,4 @@
+import { mentionPayload, type Mention } from '@/utils/comment-mentions';
 import { hydrateDurationBuckets } from '@/utils/event-duration-hydration';
 import { normalizeDurationBucket } from '@/utils/event-duration';
 import { supabase } from '@/lib/supabase/client';
@@ -827,6 +828,7 @@ export const supabaseProvider: (Pick<
   },
 
   async createComment(payload: {
+    mentions?: Mention[];
     eventId: string;
     authorId: string;
     message: string;
@@ -838,6 +840,7 @@ export const supabaseProvider: (Pick<
     const insertPayload = {
       event_id: payload.eventId,
       author_id: payload.authorId,
+      ...mentionPayload(payload.message, payload.mentions),
       message,
       rating: payload.rating ?? null,
       parent_comment_id: payload.parentCommentId ?? null,
@@ -872,6 +875,7 @@ export const supabaseProvider: (Pick<
         event_id: payload.eventId,
         author_id: payload.authorId,
         parent_comment_id: payload.parentCommentId ?? null,
+        ...mentionPayload(payload.message, payload.mentions),
         message,
         rating: payload.rating ?? null,
         created_at: nowIso,
@@ -887,6 +891,7 @@ export const supabaseProvider: (Pick<
         event_id: payload.eventId,
         author_id: payload.authorId,
         parent_comment_id: payload.parentCommentId ?? null,
+        ...mentionPayload(payload.message, payload.mentions),
         message,
         rating: payload.rating ?? null,
         created_at: nowIso,
@@ -898,13 +903,17 @@ export const supabaseProvider: (Pick<
     return data as CommentWithAuthor;
   },
 
-  async updateComment(id: string, message: string) {
+  async updateComment(id: string, message: string, mentions?: Mention[]) {
     const userId = await getAuthedUserId('updateComment');
     const trimmed = sanitizeUgcText(message, UGC_LIMITS.comment);
     if (!trimmed) throw formatSupabaseError('Message vide', 'updateComment');
     const { data, error } = await supabase
       .from('event_comments')
-      .update({ message: trimmed, updated_at: new Date().toISOString() } as any)
+      .update({
+        message: trimmed,
+        ...(mentions?.length === 0 ? { mentions: [] } : mentionPayload(message, mentions)),
+        updated_at: new Date().toISOString(),
+      } as any)
       .eq('id', id)
       .eq('author_id', userId)
       .select(

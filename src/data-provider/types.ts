@@ -1,3 +1,4 @@
+import type { Mention } from '@/utils/comment-mentions';
 import type { FeatureCollection } from 'geojson';
 import type { CommentWithAuthor, Event, EventWithCreator, Profile } from '@/types/database';
 
@@ -18,13 +19,14 @@ export interface IDataProvider {
 
   listComments(eventId: string): Promise<CommentWithAuthor[]>;
   createComment(payload: {
+    mentions?: Mention[];
     eventId: string;
     authorId: string;
     message: string;
     rating?: number | null;
     parentCommentId?: string | null;
   }): Promise<CommentWithAuthor | null>;
-  updateComment(id: string, message: string): Promise<CommentWithAuthor | null>;
+  updateComment(id: string, message: string, mentions?: Mention[]): Promise<CommentWithAuthor | null>;
   deleteComment(id: string): Promise<boolean>;
 
   checkInEvent(eventId: string, lat: number, lon: number, token?: string): Promise<CheckInResult>;

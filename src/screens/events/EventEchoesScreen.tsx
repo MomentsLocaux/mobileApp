@@ -1,5 +1,7 @@
+import type { Mention } from '@/utils/comment-mentions';
+import { MentionInput } from '@/components/events/CommentMentions';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Star, Heart, Flag, Pencil, Trash2 } from 'lucide-react-native';
 import { AppBackground, Button, Card, ScreenHeader } from '@/components/ui';
@@ -24,7 +26,7 @@ import { getCommunityPhotoEligibility } from '@/utils/community-photo-eligibilit
 import { isEventOrganizerOwner } from '@/utils/event-organizer';
 
 export default function EventEchoesScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, commentId } = useLocalSearchParams<{ id: string; commentId?: string }>();
   const router = useRouter();
   const { profile, session } = useAuth();
   const isGuest = !session;
@@ -35,6 +37,7 @@ export default function EventEchoesScreen() {
   const [tab, setTab] = useState<'reviews' | 'organizer' | 'community'>('reviews');
   const [communityPhotos, setCommunityPhotos] = useState<EventMediaSubmission[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [mentions, setMentions] = useState<Mention[]>([]);
   const [commentText, setCommentText] = useState('');
   const [commentRating, setCommentRating] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
@@ -57,9 +60,12 @@ export default function EventEchoesScreen() {
     isAdmin,
     hasCheckedIn,
   });
+  const target = comments.find(c => c.id === commentId);
+  const targetRoot = target?.parent_comment_id || target?.id;
   const rootComments = useMemo(
-    () => comments.filter((comment) => !comment.parent_comment_id && !comment.album_post_id),
-    [comments],
+    () => comments.filter((comment) => !comment.parent_comment_id && !comment.album_post_id)
+      .sort((a, b) => Number(b.id === targetRoot) - Number(a.id === targetRoot)),
+    [comments, targetRoot],
   );
   const repliesByParent = useMemo(() => {
     const map = new Map<string, typeof comments>();
@@ -67,10 +73,13 @@ export default function EventEchoesScreen() {
       .filter((comment) => !!comment.parent_comment_id)
       .forEach((comment) => {
         const parentId = comment.parent_comment_id as string;
-        map.set(parentId, [...(map.get(parentId) || []), comment]);
+        const rows = map.get(parentId) ?? [];
+        if (comment.id === commentId) rows.unshift(comment);
+        else rows.push(comment);
+        map.set(parentId, rows);
       });
     return map;
-  }, [comments]);
+  }, [comments, commentId]);
 
   const organizerUrls = useMemo(() => {
     const urls = [event?.cover_url, ...((event?.media || []).map((m) => m.url).filter(Boolean) as string[])].filter(Boolean) as string[];
@@ -151,14 +160,15 @@ export default function EventEchoesScreen() {
     setSubmittingComment(true);
     try {
       if (editingCommentId) {
-        await editComment(editingCommentId, commentText.trim());
+        const previous = comments.find(c => c.id === editingCommentId);
+        await editComment(editingCommentId, commentText, mentions.length || previous?.mentions?.length ? mentions : undefined);
         setEditingCommentId(null);
       } else if (replyTo) {
-        await addComment(commentText.trim(), null, replyTo.id);
+        await addComment(commentText, null, replyTo.id, mentions);
       } else {
-        await addComment(commentText.trim(), commentRating ?? undefined);
+        await addComment(commentText, commentRating ?? undefined, null, mentions);
       }
-      setCommentText('');
+      setCommentText(''); setMentions([]);
       setCommentRating(null);
       setReplyTo(null);
       reloadComments();
@@ -174,6 +184,7 @@ export default function EventEchoesScreen() {
     setEditingCommentId(commentId);
     setReplyTo(null);
     setCommentRating(null);
+    setMentions(comments.find(c => c.id === commentId)?.mentions ?? []);
     setCommentText(message);
   };
 
@@ -295,7 +306,7 @@ export default function EventEchoesScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {tab === 'reviews' ? (
           <>
             {loadingComments ? (
@@ -310,6 +321,7 @@ export default function EventEchoesScreen() {
                     key={comment.id}
                     style={[styles.thread, index < rootComments.length - 1 && styles.threadDivider]}
                   >
+                    {comment.id === commentId && <Text style={styles.commentActionText}>Ta mention</Text>}
                     <EchoCommentCard comment={comment} />
                     <View style={styles.commentActions}>
                       <TouchableOpacity
@@ -381,6 +393,7 @@ export default function EventEchoesScreen() {
                       <View style={styles.repliesWrap}>
                         {replies.map((reply) => (
                           <View key={reply.id} style={styles.replyItem}>
+                            {reply.id === commentId && <Text style={styles.commentActionText}>Ta mention</Text>}
                             <EchoCommentCard comment={reply} size="reply" />
                             <View style={styles.commentActions}>
                               <TouchableOpacity
@@ -454,7 +467,7 @@ export default function EventEchoesScreen() {
                     <TouchableOpacity
                       onPress={() => {
                         setEditingCommentId(null);
-                        setCommentText('');
+                        setCommentText(''); setMentions([]);
                       }}
                     >
                       <Text style={styles.replyCancel}>Annuler</Text>
@@ -479,7 +492,7 @@ export default function EventEchoesScreen() {
                     })}
                   </View>
                 )}
-                <TextInput
+                <MentionInput mentions={mentions} onMentionsChange={setMentions} editable={!submittingComment} maxLength={4000}
                   style={styles.commentInput}
                   placeholder={replyTo ? 'Rédiger votre réponse' : 'Partager votre avis'}
                   placeholderTextColor={colors.brand.textSecondary}

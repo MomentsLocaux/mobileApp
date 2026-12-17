@@ -6,6 +6,8 @@ import {
 
 type RouteTarget =
   | { href: NotificationRouteHref }
+  | { href: `/events/${string}/album?${string}` }
+  | { href: `/events/echoes?id=${string}` }
   | { href: `/map-event/${string}?origin=notification` }
   | { href: `/events/create?edit=${string}` }
   | { href: `/community/${string}` }
@@ -85,6 +87,22 @@ export function resolveNotificationRoute(
   }
 
   const eventId = pickString(d, 'eventId', 'event_id');
+  if (type === 'social_mention') {
+    const commentId = pickString(d, 'commentId');
+    const postId = pickString(d, 'postId');
+    if (!eventId || !EVENT_ID.test(eventId) || !commentId || !EVENT_ID.test(commentId)) return inbox();
+    if (postId) {
+      const [source, id, extra] = postId.split(':');
+      if (!id || !EVENT_ID.test(id) || extra != null ||
+          !(source === 'submission' || (source === 'official' && id === eventId))) return inbox();
+      if (!features.eventAlbum) return eventSheet(eventId);
+      return { href: `/events/${eventId}/album?postId=${encodeURIComponent(postId)}&commentId=${commentId}` };
+    }
+    if (!features.eventAlbum || pickString(d, 'parentId')) {
+      return { href: `/events/echoes?id=${eventId}&commentId=${commentId}` };
+    }
+    return { href: `/events/${eventId}/album?commentId=${commentId}` };
+  }
   if (eventId) {
     return eventSheet(eventId);
   }

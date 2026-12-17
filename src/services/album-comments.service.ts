@@ -1,3 +1,4 @@
+import { mentionPayload, type Mention } from '@/utils/comment-mentions';
 import { supabase } from '@/lib/supabase/client';
 import type { CommentWithAuthor } from '@/types/database';
 import { sanitizeUgcText, UGC_LIMITS } from '@/utils/ugc-sanitize';
@@ -35,7 +36,7 @@ export const AlbumCommentsService = {
     return (data || []) as unknown as CommentWithAuthor[];
   },
 
-  create: async (eventId: string, albumPostId: string, authorId: string, message: string) => {
+  create: async (eventId: string, albumPostId: string, authorId: string, message: string, mentions?: Mention[]) => {
     const clean = sanitizeUgcText(message, UGC_LIMITS.comment);
     if (!clean) throw new Error('Message vide');
     const now = new Date().toISOString();
@@ -46,6 +47,7 @@ export const AlbumCommentsService = {
       parent_comment_id: null,
       rating: null,
       message: clean,
+      ...mentionPayload(message, mentions),
       updated_at: now,
     });
     if (error) throw error;

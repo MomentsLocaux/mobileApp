@@ -1,3 +1,4 @@
+import type { Mention } from '@/utils/comment-mentions';
 import type {
   DiscoveryConsent,
   DiscoveryDailySummary,
@@ -358,6 +359,7 @@ export interface EventMediaSubmission {
 }
 
 export interface EventComment {
+  mentions?: Mention[];
   id: string;
   event_id: string;
   author_id: string;

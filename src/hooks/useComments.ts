@@ -1,3 +1,4 @@
+import type { Mention } from '@/utils/comment-mentions';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuthStore } from '@/state/auth';
 import type { CommentWithAuthor } from '@/types/database';
@@ -25,7 +26,7 @@ export function useComments(eventId: string) {
   }, [eventId]);
 
   const addComment = useCallback(
-    async (message: string, rating?: number | null, parentCommentId?: string | null) => {
+    async (message: string, rating?: number | null, parentCommentId?: string | null, mentions?: Mention[]) => {
       if (!currentUserId) throw new Error('Non authentifié');
       const newComment = await CommentsService.create(
         eventId,
@@ -33,6 +34,7 @@ export function useComments(eventId: string) {
         message,
         rating,
         parentCommentId ?? null,
+        mentions,
       );
       if (newComment) {
         setComments((prev) => [newComment, ...prev]);
@@ -58,9 +60,9 @@ export function useComments(eventId: string) {
   );
 
   const editComment = useCallback(
-    async (commentId: string, message: string) => {
+    async (commentId: string, message: string, mentions?: Mention[]) => {
       if (!currentUserId) throw new Error('Non authentifié');
-      const updated = await CommentsService.update(commentId, message);
+      const updated = await CommentsService.update(commentId, message, mentions);
       if (updated) {
         setComments((prev) => prev.map((c) => (c.id === commentId ? { ...c, ...updated } : c)));
       }

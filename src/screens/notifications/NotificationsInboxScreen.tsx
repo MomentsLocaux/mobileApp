@@ -147,7 +147,7 @@ const formatRelative = (value: string) => {
 };
 
 const typeIcon = (type: AppNotificationType): LucideIcon => {
-  if (type === 'direct_message') return MessageCircle;
+  if (type === 'direct_message' || type === 'social_mention') return MessageCircle;
   if (type === 'social_follow' || type === 'social_like') return UserPlus;
   if (type === 'event_published' || type === 'event_refused' || type === 'event_request_changes') {
     return CalendarCheck2;
@@ -171,6 +171,7 @@ const typeIcon = (type: AppNotificationType): LucideIcon => {
 };
 
 const buildVisualCopy = (item: AppNotification, visual?: NotificationVisual) => {
+  if (item.type === 'social_mention') return { headline: item.title, supporting: item.body || null };
   const formatted = formatNotificationText(item);
   const followerName = visual?.actorName || getFollowerNameFromNotification(item);
   const headline =

@@ -13,6 +13,7 @@ export type AppNotificationType =
   | 'boost_expired'
   | 'social_follow'
   | 'social_like'
+  | 'social_mention'
   | 'direct_message'
   | 'system'
   | 'event_refused'

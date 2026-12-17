@@ -49,3 +49,19 @@ test('several nearby events open the review question, not the map', () => {
     { href: `/notifications/nearby-review?ids=${first},${second}` },
   );
 });
+
+test('mention links resolve the exact discussion, reply or photo and reject malformed ids', () => {
+  const eventId = 'c0dd0902-d85c-41d7-b320-f323e6269a09';
+  const commentId = 'fc9303c9-8e93-456c-990c-7c5ad27170d2';
+  const route = (extra = {}) => resolveNotificationRoute('social_mention', { eventId, commentId, ...extra }).href;
+  assert.equal(route({ parentId: commentId }), `/events/echoes?id=${eventId}&commentId=${commentId}`);
+  assert.equal(route({ commentId: '../test' }), '/notifications');
+  assert.equal(route({ postId: 'official:bad' }), '/notifications');
+  if (process.env.EXPO_PUBLIC_FEATURE_EVENT_ALBUM === 'true') {
+    assert.equal(route(), `/events/${eventId}/album?commentId=${commentId}`);
+    assert.equal(route({ postId: 'official:' + eventId }), `/events/${eventId}/album?postId=official%3A${eventId}&commentId=${commentId}`);
+  } else {
+    assert.equal(route(), `/events/echoes?id=${eventId}&commentId=${commentId}`);
+    assert.equal(route({ postId: 'official:' + eventId }), `/map-event/${eventId}?origin=notification`);
+  }
+});

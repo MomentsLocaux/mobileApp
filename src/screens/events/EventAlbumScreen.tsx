@@ -1,3 +1,5 @@
+import type { Mention } from '@/utils/comment-mentions';
+import { MentionText } from '@/components/events/CommentMentions';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -85,7 +87,7 @@ function errorDetail(error: unknown, fallback: string): string {
 }
 
 export default function EventAlbumScreen() {
-  const { id, postId } = useLocalSearchParams<{ id: string; postId?: string }>();
+  const { id, postId, commentId } = useLocalSearchParams<{ id: string; postId?: string; commentId?: string }>();
   const focusedPostId = Array.isArray(postId) ? postId[0] : postId;
   const router = useRouter();
   const { profile, session } = useAuth();
@@ -95,11 +97,12 @@ export default function EventAlbumScreen() {
   const [likers, setLikers] = useState<EventLikerProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState<EventAlbumTab>('photos');
+  const [tab, setTab] = useState<EventAlbumTab>(commentId && !focusedPostId ? 'comments' : 'photos');
   const [sourceFilter, setSourceFilter] = useState<AlbumSourceFilter>('all');
   const [contributorId, setContributorId] = useState<string | null>(null);
   const [contributionOpen, setContributionOpen] = useState(false);
   const [guestGate, setGuestGate] = useState<string | null>(null);
+  const [discussionMentions, setDiscussionMentions] = useState<Mention[]>([]);
   const [discussionDraft, setDiscussionDraft] = useState('');
   const [discussionRating, setDiscussionRating] = useState<number | null>(null);
   const [submittingDiscussion, setSubmittingDiscussion] = useState(false);
@@ -123,7 +126,7 @@ export default function EventAlbumScreen() {
     comments: 0,
     people: 0,
   });
-  const activeTabRef = useRef<EventAlbumTab>('photos');
+  const activeTabRef = useRef<EventAlbumTab>(tab);
 
   const lifecycle = useMemo(() => resolveEventAlbumLifecycle(event), [event]);
   const lifecycleConfig = useMemo(
@@ -296,17 +299,19 @@ export default function EventAlbumScreen() {
       const visibleComments = lifecycleConfig.ratingsEnabled
         ? [...discussionComments, ...reviewComments]
         : discussionComments;
+      const target = visibleComments.find(c => c.id === commentId);
+      if (target) next.push({ kind: 'comment', comment: target });
       next.push({ kind: 'composer' });
-      if (visibleComments.length === 0) {
+      if (!target && visibleComments.length === 0) {
         next.push({ kind: 'empty', message: 'Aucune discussion pour le moment.' });
       } else {
-        next.push(...visibleComments.map((comment) => ({ kind: 'comment' as const, comment })));
+        next.push(...visibleComments.filter(c => c !== target).map((comment) => ({ kind: 'comment' as const, comment })));
       }
       return next;
     }
     return [...next, { kind: 'people' }];
   }, [
-    discussionComments,
+    discussionComments, commentId,
     filteredPosts,
     lifecycleConfig.ratingsEnabled,
     reviewComments,
@@ -398,8 +403,18 @@ export default function EventAlbumScreen() {
     [id, profile?.id, session],
   );
 
+  const openedMention = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusedPostId || !commentId || loading || !session || !profile?.id || openedMention.current === commentId) return;
+    const post = allPosts.find(item => item.id === focusedPostId);
+    if (!post) return;
+    openedMention.current = commentId;
+    setCommentsSheetOpen(true);
+    void openPostComments(post);
+  }, [allPosts, commentId, focusedPostId, loading, openPostComments, profile?.id, session]);
+
   const submitPostComment = useCallback(
-    async (message: string) => {
+    async (message: string, mentions: Mention[]) => {
       if (!session || !profile?.id || !id) {
         setGuestGate('Commenter une photo');
         throw new Error('Connexion requise');
@@ -413,7 +428,7 @@ export default function EventAlbumScreen() {
         const albumPostId =
           activeAlbumPostId ?? (await AlbumCommentsService.ensureTarget(id, submissionId));
         if (!activeAlbumPostId) setActiveAlbumPostId(albumPostId);
-        await AlbumCommentsService.create(id, albumPostId, profile.id, message);
+        await AlbumCommentsService.create(id, albumPostId, profile.id, message, mentions);
         const rows = await AlbumCommentsService.list(albumPostId);
         setPostThread(rows);
         setCommentCountByPost((prev) => ({ ...prev, [commentsPost.id]: rows.length }));
@@ -438,7 +453,8 @@ export default function EventAlbumScreen() {
     setSubmittingDiscussion(true);
     try {
       const rating = lifecycleConfig.ratingsEnabled && !isOwner ? discussionRating : null;
-      await addComment(message, rating);
+      await addComment(discussionDraft, rating, null, discussionMentions);
+      setDiscussionMentions([]);
       setDiscussionDraft('');
       setDiscussionRating(null);
     } catch (error) {
@@ -449,7 +465,7 @@ export default function EventAlbumScreen() {
     }
   }, [
     addComment,
-    discussionDraft,
+    discussionDraft, discussionMentions,
     discussionRating,
     isOwner,
     lifecycleConfig.ratingsEnabled,
@@ -532,6 +548,7 @@ export default function EventAlbumScreen() {
     if (item.kind === 'composer') {
       return (
         <AlbumDiscussionComposer
+          mentions={discussionMentions} onMentionsChange={setDiscussionMentions}
           value={discussionDraft}
           onChangeText={setDiscussionDraft}
           onSubmit={() => {
@@ -586,6 +603,7 @@ export default function EventAlbumScreen() {
             size={40}
           />
           <View style={styles.commentContent}>
+            {item.comment.id === commentId && <Text style={styles.linkText}>Ta mention</Text>}
             <View style={styles.commentHeader}>
               <Text style={styles.commentAuthor}>
                 {item.comment.author?.display_name || 'Membre'}
@@ -600,7 +618,7 @@ export default function EventAlbumScreen() {
                 <Text style={styles.ratingText}>{item.comment.rating}/5</Text>
               </View>
             ) : null}
-            <Text style={styles.body}>{item.comment.message}</Text>
+            <Text style={styles.body}><MentionText comment={item.comment} /></Text>
           </View>
         </View>
       );
@@ -748,6 +766,7 @@ export default function EventAlbumScreen() {
         onSelectReaction={(type) => {
           if (commentsPost) handleSelectReaction(commentsPost, type);
         }}
+        focusCommentId={commentId}
         comments={postThread}
         commentsOpen={commentsSheetOpen}
         onCommentsOpenChange={setCommentsSheetOpen}

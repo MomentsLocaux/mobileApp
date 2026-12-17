@@ -156,7 +156,7 @@ Deno.serve(async (req: Request) => {
     const type = record.type ?? "";
     if (prefs) {
         if (
-            (type === "social_follow" || type === "social_like") &&
+            (type === "social_follow" || type === "social_like" || type === "social_mention") &&
             prefs.notify_social === false
         ) {
             return json({ skipped: "social_disabled" }, 200);
@@ -296,7 +296,7 @@ Deno.serve(async (req: Request) => {
         ? unreadCount
         : 1;
 
-    const pushData = {
+    const pushData: Record<string, unknown> = {
         ...(record!.data ?? {}),
         notificationType: record!.type ?? null,
     };
