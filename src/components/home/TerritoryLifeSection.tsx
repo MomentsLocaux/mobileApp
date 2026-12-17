@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Activity, CalendarPlus, ChevronRight, Clock, Heart, Images, Users } from 'lucide-react-native';
+import { Activity, CalendarPlus, ChevronRight, Clock, Heart, Images, RefreshCw, Users } from 'lucide-react-native';
 import { MemoryFeed } from './MemoryFeed';
 import { HomeMapAction } from './HomeMapAction';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
@@ -12,6 +12,8 @@ import { formatTerritoryPulse } from '@/utils/territory-pulse';
 
 type Props = {
   memories: TerritoryMemory[];
+  memoryError: boolean;
+  onRetry: () => Promise<void>;
   userId?: string;
   loadMore: (cursor: TerritoryMemory) => Promise<TerritoryMemory[]>;
   onChanged: () => void;
@@ -73,8 +75,9 @@ function MemoryPhoto({ memory, width, onOpen }: { memory: TerritoryMemory; width
 }
 
 export function TerritoryLifeSection({
-  memories, userId, loadMore, onChanged, items, now, social, onOpenMemory, onOpenPulse, onOpenSocial, onSeeAll,
+  memories, memoryError, onRetry, userId, loadMore, onChanged, items, now, social, onOpenMemory, onOpenPulse, onOpenSocial, onSeeAll,
 }: Props) {
+  const [retrying, setRetrying] = useState(false);
   const { width } = useWindowDimensions();
   const [viewing, setViewing] = useState<{ items: TerritoryMemory[]; index: number } | null>(null);
   const preview = useMemo(() => memoryPreview(memories), [memories]);
@@ -83,7 +86,7 @@ export function TerritoryLifeSection({
     return line ? [{ item, line }] : [];
   }), [items, now]);
   const hasPulse = lines.length > 0 || Boolean(social);
-  if (!memories.length && !hasPulse && !viewing) return null;
+  if (!memories.length && !memoryError && !hasPulse && !viewing) return null;
 
   const available = width - spacing.l * 2;
   const cardWidth = Math.min(148, Math.round(available * 0.41));
@@ -138,6 +141,19 @@ export function TerritoryLifeSection({
           </ScrollView>
         </View>
       ) : null}
+      {memoryError && (
+        <View style={styles.header}>
+          <Text style={[styles.detail, styles.copy]} accessibilityLiveRegion="polite">
+            {memories.length ? 'Actualisation des moments vécus impossible.' : 'Impossible de charger les moments vécus.'}
+          </Text>
+          <HomeMapAction icon={RefreshCw} accessibilityLabel="Réessayer de charger les moments vécus"
+            label={retrying ? 'Chargement…' : 'Réessayer'} disabled={retrying}
+            onPress={() => {
+              setRetrying(true);
+              void onRetry().finally(() => setRetrying(false));
+            }} />
+        </View>
+      )}
       {hasPulse ? (
         <View style={styles.header}>
           <Activity size={26} color={colors.primary[800]} />

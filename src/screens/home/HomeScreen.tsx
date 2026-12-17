@@ -412,6 +412,8 @@ export default function HomeScreen() {
             <TerritoryLifeSection
               key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
               memories={signals.memories}
+              memoryError={signals.memoryError}
+              onRetry={signals.retryMemories}
               userId={feed.profile?.id}
               loadMore={signals.nextMemories}
               onChanged={() => { void signals.refresh(); }}

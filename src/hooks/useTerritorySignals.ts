@@ -22,6 +22,7 @@ type Options = {
 
 type Snapshot = {
   key: string;
+  memoryError: boolean;
   memories: TerritoryMemory[];
   pulse: TerritoryPulseItem[];
 };
@@ -45,7 +46,7 @@ async function readSignals(
 ): Promise<CacheEntry | null> {
   const hit = cache.get(key);
   const clock = Date.now();
-  const memoriesFresh = !force && hit != null && isCacheFresh(hit.memoriesAt, clock, TERRITORY_CACHE_TTL.memoriesMs);
+  const memoriesFresh = !force && hit != null && !hit.memoryError && isCacheFresh(hit.memoriesAt, clock, TERRITORY_CACHE_TTL.memoriesMs);
   const pulseFresh = !force && hit != null && isCacheFresh(hit.pulseAt, clock, TERRITORY_CACHE_TTL.pulseMs);
   if (hit && memoriesFresh && pulseFresh) return hit;
   const pending = inflight.get(key);
@@ -58,6 +59,7 @@ async function readSignals(
     ]);
     const next: CacheEntry = {
       key,
+      memoryError: album.status === 'rejected',
       memories: album.status === 'fulfilled'
         ? album.value.filter((memory) => Date.parse(memory.publishedAt) <= Date.parse(query.now))
         : hit?.memories ?? [],
@@ -103,7 +105,7 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
     };
     const next = await readSignals(key, query, albumEnabled, force);
     if (request !== requestRef.current || !next) return;
-    setSnapshot({ key: next.key, memories: next.memories, pulse: next.pulse });
+    setSnapshot(next);
   }, [albumEnabled, key, latitude, longitude, radiusKm]);
 
   useFocusEffect(useCallback(() => {
@@ -115,7 +117,7 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
       void load(false);
     };
     const cached = key ? cache.get(key) : null;
-    if (cached && key) setSnapshot({ key, memories: cached.memories, pulse: cached.pulse });
+    if (cached && key) setSnapshot(cached);
     const interaction = InteractionManager.runAfterInteractions(start);
     const fallback = setTimeout(start, 400);
     const listener = AppState.addEventListener('change', (state) => {
@@ -144,5 +146,5 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
       latitude, longitude, radiusKm, now: new Date().toISOString(),
     }, cursor);
   }, [enabled, albumEnabled, latitude, longitude, radiusKm]);
-  return { memories, pulse, nextMemories, refresh: () => load(true) };
+  return { memories, memoryError: !!current?.memoryError, pulse, nextMemories, refresh: () => load(true), retryMemories: () => load(false) };
 }
