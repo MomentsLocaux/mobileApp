@@ -6,11 +6,12 @@ import { useReduceMotion } from '@/hooks/useReduceMotion';
 type Props = {
   title: string;
   visible: boolean;
+  fullScreen?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 };
 
-export function TerritoryInfoModal({ title, visible, onClose, children }: Props) {
+export function TerritoryInfoModal({ title, visible, onClose, children, fullScreen }: Props) {
   const reduceMotion = useReduceMotion();
   return (
     <Modal
@@ -19,18 +20,20 @@ export function TerritoryInfoModal({ title, visible, onClose, children }: Props)
       animationType={reduceMotion ? 'none' : 'fade'}
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <Pressable accessible={false} style={styles.backdrop} onPress={onClose} />
-        <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={onClose}>
-          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.content} bounces={false}>
-            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-            {children}
-          </ScrollView>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.close}>
-            <Text style={styles.closeLabel}>Fermer</Text>
-          </Pressable>
+      {fullScreen ? children : (
+        <View style={styles.overlay}>
+          <Pressable accessible={false} style={styles.backdrop} onPress={onClose} />
+          <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={onClose}>
+            <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.content} bounces={false}>
+              <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+              {children}
+            </ScrollView>
+            <Pressable accessibilityRole="button" onPress={onClose} style={styles.close}>
+              <Text style={styles.closeLabel}>Fermer</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      )}
     </Modal>
   );
 }

@@ -47,14 +47,15 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<'choice' | 'events' | null>(null);
+  const openSearch = () => setMenu('events');
   const [book, setBook] = useState<Notebook | null>(null);
   const feed = useHomeFeed(book);
   const [publications, setPublications] = useState<PublicationSelection | null>(null);
   const { previewDay } = feed;
   const selectBook = (next: Notebook | null) => {
     setBook(next);
-    setMenu(false);
+    setMenu(null);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
   const setRadius = (radiusKm: number) => book ? setBook({ ...book, radiusKm }) : feed.setBrowseRadius(radiusKm);
@@ -217,7 +218,7 @@ export default function HomeScreen() {
           displayName={feed.profile?.display_name}
           showLumia={feed.showLumia}
           unreadNotifications={feed.unreadNotifications}
-          onSubmitSearch={feed.openSearch}
+          onSubmitSearch={openSearch}
           onPressProfile={feed.openProfile}
           onPressLumia={() => router.push('/lumia-chat' as never)}
           onPressNotifications={feed.openNotifications}
@@ -259,7 +260,7 @@ export default function HomeScreen() {
                 label={territoryLabel}
                 radiusKm={feed.browseRadiusKm}
                 onRadius={setRadius}
-                onSearch={() => setMenu(true)}
+                onSearch={() => setMenu('choice')}
                 onUseMyPosition={!book && feed.territorySource === 'manual' ? () => {
                   feed.useMyPosition();
                   if (!feed.deviceLocated) void feed.requestPermission();
@@ -345,7 +346,7 @@ export default function HomeScreen() {
             title={feed.locationLoading ? 'Choisis ton point de départ' : 'Où as-tu envie de sortir ?'}
             subtitle="Explore autour de ta position ou choisis une commune."
             ctaLabel="Rechercher un lieu"
-            onCtaPress={territoryEnabled ? () => setMenu(true) : feed.openSearch}
+            onCtaPress={territoryEnabled ? () => setMenu('choice') : openSearch}
             secondaryCtaLabel={feed.locationLoading ? undefined : 'Utiliser ma position'}
             onSecondaryCtaPress={feed.requestPermission}
           /> : <NearbyMomentsSection
@@ -439,8 +440,14 @@ export default function HomeScreen() {
       </ScrollView>
       {menu && <HomeSearchMenu
         initial={{ center: feed.browseCenter, label: territoryLabel || feed.zoneLabel, radiusKm: feed.browseRadiusKm, day: previewDay || feed.dayKey }}
-        onClose={() => setMenu(false)}
-        onSearch={() => { setMenu(false); feed.openSearch(); }}
+        onClose={() => setMenu(null)}
+        search={menu === 'events'}
+        hasLocation={feed.deviceLocated}
+        onSearch={openSearch}
+        onApply={() => {
+          setMenu(null);
+          feed.showSearchResults();
+        }}
         onSelect={selectBook}
       />}
       {publications && publications.userId === feed.profile?.id && (

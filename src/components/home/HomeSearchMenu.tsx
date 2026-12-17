@@ -7,16 +7,20 @@ import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
 import { nearestTerritoryRadius, TERRITORY_RADII_KM, type Notebook, type TerritoryPoint } from '@/utils/territory-activity';
 import { toLocalDateKey } from '@/utils/agenda';
 import { TerritoryInfoModal } from './TerritoryInfoModal';
+import { SearchBar } from '@/components/search/SearchBar';
 import { HomeMapAction } from './HomeMapAction';
 
 type Props = {
   initial: Omit<Notebook, 'center'> & { center: TerritoryPoint | null };
   onClose: () => void;
+  search: boolean;
+  hasLocation: boolean;
   onSearch: () => void;
+  onApply: () => void;
   onSelect: (book: Notebook) => void;
 };
 
-export function HomeSearchMenu({ initial, onClose, onSearch, onSelect }: Props) {
+export function HomeSearchMenu({ initial, onClose, onSearch, onSelect, search, hasLocation, onApply }: Props) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const [editing, setEditing] = useState(false);
@@ -47,8 +51,11 @@ export function HomeSearchMenu({ initial, onClose, onSearch, onSelect }: Props) 
 
   const dateLabel = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return (
-    <TerritoryInfoModal visible title={editing ? 'Le carnet d’un lieu' : 'Que veux-tu découvrir ?'} onClose={onClose}>
-      {!editing ? <>
+    <TerritoryInfoModal visible fullScreen={search} title={editing ? 'Le carnet d’un lieu' : 'Que veux-tu découvrir ?'} onClose={onClose}>
+      {search ? (
+        <SearchBar standalone hasLocation={hasLocation} surface="map" onApply={onApply}
+          onExpandedChange={expanded => { if (!expanded) onClose(); }} />
+      ) : !editing ? <>
         <HomeMapAction variant="wide" icon={Search} label="Rechercher des événements"
           detail="Voir les résultats sur la carte" accessibilityLabel="Rechercher des événements" onPress={onSearch} />
         <HomeMapAction variant="wide" icon={BookOpen} label="Voir le carnet d’un lieu"

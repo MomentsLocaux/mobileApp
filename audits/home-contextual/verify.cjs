@@ -30,8 +30,12 @@ const { chromium } = require('/private/tmp/avatar-builder-tools/node_modules/pla
   assert.deepEqual(await page.evaluate(()=>({when:window.review.stores.filters.getState().when,status:window.review.stores.filters.getState().status,focus:window.review.stores.transfer.getState().homeTransfer.focus})),{when:{preset:'tonight',includePast:false},status:'all',focus:{latitude:49.36,longitude:6.16,radiusKm:20}});
   await page.getByRole('button',{name:'Ouvrir l’agenda à la date de ce moment'}).click();
   assert.equal(await page.evaluate(()=>window.review.routes.at(-1).params.day),'2026-09-26');
+  const routesBeforeSearch = await page.evaluate(()=>window.review.routes.length);
   await page.getByRole('button',{name:'Rechercher un moment ou un lieu sur la carte'}).click();
-  assert.equal(await page.evaluate(()=>window.review.stores.transfer.getState().homeTransfer.openSearch),true);
+  await page.getByLabel('Ville, adresse ou lieu').waitFor();
+  assert.equal(await page.evaluate(()=>window.review.routes.length),routesBeforeSearch);
+  await page.getByRole('button',{name:'Fermer la recherche'}).click();
+  assert.equal(await page.evaluate(()=>window.review.routes.length),routesBeforeSearch);
   await page.evaluate(()=>{const e=window.review.feed.rankedEvents[0];window.review.feed.toggleHeart(e);window.review.feed.toggleHeart(e)});
   await page.waitForFunction(()=>window.review.feed.pendingHearts.size===0);
   assert.equal(await page.evaluate(()=>window.review.likes),1,'concurrent like is ignored');

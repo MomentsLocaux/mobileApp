@@ -297,8 +297,10 @@ export function useHomeFeed(notebook?: Notebook | null) {
       Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
     });
   }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, router]);
-  const openSearch = useCallback(() => {
-    useMapTransferStore.getState().setHomeTransfer({ openSearch: true });
+  const showSearchResults = useCallback(() => {
+    // SearchBar has committed the filters. Discard any previous selection of pinned events.
+    useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
+    useMapTransferStore.getState().setHomeTransfer();
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
   }, [router]);
   const openProposals = useCallback(() => {
@@ -354,7 +356,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
     territoryCellKey: territory.cellKey,
     deviceLocated: Boolean(currentLocation),
     showLumia: features.lumiaChat, unreadNotifications: notificationData.userId === userId ? notificationData.count : 0,
-    openSearch, openProfile: () => protectedNavigate('/(tabs)/profile'), openNotifications: () => protectedNavigate('/notifications'),
+    showSearchResults, openProfile: () => protectedNavigate('/(tabs)/profile'), openNotifications: () => protectedNavigate('/notifications'),
     openProposals,
     slot, setSlot: (value: HomeTimeSlot) => { manualSlot.current = true; setSlot(value); },
     rankedEvents, slotCount, complete, hero, pulse, socialSignal, nextEvent, reasonFor, pendingHearts,

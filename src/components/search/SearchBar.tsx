@@ -1,6 +1,6 @@
 import { CategoryFilterSelector } from '@/components/filters/CategoryFilterSelector';
 import { EventDurationSelector, EVENT_DURATION_OPTIONS } from '@/components/filters/EventDurationSelector';
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -96,28 +96,21 @@ interface Props {
   onApply: (filters: DiscoveryFilters) => void;
   placeholder?: string;
   hasLocation: boolean;
-  applied: boolean;
+  standalone?: boolean;
   surface: DiscoverySurface;
   onExpandedChange?: (expanded: boolean) => void;
   enableCommunitySearch?: boolean;
 }
 
-export type SearchBarHandle = {
-  open: () => void;
-};
-
-export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
-  {
-    onApply,
-    placeholder = 'Rechercher un événement',
-    hasLocation,
-    applied,
-    surface,
-    onExpandedChange,
-    enableCommunitySearch = false,
-  },
-  ref
-) {
+export function SearchBar({
+  onApply,
+  placeholder = 'Rechercher un événement',
+  hasLocation,
+  standalone = false,
+  surface,
+  onExpandedChange,
+  enableCommunitySearch = false,
+}: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
@@ -127,7 +120,6 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     { label: string; latitude: number; longitude: number; city: string; postalCode: string }[]
   >([]);
   const [loading, setLoading] = useState(false);
-  const [dateTab, setDateTab] = useState<'dates' | 'periods'>('dates');
   // Keep the month list scrollable inside the card, with its actions above the fixed footer.
   const [viewportHeight, setViewportHeight] = useState(0);
   const compactCalendar = viewportHeight > 0 && viewportHeight < 498;
@@ -136,7 +128,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
   const [searchCount, setSearchCount] = useState<number | null>(null);
   const [searchCountError, setSearchCountError] = useState<'timeout' | 'error' | false>(false);
   const [countLoading, setCountLoading] = useState(false);
-  const [overlayVisible, setOverlayVisible] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState(standalone);
   const [searchMode, setSearchMode] = useState<'events' | 'members'>('events');
   const [memberQuery, setMemberQuery] = useState('');
   const [memberCity, setMemberCity] = useState('');
@@ -164,6 +156,10 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
 
   const appliedStatus = useDiscoveryFiltersStore((s) => s.status);
   const appliedWhen = useDiscoveryFiltersStore((s) => s.when);
+  const choice = resolveSearchTemporalChoice(appliedStatus, appliedWhen);
+  const initialTab = choice && choice !== 'today' ? 'periods' : 'dates';
+  const [dateTab, setDateTab] = useState<'dates' | 'periods'>(initialTab);
+  const bottomSpace = insets.bottom + (standalone ? 0 : BOTTOM_BAR_GUTTER);
   const appliedPlace = useDiscoveryFiltersStore((s) => s.place);
   const appliedContent = useDiscoveryFiltersStore((s) => s.content);
   const appliedSort = useDiscoveryFiltersStore((s) => s.sort);
@@ -277,8 +273,8 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     [taxonomyTags],
   );
 
-  const progress = useSharedValue(0);
-  const contentProgress = useSharedValue(0);
+  const progress = useSharedValue(standalone ? 1 : 0);
+  const contentProgress = useSharedValue(standalone ? 1 : 0);
   const fromX = useSharedValue(0);
   const fromY = useSharedValue(0);
 
@@ -507,8 +503,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     if (motionPhase.current === 'opening' || motionPhase.current === 'open') return;
     motionPhase.current = 'opening';
     setActiveSection('where');
-    const choice = resolveSearchTemporalChoice(appliedStatus, appliedWhen);
-    setDateTab(choice && choice !== 'today' ? 'periods' : 'dates');
+    setDateTab(initialTab);
     const gen = ++motionGen.current;
     setDraftFilters(appliedFilters);
     setSearchCountError(false);
@@ -541,13 +536,12 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     });
   };
 
-  const openExpandedRef = useRef(openExpanded);
-  openExpandedRef.current = openExpanded;
-  useImperativeHandle(ref, () => ({
-    open: () => openExpandedRef.current(),
-  }));
-
   const closeExpanded = () => {
+    if (standalone) {
+      Keyboard.dismiss();
+      onExpandedChangeRef.current?.(false);
+      return;
+    }
     if (motionPhase.current === 'idle' || motionPhase.current === 'closing') return;
     motionPhase.current = 'closing';
     motionGen.current += 1;
@@ -582,8 +576,8 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
       });
       return;
     }
-    onApply(committed);
     closeExpanded();
+    onApply(committed);
   };
 
   const confirmRemove = (item: SavedSearchSnapshot) => {
@@ -656,8 +650,8 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
       { status, surface, sort: sort[surface], applied: hasActiveDiscoverySearch }
     );
     void recordRecentFromCurrent(taxonomyLabels, surface, committed);
-    onApply(committed);
     closeExpanded();
+    onApply(committed);
   };
 
   const resetDraftSearch = () => {
@@ -754,8 +748,8 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     : summaryText || placeholder;
 
   return (
-    <View style={styles.wrapper}>
-      <Animated.View collapsable={false} style={[styles.collapsedRow, barAnimatedStyle]} ref={barRef}>
+    <View style={standalone ? styles.standalone : styles.wrapper} onAccessibilityEscape={closeExpanded}>
+      {!standalone && <Animated.View collapsable={false} style={[styles.collapsedRow, barAnimatedStyle]} ref={barRef}>
         <Pressable style={styles.searchPill} onPress={openExpanded}>
           <Search size={18} color={colors.brand.textSecondary} />
           <Text
@@ -765,7 +759,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
             {collapsedLabel}
           </Text>
         </Pressable>
-      </Animated.View>
+      </Animated.View>}
 
       {overlayVisible && (
         <Animated.View pointerEvents="auto" style={styles.overlayRoot}>
@@ -775,8 +769,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
           />
           <Animated.View style={[styles.backdropPressable, overlayBoundsStyle]}>
             <Pressable
-              accessibilityLabel="Fermer la recherche"
-              accessibilityRole="button"
+              accessible={false}
               onPress={closeExpanded}
               style={StyleSheet.absoluteFill}
             />
@@ -808,7 +801,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
                   </View>
                 )}
               </View>
-              <TouchableOpacity style={styles.closeBtn} onPress={closeExpanded}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fermer la recherche" style={styles.closeBtn} onPress={closeExpanded}>
                 <X size={20} color={colors.brand.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -822,7 +815,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
               style={styles.contentScroll}
               contentContainerStyle={[
                 styles.content,
-                { paddingBottom: insets.bottom + BOTTOM_BAR_GUTTER },
+                { paddingBottom: bottomSpace },
               ]}
             >
               {searchMode === 'members' ? (
@@ -1208,7 +1201,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
             </ScrollView>
 
             {searchMode === 'events' ? (
-              <View style={{ marginBottom: insets.bottom + BOTTOM_BAR_GUTTER }}>
+              <View style={{ marginBottom: bottomSpace }}>
                 {!searchCenter ? (
                   <Text style={styles.zeroHint}>
                     Choisissez un lieu, ou activez la localisation pour chercher à proximité.
@@ -1274,7 +1267,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
                 </View>
               </View>
             ) : (
-              <View style={[styles.footer, { marginBottom: insets.bottom + BOTTOM_BAR_GUTTER }]}>
+              <View style={[styles.footer, { marginBottom: bottomSpace }]}>
                 <TouchableOpacity
                   onPress={() => {
                     setMemberQuery('');
@@ -1295,7 +1288,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
       )}
     </View>
   );
-});
+}
 
 const Chip = ({
   label,
@@ -1415,6 +1408,7 @@ const formatDate = (value: string | Date) => {
 const withAlpha = (hexColor: string, alphaHex: string) => `${hexColor}${alphaHex}`;
 
 const styles = StyleSheet.create({
+  standalone: { flex: 1, backgroundColor: colors.brand.page },
   wrapper: {
     width: '100%',
     position: 'relative',

@@ -68,7 +68,7 @@ import {
   SIM_FALLBACK_COORDS,
 } from '@/constants/map-screen';
 import { MAP_USER_RECENTER_RADIUS_KM } from '@/constants/filters';
-import { SearchBar, type SearchBarHandle } from '../../src/components/search/SearchBar';
+import { SearchBar } from '../../src/components/search/SearchBar';
 import { MapFiltersSheet } from '../../src/components/search/MapFiltersSheet';
 import { hasSearchCriteria as checkSearchCriteria } from '../../src/utils/search-helpers';
 import {
@@ -215,7 +215,6 @@ export default function MapScreen() {
   const zoomRef = useRef(12);
   const mapReadyRef = useRef(false);
   const appliedHomeTransferIdRef = useRef<string | null>(null);
-  const mapSearchBarRef = useRef<SearchBarHandle>(null);
   const focusedSearchRevisionRef = useRef<number | null>(null);
   const sheetSnapBeforeDetailRef = useRef<number | null>(null);
 
@@ -1040,15 +1039,12 @@ export default function MapScreen() {
             target.latitude,
             target.longitude,
             target.radiusKm,
-            { refreshAfter: true, paddingBottom: VIEWPORT_PEEK_HEIGHT + 24, exactRadius: !!transfer && !transfer.openSearch }
+            { refreshAfter: true, paddingBottom: VIEWPORT_PEEK_HEIGHT + 24, exactRadius: !!transfer }
           );
         } else {
           void refreshBoundsRef.current();
         }
       });
-      if (transfer?.openSearch) {
-        mapSearchBarRef.current?.open();
-      }
       transferState.clearHomeTransfer();
       return;
     }
@@ -1352,10 +1348,8 @@ export default function MapScreen() {
             </FloatingPressable>
             <View style={styles.searchBarWrap}>
               <SearchBar
-                ref={mapSearchBarRef}
                 onApply={handleApplyMapSearch}
                 hasLocation={!!userLocation}
-                applied={searchApplied}
                 surface="map"
                 onExpandedChange={handleSearchExpandedChange}
               />
