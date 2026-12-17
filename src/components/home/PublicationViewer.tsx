@@ -2,9 +2,14 @@ import type { Mention } from '@/utils/comment-mentions';
 import { MentionInput } from '@/components/events/CommentMentions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform,
+  Alert, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Reanimated, {
+  cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming,
+} from 'react-native-reanimated';
+import { Motion } from '@/constants/motion';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -48,17 +53,16 @@ function StoryImage({ event }: { event: EventWithCreator }) {
   );
 }
 
-function StoryCaption({ event, onOpen, onScrollTouch }: {
+function StoryCaption({ event, onOpen }: {
   event: EventWithCreator;
   onOpen: () => void;
-  onScrollTouch: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const description = event.description?.trim();
   const location = getEventLocationLabel(event);
   return (
-    <View style={[styles.caption, expanded && styles.expanded]}>
-      <ScrollView onTouchStart={expanded ? onScrollTouch : undefined} nestedScrollEnabled scrollEnabled={expanded} showsVerticalScrollIndicator={expanded}>
+    <View pointerEvents={expanded ? 'auto' : 'box-none'} style={[styles.caption, expanded && styles.expanded]}>
+      <ScrollView pointerEvents={expanded ? 'auto' : 'none'} nestedScrollEnabled scrollEnabled={expanded} showsVerticalScrollIndicator={expanded}>
         <Text style={styles.title} numberOfLines={expanded ? undefined : 2}>{event.title}</Text>
         <View style={styles.meta}><CalendarDays size={16} color={white} /><Text style={styles.text}>{formatEventCardRangeLine(event)}</Text></View>
         {!!location && <View style={styles.meta}><MapPin size={16} color={white} /><Text numberOfLines={2} style={styles.text}>{location}</Text></View>}
@@ -96,40 +100,43 @@ export function PublicationViewer({ selection, isHearted, pendingHearts, onToggl
   const safe = useSafeAreaInsets();
   const reduced = useReduceMotion();
   const { width, height: screenHeight } = useWindowDimensions();
-  const dragY = useRef(new Animated.Value(0)).current;
-  const ignoreDrag = useRef(false);
-  const dismiss = useMemo(() => {
-    const reset = () => Animated.spring(dragY, {
-      toValue: 0, speed: 20, bounciness: 0, useNativeDriver: true,
-    }).start();
-    return PanResponder.create({
-      onStartShouldSetPanResponderCapture: () => {
-        ignoreDrag.current = false;
-        return false;
-      },
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) => {
-        // Once a horizontal swipe or a text scroll starts, leave it with that control.
-        if (numberActiveTouches !== 1 || Math.abs(dx) > 12 && Math.abs(dx) >= dy || dy < -12) {
-          ignoreDrag.current = true;
-        }
-        return !ignoreDrag.current && !sharing && !sending && !moving && !typing &&
-          dy > 14 && dy > Math.abs(dx) * 1.5;
-      },
-      onPanResponderMove: (_, { dy }) => {
-        if (!reduced) dragY.setValue(Math.max(0, dy));
-      },
-      onPanResponderTerminate: reset,
-      onPanResponderRelease: (_, { dy, vy }) => {
-        if (dy < Math.min(120, screenHeight * 0.15) && !(dy > 40 && vy > 0.75)) {
-          reset();
-          return;
-        }
-        if (reduced) { onClose(); return; }
-        Animated.timing(dragY, { toValue: screenHeight, duration: 180, useNativeDriver: true })
-          .start(({ finished }) => { if (finished) onClose(); });
-      },
+  const dragY = useSharedValue(0);
+  const closing = useSharedValue(false);
+  const viewerStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
+  const pager = useMemo(() => Gesture.Native(), []);
+  const canDismiss = !sharing && !typing && !sending && !moving;
+  // Give the vertical gesture first refusal over the pager. Each mounted page
+  // needs its own recognizer, while the translation belongs to the whole viewer.
+  const createDismiss = () => Gesture.Pan()
+    .enabled(canDismiss)
+    .maxPointers(1)
+    .activeOffsetY(10)
+    .failOffsetY(-10)
+    .failOffsetX([-14, 14])
+    .blocksExternalGesture(pager)
+    .onStart(() => {
+      if (!closing.value) cancelAnimation(dragY);
+    })
+    .onUpdate(({ translationY }) => {
+      if (!reduced && !closing.value) dragY.value = Math.max(0, translationY);
+    })
+    .onEnd(({ translationY, velocityY }, success) => {
+      if (!success || closing.value) return;
+      const farEnough = translationY >= Math.min(110, screenHeight * 0.14);
+      const flick = translationY >= 36 && velocityY >= 750;
+      if (!farEnough && !flick) return;
+      closing.value = true;
+      if (reduced) {
+        runOnJS(onClose)();
+        return;
+      }
+      dragY.value = withTiming(screenHeight, { duration: 180 }, finished => {
+        if (finished) runOnJS(onClose)();
+      });
+    })
+    .onFinalize(() => {
+      if (!closing.value && dragY.value > 0) dragY.value = withSpring(0, Motion.spring.inertial);
     });
-  }, [dragY, moving, onClose, reduced, screenHeight, sending, sharing, typing]);
   const list = useRef<FlatList<EventWithCreator>>(null);
   const offset = useRef(new Animated.Value(selection.index * width)).current;
   // Some drags settle without a momentum-end event. Bind actions to the visible page.
@@ -198,87 +205,100 @@ export function PublicationViewer({ selection, isHearted, pendingHearts, onToggl
   };
   return (
     <Modal visible transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={sharing ? () => setSharing(null) : onClose}>
-      <Animated.View {...dismiss.panHandlers} style={{ flex: 1, transform: [{ translateY: dragY }] }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.screen, { paddingTop: safe.top, paddingBottom: safe.bottom }]} onAccessibilityEscape={onClose}>
-        <View style={styles.track}>
-          {events.map((item, i) => <View key={item.id} style={[styles.segment, i <= index && styles.seen, i === index && styles.current]} />)}
-        </View>
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.heading}>Nouveautés</Text>
-          {events.length > 1 && <>
-            <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication précédente"
-              disabled={!index} onPress={() => go(index - 1)}><ChevronLeft size={21} color={index ? white : colors.brand.textSecondary} /></Pressable>
-            <Text style={styles.text}>{index + 1} / {events.length}</Text>
-            <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication suivante"
-              disabled={index === events.length - 1} onPress={() => go(index + 1)}><ChevronRight size={21} color={index < events.length - 1 ? white : colors.brand.textSecondary} /></Pressable>
-          </>}
-          <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Fermer les nouveautés" onPress={onClose}><X color={white} size={25} /></Pressable>
-        </View>
-        <View style={styles.viewport} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
-          <Animated.FlatList
-            ref={list} key={width} horizontal pagingEnabled data={events} initialScrollIndex={index}
-            initialNumToRender={2} windowSize={3} maxToRenderPerBatch={2} removeClippedSubviews={false}
-            showsHorizontalScrollIndicator={false} keyExtractor={item => item.id}
-            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-            keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
-            onScrollBeginDrag={Keyboard.dismiss}
-            viewabilityConfig={viewabilityConfig}
-            onViewableItemsChanged={onViewableItemsChanged}
-            onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: offset } } }], { useNativeDriver: true })}
-            scrollEventThrottle={16}
-            renderItem={({ item, index: i }) => {
-              const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
-              const rotateY = offset.interpolate({ inputRange, outputRange: ['58deg', '0deg', '-58deg'], extrapolate: 'clamp' });
-              const translateX = offset.interpolate({ inputRange, outputRange: [-width / 2, 0, width / 2], extrapolate: 'clamp' });
-              const page = details[item.id] ?? item;
-              return (
-                <Animated.View style={[styles.page, { width, height: height || undefined }, !reduced && { transform: [
-                  { perspective: width * 2.5 }, { translateX }, { rotateY }, { translateX: Animated.multiply(translateX, -1) },
-                ] }]}>
-                  <StoryImage event={page} />
-                  <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill}
-                    colors={['transparent', 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0.92)']} locations={[0.2, 0.57, 1]} />
-                  {!typing && <StoryCaption event={page} onScrollTouch={() => { ignoreDrag.current = true; }} onOpen={() => { onClose(); onOpen(page); }} />}
-                </Animated.View>
-              );
-            }}
-          />
-        </View>
-        {features.eventAlbum && (typing || sent === event.id) && <Text accessibilityLiveRegion="polite" style={styles.hint}>
-          {typing ? 'Commentaire public dans l’album' : 'Commentaire publié dans l’album'}
-        </Text>}
-        <View style={styles.actions} onTouchStart={() => { ignoreDrag.current = true; }} pointerEvents={moving ? 'none' : 'auto'}>
-          {features.eventAlbum && (userId ? (
-            <MentionInput inline key={event.id} mentions={mentions[event.id] ?? []}
-              onMentionsChange={items => setMentions(prev => ({ ...prev, [event.id]: items }))} value={draft} style={styles.input} placeholder={features.socialPeers ? "Commenter · @ami" : "Commenter dans l’album"}
-              placeholderTextColor={colors.brand.surfaceMuted} accessibilityLabel="Commentaire public dans l’album"
-              multiline maxLength={1000} editable={!sending} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
-              onChangeText={value => { setSent(undefined); setDrafts(prev => ({ ...prev, [event.id]: value })); }} />
-          ) : (
-            <Pressable accessibilityRole="button" style={styles.input} onPress={signIn}><Text style={styles.text}>Commenter dans l’album</Text></Pressable>
-          ))}
-          {draft.trim() ? (
-            <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publier dans l’album" disabled={sending} onPress={submit}>
-              <Send color={sending ? white : accent} size={24} />
-            </Pressable>
-          ) : <>
-            <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel={liked ? 'Retirer des favoris' : 'Aimer cet événement'}
-              accessibilityState={{ selected: liked }} disabled={pendingHearts.has(event.id)} onPress={() => userId ? onToggleHeart(event) : signIn()}>
-              <Heart color={liked ? colors.brand.error : white} fill={liked ? colors.brand.error : 'transparent'} size={25} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Partager cet événement" style={styles.icon}
-              onPress={() => { Keyboard.dismiss(); setSharing(event); }}><Share2 color={white} size={23} /></Pressable>
-          </>}
-        </View>
-        {sharing && <EventShareOverlay event={sharing} presentation="overlay" onClose={() => setSharing(null)} />}
-      </KeyboardAvoidingView>
-      </Animated.View>
+      <GestureHandlerRootView style={styles.root}>
+        <Reanimated.View style={[styles.root, viewerStyle]}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={[styles.screen, { paddingTop: safe.top, paddingBottom: safe.bottom }]} onAccessibilityEscape={onClose}>
+            <GestureDetector gesture={createDismiss()}>
+              <View collapsable={false}>
+                <View style={styles.track}>
+                  {events.map((item, i) => <View key={item.id} style={[styles.segment, i <= index && styles.seen, i === index && styles.current]} />)}
+                </View>
+                <View style={styles.header}>
+                  <Text accessibilityRole="header" style={styles.heading}>Nouveautés</Text>
+                  {events.length > 1 && <>
+                    <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication précédente"
+                      disabled={!index} onPress={() => go(index - 1)}><ChevronLeft size={21} color={index ? white : colors.brand.textSecondary} /></Pressable>
+                    <Text style={styles.text}>{index + 1} / {events.length}</Text>
+                    <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication suivante"
+                      disabled={index === events.length - 1} onPress={() => go(index + 1)}><ChevronRight size={21} color={index < events.length - 1 ? white : colors.brand.textSecondary} /></Pressable>
+                  </>}
+                  <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Fermer les nouveautés" onPress={onClose}><X color={white} size={25} /></Pressable>
+                </View>
+              </View>
+            </GestureDetector>
+            <View style={styles.viewport} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
+              <GestureDetector gesture={pager} touchAction="pan-x">
+                <Animated.FlatList directionalLockEnabled
+                  ref={list} key={width} horizontal pagingEnabled data={events} initialScrollIndex={index}
+                  initialNumToRender={2} windowSize={3} maxToRenderPerBatch={2} removeClippedSubviews={false}
+                  showsHorizontalScrollIndicator={false} keyExtractor={item => item.id}
+                  getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+                  keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+                  onScrollBeginDrag={Keyboard.dismiss}
+                  viewabilityConfig={viewabilityConfig}
+                  onViewableItemsChanged={onViewableItemsChanged}
+                  onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: offset } } }], { useNativeDriver: true })}
+                  scrollEventThrottle={16}
+                  renderItem={({ item, index: i }) => {
+                    const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+                    const rotateY = offset.interpolate({ inputRange, outputRange: ['58deg', '0deg', '-58deg'], extrapolate: 'clamp' });
+                    const translateX = offset.interpolate({ inputRange, outputRange: [-width / 2, 0, width / 2], extrapolate: 'clamp' });
+                    const page = details[item.id] ?? item;
+                    return (
+                      <Animated.View style={[styles.page, { width, height: height || undefined }, !reduced && { transform: [
+                        { perspective: width * 2.5 }, { translateX }, { rotateY }, { translateX: Animated.multiply(translateX, -1) },
+                      ] }]}>
+                        <GestureDetector gesture={createDismiss()} touchAction="pan-x">
+                          <View collapsable={false} style={StyleSheet.absoluteFill}>
+                            <StoryImage event={page} />
+                            <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill}
+                              colors={['transparent', 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0.92)']} locations={[0.2, 0.57, 1]} />
+                          </View>
+                        </GestureDetector>
+                        {!typing && <StoryCaption event={page} onOpen={() => { onClose(); onOpen(page); }} />}
+                      </Animated.View>
+                    );
+                  }}
+                />
+              </GestureDetector>
+            </View>
+            {features.eventAlbum && (typing || sent === event.id) && <Text accessibilityLiveRegion="polite" style={styles.hint}>
+              {typing ? 'Commentaire public dans l’album' : 'Commentaire publié dans l’album'}
+            </Text>}
+            <View style={styles.actions} pointerEvents={moving ? 'none' : 'auto'}>
+              {features.eventAlbum && (userId ? (
+                <MentionInput inline key={event.id} mentions={mentions[event.id] ?? []}
+                  onMentionsChange={items => setMentions(prev => ({ ...prev, [event.id]: items }))} value={draft} style={styles.input} placeholder={features.socialPeers ? "Commenter · @ami" : "Commenter dans l’album"}
+                  placeholderTextColor={colors.brand.surfaceMuted} accessibilityLabel="Commentaire public dans l’album"
+                  multiline maxLength={1000} editable={!sending} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
+                  onChangeText={value => { setSent(undefined); setDrafts(prev => ({ ...prev, [event.id]: value })); }} />
+              ) : (
+                <Pressable accessibilityRole="button" style={styles.input} onPress={signIn}><Text style={styles.text}>Commenter dans l’album</Text></Pressable>
+              ))}
+              {draft.trim() ? (
+                <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publier dans l’album" disabled={sending} onPress={submit}>
+                  <Send color={sending ? white : accent} size={24} />
+                </Pressable>
+              ) : <>
+                <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel={liked ? 'Retirer des favoris' : 'Aimer cet événement'}
+                  accessibilityState={{ selected: liked }} disabled={pendingHearts.has(event.id)} onPress={() => userId ? onToggleHeart(event) : signIn()}>
+                  <Heart color={liked ? colors.brand.error : white} fill={liked ? colors.brand.error : 'transparent'} size={25} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Partager cet événement" style={styles.icon}
+                  onPress={() => { Keyboard.dismiss(); setSharing(event); }}><Share2 color={white} size={23} /></Pressable>
+              </>}
+            </View>
+            {sharing && <EventShareOverlay event={sharing} presentation="overlay" onClose={() => setSharing(null)} />}
+          </KeyboardAvoidingView>
+        </Reanimated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.brand.ink },
   track: { flexDirection: 'row', gap: 4, paddingHorizontal: 14, paddingTop: 8 },
   segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)' },
