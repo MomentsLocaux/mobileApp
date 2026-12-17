@@ -8,17 +8,17 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { Settings, Calendar, Award, Send, Sparkles, Lightbulb } from 'lucide-react-native';
+import { Settings, Calendar, MapPin, UserPlus, Sparkles, Lightbulb, Pencil, ChevronRight, CalendarHeart, LogOut, type LucideIcon } from 'lucide-react-native';
 import { features } from '@/config/features';
-import { PremiumAvatarFrame } from '@/components/premium/PremiumAvatarFrame';
-import { PremiumCard } from '@/components/premium/PremiumCard';
-import { Button, ScreenHeader, UserAvatar } from '../../src/components/ui';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { IdentityAppBackground } from '@/components/identity/IdentityAppBackground';
 import { useAuth } from '../../src/hooks';
-import { colors, spacing, typography, borderRadius } from '../../src/constants/theme';
+import { colors, spacing, typography, shadows } from '../../src/constants/theme';
 import { getProfileIdentityLabel } from '../../src/utils/roleHelpers';
 import { GuestGateModal } from '../../src/components/auth/GuestGateModal';
 import { ModeSwitch } from '@/components/identity/ModeSwitch';
@@ -31,6 +31,7 @@ import { promptSignOutChoice } from '@/utils/prompt-sign-out-choice';
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { profile, signOut, fullSignOut, session } = useAuth();
   const {
     showModeSwitch,
@@ -43,6 +44,7 @@ export default function ProfileScreen() {
   const { showPosterSuggestDrawer, showMyEvents, showMySuggestions, routes } = useEventPublishSurfaces();
   const isProfessionnelAccount = accountKind === 'professionnel';
   const isGuest = !session;
+  const [failedCover, setFailedCover] = useState<string | null>(null);
   const [followCounts, setFollowCounts] = useState({ followers: 0, following: 0 });
 
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function ProfileScreen() {
         <IdentityAppBackground />
         <GuestGateModal
           visible
-          title="Accéder à votre profil"
+          title="Accéder à ton profil"
           onClose={() => router.replace('/(tabs)/map')}
           onSignUp={() => router.replace('/auth/register' as any)}
           onSignIn={() => router.replace('/auth/login' as any)}
@@ -140,336 +142,176 @@ export default function ProfileScreen() {
     );
   }
 
+  const accountLabel = getProfileIdentityLabel(profile).replace(/^Particulier(?: · )?/, '') || 'Paramètres';
+  const cover = profile.cover_url && profile.cover_url !== failedCover ? profile.cover_url : null;
+  const edit = () => router.push('/profile/edit');
+  const settings = () => router.push('/settings');
+  const canSuggest = showPosterSuggestDrawer && !isProfessionnelAccount;
+
   return (
     <View style={styles.container}>
       <IdentityAppBackground />
-      <ScrollView style={styles.scroll}>
-        <ScreenHeader title="Mon profil" onBack={handleBack} />
-        <View style={styles.header}>
-          {profile.cover_url ? (
-            <Image source={{ uri: profile.cover_url }} style={styles.cover} />
-          ) : (
-            <View style={[styles.cover, { backgroundColor: colors.neutral[200] }]} />
-          )}
-          <View style={styles.headerOverlay}>
-            <PremiumAvatarFrame isPremium={false} size={100}>
-              <UserAvatar uri={profile.avatar_url} name={profile.display_name} size={100} />
-            </PremiumAvatarFrame>
-            <Text style={styles.displayName}>{profile.display_name}</Text>
-            <Text style={styles.email}>{profile.email}</Text>
-            {profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
-            <View
-              style={[
-                styles.roleBadge,
-                {
-                  backgroundColor: accent.accentMuted,
-                  borderColor: accent.accentBorder,
-                },
-              ]}
-            >
-              <Award size={14} color={accent.accent} />
-              <Text style={[styles.roleText, { color: accent.accent }]}>
-                {getProfileIdentityLabel(profile)}
-              </Text>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScreenHeader title="Mon profil" onBack={handleBack} right={
+          <TouchableOpacity style={styles.settings} accessibilityRole="button"
+            accessibilityLabel="Paramètres" onPress={settings}>
+            <Settings size={21} color={colors.brand.ink} />
+          </TouchableOpacity>
+        } />
+        <View style={styles.panel}>
+          <Image
+            source={cover ? { uri: cover } : require('../../assets/images/home/territory-gauge-landscape-v2.png')}
+            onError={() => { if (cover) setFailedCover(cover); }}
+            style={[styles.cover, { height: Math.min(154, Math.round((width - 32) / 2.85)) }]}
+            resizeMode="cover"
+            accessible={false}
+          />
+          <View style={styles.identity}>
+            <View style={styles.social}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Modifier mon profil"
+                onPress={edit} style={styles.avatar}>
+                <UserAvatar uri={profile.avatar_url} name={profile.display_name} size={86} />
+              </TouchableOpacity>
+              {features.socialPeers && (
+                <View style={styles.stats}>
+                  {(['followers', 'following'] as const).map((tab) => {
+                    const label = tab === 'followers' ? 'Abonnés' : 'Suivis';
+                    const count = followCounts[tab];
+                    return (
+                      <TouchableOpacity key={tab} style={styles.stat} accessibilityRole="button"
+                        accessibilityLabel={`${label} : ${count}`}
+                        onPress={() => router.push(`/community/follows?userId=${profile.id}&tab=${tab}` as any)}>
+                        <Text style={styles.count} numberOfLines={1} adjustsFontSizeToFit>
+                          {count.toLocaleString('fr-FR')}
+                        </Text>
+                        <Text style={styles.label}>{label}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
-
-            {showModeSwitch ? (
-              <ModeSwitch
-                mode={activeMode}
-                loading={savingMode}
-                onChange={(mode) => {
-                  void setActiveMode(mode);
-                }}
-              />
-            ) : null}
-
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={() => router.push('/profile/edit' as any)}
-            >
-              <Settings size={20} color={accent.accent} />
-              <Text style={[styles.editButtonText, { color: accent.accent }]}>
-                Modifier le profil
-              </Text>
-            </TouchableOpacity>
-            {features.socialPeers ? (
-              <View style={styles.followStats}>
-                <TouchableOpacity
-                  style={styles.followStat}
-                  onPress={() =>
-                    router.push(`/community/follows?userId=${profile.id}&tab=followers` as any)
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={`Abonnés : ${followCounts.followers}`}
-                >
-                  <Text style={styles.followStatValue}>{followCounts.followers}</Text>
-                  <Text style={styles.followStatLabel}>Abonnés</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.followStat}
-                  onPress={() =>
-                    router.push(`/community/follows?userId=${profile.id}&tab=following` as any)
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={`Abonnements : ${followCounts.following}`}
-                >
-                  <Text style={styles.followStatValue}>{followCounts.following}</Text>
-                  <Text style={styles.followStatLabel}>Abonnements</Text>
-                </TouchableOpacity>
+            <Text style={styles.name} accessibilityRole="header">{profile.display_name}</Text>
+            {profile.city && (
+              <View style={styles.city}>
+                <MapPin size={15} color={colors.brand.textSecondary} />
+                <Text style={styles.cityText}>{profile.city}</Text>
               </View>
-            ) : null}
+            )}
+            {profile.bio?.trim() ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+            {showModeSwitch && (
+              <ModeSwitch mode={activeMode} loading={savingMode} onChange={(mode) => void setActiveMode(mode)} />
+            )}
+            <View style={styles.actions}>
+              <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={edit}>
+                <Pencil size={16} color={colors.brand.ink} />
+                <Text style={styles.actionText}>Modifier le profil</Text>
+              </TouchableOpacity>
+              {features.socialPeers && (
+                <TouchableOpacity accessibilityRole="button" style={[styles.action, styles.invite]}
+                  onPress={() => router.push('/profile/invite')}>
+                  <UserPlus size={17} color={colors.brand.onAccent} />
+                  <Text style={styles.actionText}>Inviter des amis</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
 
-        <View style={styles.content}>
-          <PremiumCard isPremium={false}>
-            <Text style={styles.sectionTitle}>Informations</Text>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Profil</Text>
-              <Text style={styles.infoValue}>{getProfileIdentityLabel(profile)}</Text>
+        {(!isProfessionnelAccount || showMySuggestions || showMyEvents) && (
+          <>
+            <Text style={styles.heading} accessibilityRole="header">Mes moments</Text>
+            <View style={styles.panel}>
+              {!isProfessionnelAccount && (
+                <ProfileLink icon={CalendarHeart} title="Mon agenda" hint="Retrouve les sorties que tu aimes"
+                  onPress={() => router.push('/(tabs)/favorites')} />
+              )}
+              {showMySuggestions && (
+                <ProfileLink icon={Lightbulb} title="Mes suggestions" hint="Suis la publication de tes idées"
+                  onPress={handleViewMySuggestions} />
+              )}
+              {showMyEvents && (
+                <ProfileLink icon={Calendar} title="Mes événements" onPress={handleViewMyEvents} />
+              )}
+              {canSuggest && (
+                <ProfileLink icon={Sparkles} title="Proposer depuis une affiche"
+                  onPress={() => router.push(`${routes.posterSuggest}?source=community_suggest` as any)} />
+              )}
             </View>
-            {profile.city ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Ville</Text>
-                <Text style={styles.infoValue}>{profile.city}</Text>
-              </View>
-            ) : null}
-          </PremiumCard>
+          </>
+        )}
 
-          <PremiumCard isPremium={false} style={styles.actionCard}>
-            <Text style={styles.sectionTitle}>Actions</Text>
-            {features.socialPeers ? (
-              <TouchableOpacity
-                style={styles.linkButton}
-                onPress={() => router.push('/profile/invite' as any)}
-              >
-                <Send size={18} color={accent.accent} />
-                <Text style={[styles.linkText, { color: accent.accent }]}>Inviter des amis</Text>
-              </TouchableOpacity>
-            ) : null}
-            {showPosterSuggestDrawer && !isProfessionnelAccount ? (
-              <TouchableOpacity
-                style={styles.linkButton}
-                onPress={() =>
-                  router.push(`${routes.posterSuggest}?source=community_suggest` as any)
-                }
-              >
-                <Sparkles size={18} color={accent.accent} />
-                <Text style={[styles.linkText, { color: accent.accent }]}>
-                  Proposer depuis une affiche
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-            {showMySuggestions ? (
-              <TouchableOpacity style={styles.linkButton} onPress={handleViewMySuggestions}>
-                <Lightbulb size={18} color={accent.accent} />
-                <Text style={[styles.linkText, { color: accent.accent }]}>Mes suggestions</Text>
-              </TouchableOpacity>
-            ) : null}
-            {showMyEvents ? (
-              <TouchableOpacity style={styles.linkButton} onPress={handleViewMyEvents}>
-                <Calendar size={18} color={accent.accent} />
-                <Text style={[styles.linkText, { color: accent.accent }]}>Mes événements</Text>
-              </TouchableOpacity>
-            ) : null}
-          </PremiumCard>
-
-          <Button
-            title="Se déconnecter"
-            onPress={handleSignOut}
-            variant="outline"
-            fullWidth
-            style={styles.signOutButton}
-          />
-          <TouchableOpacity style={styles.forgetDeviceButton} onPress={handleForgetDevice}>
-            <Text style={styles.forgetDeviceText}>Oublier cet appareil</Text>
-          </TouchableOpacity>
+        <Text style={styles.heading} accessibilityRole="header">Mon compte</Text>
+        <View style={styles.panel}>
+          <ProfileLink icon={Settings} title={accountLabel} hint={profile.email}
+            onPress={settings} />
+          <ProfileLink icon={LogOut} title="Se déconnecter" onPress={handleSignOut} />
         </View>
+        <TouchableOpacity accessibilityRole="button" style={styles.forget} onPress={handleForgetDevice}>
+          <Text style={styles.hint}>Oublier cet appareil</Text>
+        </TouchableOpacity>
       </ScrollView>
-
     </View>
   );
 }
 
+function ProfileLink({ icon: Icon, title, hint, onPress }: {
+  icon: LucideIcon;
+  title: string;
+  hint?: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity style={styles.link} onPress={onPress} accessibilityRole="button">
+      <View style={styles.icon}><Icon size={20} color={colors.brand.ink} /></View>
+      <View style={styles.linkBody}>
+        <Text style={styles.linkTitle}>{title}</Text>
+        {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      </View>
+      <ChevronRight size={18} color={colors.brand.textSecondary} />
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: 'transparent',
+  container: { flex: 1, backgroundColor: colors.brand.page },
+  content: { paddingBottom: 52 },
+  settings: {
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 22, backgroundColor: colors.brand.surface,
   },
-  scroll: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  header: {
-    backgroundColor: 'transparent',
+  panel: {
+    ...shadows.sm, marginHorizontal: 16, borderRadius: 24, backgroundColor: colors.brand.surface,
   },
   cover: {
-    width: '100%',
-    height: 180,
+    width: '100%', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    backgroundColor: colors.brand.surfaceMuted,
   },
-  headerOverlay: {
-    alignItems: 'center',
-    marginTop: -60,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
+  identity: { paddingHorizontal: 16, paddingBottom: 16 },
+  social: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 2 },
+  avatar: { marginTop: -46, padding: 4, backgroundColor: colors.brand.surface, borderRadius: 48 },
+  stats: { flex: 1, flexDirection: 'row', paddingTop: 3 },
+  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  count: { ...typography.h4, color: colors.brand.ink },
+  label: { ...typography.caption, color: colors.brand.textSecondary, textAlign: 'center' },
+  name: { ...typography.h2, color: colors.brand.ink, fontSize: 24, lineHeight: 32 },
+  city: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  cityText: { ...typography.bodySmall, color: colors.brand.textSecondary, flexShrink: 1 },
+  bio: { ...typography.bodySmall, lineHeight: 21, color: colors.brand.ink, marginTop: 10 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  action: {
+    flex: 1, flexDirection: 'row', backgroundColor: colors.brand.surfaceMuted,
+    alignItems: 'center', justifyContent: 'center', minHeight: 46, padding: 8, borderRadius: 15, gap: 6,
   },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: borderRadius.full,
-  },
-  avatarPlaceholder: {
-    width: 100,
-    height: 100,
-    borderRadius: borderRadius.full,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  displayName: {
-    ...typography.h2,
-    color: colors.brand.text,
-    marginBottom: spacing.xs,
-  },
-  email: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-    marginBottom: spacing.xs,
-  },
-  bio: {
-    ...typography.body,
-    color: colors.brand.textSecondary,
-    textAlign: 'center',
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
-  roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.full,
-    borderWidth: 1,
-    marginBottom: spacing.md,
-  },
-  roleText: {
-    ...typography.caption,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  editButtonText: {
-    ...typography.body,
-    color: colors.brand.secondary,
-    fontWeight: '600',
-  },
-  followStats: {
-    flexDirection: 'row',
-    gap: spacing.lg,
-    marginTop: spacing.md,
-  },
-  followStat: {
-    alignItems: 'center',
-    minWidth: 88,
-  },
-  followStatValue: {
-    ...typography.h4,
-    color: colors.brand.text,
-    fontWeight: '800',
-  },
-  followStatLabel: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  content: {
-    padding: spacing.lg,
-  },
-  sectionTitle: {
-    ...typography.h4,
-    color: colors.brand.text,
-    marginBottom: spacing.md,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-  },
-  diffuseurHint: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-    marginTop: spacing.sm,
-    lineHeight: 18,
-  },
-  infoLabel: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-    fontWeight: '500',
-  },
-  infoValue: {
-    ...typography.body,
-    color: colors.brand.text,
-    fontWeight: '600',
-  },
-  actionCard: {
-    marginTop: spacing.md,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  linkText: {
-    ...typography.body,
-    color: colors.brand.secondary,
-    fontWeight: '600',
-  },
-  linkButtonPremium: {
-    backgroundColor: colors.brand.premiumMuted,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.brand.premiumBorder,
-    paddingHorizontal: spacing.sm,
-  },
-  linkTextPremium: {
-    color: colors.brand.premiumLight,
-    fontWeight: '700',
-  },
-  signOutButton: {
-    marginTop: spacing.lg,
-  },
-  forgetDeviceButton: {
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-    marginTop: spacing.sm,
-  },
-  forgetDeviceText: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-    fontWeight: '600',
-  },
-  fallback: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.xl,
-  },
-  loadingText: {
-    ...typography.body,
-    color: colors.neutral[600],
-    marginTop: spacing.md,
-  },
+  invite: { backgroundColor: colors.brand.secondary },
+  actionText: { ...typography.h6, fontSize: 13, lineHeight: 18, color: colors.brand.ink, flexShrink: 1, textAlign: 'center' },
+  heading: { ...typography.h4, color: colors.brand.ink, marginHorizontal: 22, marginTop: 24, marginBottom: 10 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brand.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  linkBody: { flex: 1, gap: 2 },
+  linkTitle: { ...typography.h6, color: colors.brand.ink },
+  hint: { ...typography.caption, color: colors.brand.textSecondary },
+  forget: { alignItems: 'center', justifyContent: 'center', minHeight: 54 },
+  fallback: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
+  loadingText: { ...typography.body, color: colors.brand.textSecondary, marginTop: spacing.md },
 });
