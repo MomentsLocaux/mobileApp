@@ -223,8 +223,10 @@ export function useHomeFeed(notebook?: Notebook | null) {
   [userId, socialData, poolEvents, rankedEvents, nextEvent?.id, now]);
   const todayCount = poolEvents.filter(event => eventMatchesDatePreset(event, 'today', now)).length;
   const hero = buildHomeHero({ now, nearbyCount: poolEvents.length, todayCount, complete, isAuthenticated: Boolean(userId && privateData.userId === userId && privateData.agendaLoaded), hasSaturdayPlan: hasSaturdayPlan(agendaEvents, now) });
-  const distanceLabelFor = useCallback((event: EventWithCreator) => browseCenter && Number.isFinite(event.latitude) && Number.isFinite(event.longitude)
-    ? formatDistanceLabel(homeDistanceKm(browseCenter.latitude, browseCenter.longitude, event.latitude, event.longitude)) : null, [browseCenter]);
+  const distanceLabelFor = useCallback((event: EventWithCreator) => {
+    if (notebook || !browseCenter || !Number.isFinite(event.latitude) || !Number.isFinite(event.longitude)) return null;
+    return formatDistanceLabel(homeDistanceKm(browseCenter.latitude, browseCenter.longitude, event.latitude, event.longitude));
+  }, [browseCenter, notebook]);
   const reasonFor = useCallback((event: EventWithCreator) => homeEventReason(event, rankContext), [rankContext]);
   const homeFocused = useIsFocused();
   const homeViewSignature = useRef('');

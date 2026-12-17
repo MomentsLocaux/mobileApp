@@ -215,12 +215,6 @@ export default function MapScreen() {
   const zoomRef = useRef(12);
   const mapReadyRef = useRef(false);
   const appliedHomeTransferIdRef = useRef<string | null>(null);
-  const searchFromHome = useRef(false);
-  const [resultsRevision, setResultsRevision] = useState<number | null>(null);
-  useFocusEffect(useCallback(() => () => {
-    searchFromHome.current = false;
-    setResultsRevision(null);
-  }, []));
   const mapSearchBarRef = useRef<SearchBarHandle>(null);
   const focusedSearchRevisionRef = useRef<number | null>(null);
   const sheetSnapBeforeDetailRef = useRef<number | null>(null);
@@ -1056,7 +1050,6 @@ export default function MapScreen() {
         }
       });
       if (transfer?.openSearch) {
-        searchFromHome.current = true;
         mapSearchBarRef.current?.open();
       }
       transferState.clearHomeTransfer();
@@ -1173,7 +1166,6 @@ export default function MapScreen() {
       setViewportAreaWarning(null);
       focusedSearchRevisionRef.current = useDiscoveryFiltersStore.getState().searchRevision;
       applySearch(filters);
-      setResultsRevision(searchFromHome.current ? focusedSearchRevisionRef.current : null);
     },
     [applySearch, clearHomeTransfer, setViewportAreaWarning]
   );
@@ -1267,21 +1259,11 @@ export default function MapScreen() {
   }, [bottomSheetIndex, mapColumnHeight, sheetMode]);
 
   const handleSearchExpandedChange = useCallback((expanded: boolean) => {
-    if (!expanded) searchFromHome.current = false;
     setSearchExpanded(expanded);
     if (expanded) {
       setRefineOpen(false);
     }
   }, []);
-
-  useEffect(() => {
-    if (resultsRevision == null || searchExpanded || sheetStatus === 'loading') return;
-    setResultsRevision(null);
-    if (resultsRevision === useDiscoveryFiltersStore.getState().searchRevision &&
-        sheetStatus === 'viewportResults' && visibleEventCount > 0 && sheetEvents.length) {
-      resultsSheetRef.current?.open(1);
-    }
-  }, [resultsRevision, searchExpanded, sheetStatus, visibleEventCount, sheetEvents]);
 
   const closeRefinePanel = useCallback(() => {
     setRefineOpen(false);

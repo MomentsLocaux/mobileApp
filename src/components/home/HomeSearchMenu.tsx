@@ -50,7 +50,7 @@ export function HomeSearchMenu({ initial, onClose, onSearch, onSelect }: Props) 
     <TerritoryInfoModal visible title={editing ? 'Le carnet d’un lieu' : 'Que veux-tu découvrir ?'} onClose={onClose}>
       {!editing ? <>
         <HomeMapAction variant="wide" icon={Search} label="Rechercher des événements"
-          detail="Voir les résultats sur la carte et en liste" accessibilityLabel="Rechercher des événements" onPress={onSearch} />
+          detail="Voir les résultats sur la carte" accessibilityLabel="Rechercher des événements" onPress={onSearch} />
         <HomeMapAction variant="wide" icon={BookOpen} label="Voir le carnet d’un lieu"
           detail="Explorer l’accueil pour une ville et une date" accessibilityLabel="Voir le carnet d’un lieu" onPress={() => setEditing(true)} />
       </> : <>

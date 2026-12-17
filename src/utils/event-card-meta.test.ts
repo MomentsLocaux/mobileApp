@@ -14,7 +14,8 @@ test('proposal cards can hide hours on a same-day range', () => {
 
   assert.equal(TIME_RE.test(withTime), true);
   assert.equal(TIME_RE.test(withoutTime), false);
-  assert.match(withoutTime, /15/);
+  assert.match(withTime, /15[\s\S]*2026/);
+  assert.match(withoutTime, /15[\s\S]*2026/);
 });
 
 test('proposal cards hide hours on a multi-day range', () => {
@@ -33,7 +34,7 @@ test('discovery stamps keep the start time on a same-day event', () => {
     starts_at: new Date(2026, 8, 26, 16, 30, 0).toISOString(),
     ends_at: new Date(2026, 8, 26, 18, 0, 0).toISOString(),
   });
-  assert.match(stamp.primary, /26/);
+  assert.match(stamp.primary, /26[\s\S]*2026/);
   assert.match(stamp.secondary ?? '', TIME_RE);
   assert.equal(stamp.kind, 'time');
 });

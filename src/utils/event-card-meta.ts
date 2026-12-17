@@ -31,6 +31,7 @@ const formatDateTime = (date: Date, style: EventCardDateStyle): string => {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
+      year: 'numeric',
     });
     return `${capitalizeFirst(datePart)} · ${timePart}`;
   }
@@ -39,6 +40,7 @@ const formatDateTime = (date: Date, style: EventCardDateStyle): string => {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    year: 'numeric',
   });
   return `${capitalizeFirst(datePart)} · ${timePart}`;
 };
@@ -115,6 +117,7 @@ const formatDateOnly = (date: Date, style: EventCardDateStyle): string => {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
+        year: 'numeric',
       }),
     );
   }
@@ -123,14 +126,15 @@ const formatDateOnly = (date: Date, style: EventCardDateStyle): string => {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
+      year: 'numeric',
     }),
   );
 };
 
 /**
  * Single readable schedule line for compact / map-preview cards.
- * - same day: `Ven. 15 août · 18:00 – 22:00`
- * - multi-day: `Ven. 15 août · 18:00 → Dim. 17 août · 20:00`
+ * - same day: `Ven. 15 août 2026 · 18:00 – 22:00`
+ * - multi-day: `Ven. 15 août 2026 · 18:00 → Dim. 17 août 2026 · 20:00`
  * - no end: start only
  * Pass `{ includeTime: false }` to drop hours (proposal cards).
  */
@@ -170,11 +174,11 @@ export function formatEventCardRangeLine(
   return `${formatDateTime(startDate, style)} → ${formatDateTime(endDate, style)}`;
 }
 
-const formatStampDate = (date: Date, withYear = false) =>
+const formatStampDate = (date: Date) =>
   date.toLocaleDateString('fr-FR', {
     day: 'numeric',
     month: 'short',
-    ...(withYear ? { year: 'numeric' } : {}),
+    year: 'numeric',
   });
 
 /**
@@ -220,10 +224,9 @@ export function getEventCardDateStamp(event: EventLike): EventCardDateStamp {
     };
   }
 
-  const withYear = startDate.getFullYear() !== endDate.getFullYear();
   return {
-    primary: formatStampDate(startDate, withYear),
-    secondary: `→ ${formatStampDate(endDate, withYear)}`,
+    primary: formatStampDate(startDate),
+    secondary: `→ ${formatStampDate(endDate)}`,
     label,
     kind: 'period',
   };

@@ -152,6 +152,7 @@ const formatDateLong = (value: string) =>
       weekday: 'long',
       day: 'numeric',
       month: 'long',
+      year: 'numeric',
     }),
   );
 
@@ -1139,6 +1140,7 @@ export default function EventDetailScreen() {
           weekday: 'long',
           day: 'numeric',
           month: 'long',
+          year: 'numeric',
         }),
       );
     const toSlotLabel = (slot: any) => {
