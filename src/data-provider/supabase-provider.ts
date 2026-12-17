@@ -828,6 +828,7 @@ export const supabaseProvider: (Pick<
   },
 
   async createComment(payload: {
+    memory?: boolean;
     mentions?: Mention[];
     eventId: string;
     authorId: string;
@@ -841,6 +842,7 @@ export const supabaseProvider: (Pick<
       event_id: payload.eventId,
       author_id: payload.authorId,
       ...mentionPayload(payload.message, payload.mentions),
+      ...(payload.memory ? { is_memory: true } : {}),
       message,
       rating: payload.rating ?? null,
       parent_comment_id: payload.parentCommentId ?? null,

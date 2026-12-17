@@ -103,6 +103,7 @@ export default function EventAlbumScreen() {
   const [contributionOpen, setContributionOpen] = useState(false);
   const [guestGate, setGuestGate] = useState<string | null>(null);
   const [discussionMentions, setDiscussionMentions] = useState<Mention[]>([]);
+  const [memory, setMemory] = useState(false);
   const [discussionDraft, setDiscussionDraft] = useState('');
   const [discussionRating, setDiscussionRating] = useState<number | null>(null);
   const [submittingDiscussion, setSubmittingDiscussion] = useState(false);
@@ -443,6 +444,19 @@ export default function EventAlbumScreen() {
     [activeAlbumPostId, commentsPost, id, profile?.id, reloadComments, session],
   );
 
+  const memoryEligible = lifecycle === 'ongoing' || lifecycle === 'completed';
+  const [memoryAvailable, setMemoryAvailable] = useState(false);
+  const firstComment = comments[0];
+  // Empty albums cannot tell us whether the server already supports testimonials.
+  useEffect(() => {
+    if (tab !== 'comments' || !session || !memoryEligible || firstComment || commentsLoading || memoryAvailable) return;
+    let active = true;
+    void AlbumCommentsService.supportsMemories().then((supported) => {
+      if (active) setMemoryAvailable(supported);
+    }).catch(() => { /* Keep ordinary comments available during rollout. */ });
+    return () => { active = false; };
+  }, [tab, session, memoryEligible, firstComment, commentsLoading, memoryAvailable]);
+  const canShareMemory = memoryEligible && (firstComment ? 'is_memory' in firstComment : memoryAvailable);
   const handleSubmitDiscussion = useCallback(async () => {
     const message = discussionDraft.trim();
     if (!message || submittingDiscussion) return;
@@ -453,7 +467,8 @@ export default function EventAlbumScreen() {
     setSubmittingDiscussion(true);
     try {
       const rating = lifecycleConfig.ratingsEnabled && !isOwner ? discussionRating : null;
-      await addComment(discussionDraft, rating, null, discussionMentions);
+      await addComment(discussionDraft, rating, null, discussionMentions, canShareMemory && memory && !rating);
+      setMemory(false);
       setDiscussionMentions([]);
       setDiscussionDraft('');
       setDiscussionRating(null);
@@ -465,7 +480,7 @@ export default function EventAlbumScreen() {
     }
   }, [
     addComment,
-    discussionDraft, discussionMentions,
+    discussionDraft, discussionMentions, memory, canShareMemory,
     discussionRating,
     isOwner,
     lifecycleConfig.ratingsEnabled,
@@ -548,6 +563,7 @@ export default function EventAlbumScreen() {
     if (item.kind === 'composer') {
       return (
         <AlbumDiscussionComposer
+          memory={memory && canShareMemory} onMemoryChange={canShareMemory ? setMemory : undefined}
           mentions={discussionMentions} onMentionsChange={setDiscussionMentions}
           value={discussionDraft}
           onChangeText={setDiscussionDraft}
@@ -603,7 +619,7 @@ export default function EventAlbumScreen() {
             size={40}
           />
           <View style={styles.commentContent}>
-            {item.comment.id === commentId && <Text style={styles.linkText}>Ta mention</Text>}
+            {item.comment.id === commentId && <Text style={styles.linkText}>Commentaire sélectionné</Text>}
             <View style={styles.commentHeader}>
               <Text style={styles.commentAuthor}>
                 {item.comment.author?.display_name || 'Membre'}

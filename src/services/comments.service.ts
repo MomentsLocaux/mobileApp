@@ -17,8 +17,9 @@ export const CommentsService = {
     rating?: number | null,
     parentCommentId?: string | null,
     mentions?: Mention[],
+    memory = false,
   ): Promise<CommentWithAuthor | null> =>
-    dataProvider.createComment({ eventId, authorId, message, rating, parentCommentId, mentions }),
+    dataProvider.createComment({ eventId, authorId, message, rating, parentCommentId, mentions, memory }),
   delete: (commentId: string): Promise<boolean> => dataProvider.deleteComment(commentId),
   update: (commentId: string, message: string, mentions?: Mention[]): Promise<CommentWithAuthor | null> =>
     dataProvider.updateComment(commentId, message, mentions),

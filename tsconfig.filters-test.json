@@ -104,6 +104,7 @@
     "src/utils/territory-scene.test.ts",
     "src/utils/territory-gem.test.ts",
     "src/utils/territory-pulse.test.ts",
+    "src/utils/territory-memory.test.ts",
     "src/utils/territory-cache.test.ts",
     "src/screens/proposals/proposal-filtering.test.ts",
     "src/screens/proposals/proposal-category-display.test.ts",

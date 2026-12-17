@@ -19,6 +19,7 @@ export interface IDataProvider {
 
   listComments(eventId: string): Promise<CommentWithAuthor[]>;
   createComment(payload: {
+    memory?: boolean;
     mentions?: Mention[];
     eventId: string;
     authorId: string;

@@ -187,7 +187,8 @@ export default function HomeScreen() {
 
   const openMemory = (memory: TerritoryMemory) => {
     AnalyticsService.track('local_memory_opened', { event_id: memory.eventId });
-    router.push(`/events/${memory.eventId}/album?postId=${encodeURIComponent(memory.viewKey)}` as never);
+    const target = memory.kind === 'photo' ? 'postId=' + encodeURIComponent(memory.viewKey) : 'commentId=' + memory.postId;
+    router.push(`/events/${memory.eventId}/album?${target}` as never);
   };
   const openPulseItem = (item: TerritoryPulseItem) => {
     AnalyticsService.track('local_pulse_opened', { kind: item.kind });
@@ -409,8 +410,11 @@ export default function HomeScreen() {
           ) : null}
           {territoryEnabled && !previewDay ? (
             <TerritoryLifeSection
-              key={JSON.stringify([feed.territoryCellKey, feed.browseRadiusKm])}
+              key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
               memories={signals.memories}
+              userId={feed.profile?.id}
+              loadMore={signals.nextMemories}
+              onChanged={() => { void signals.refresh(); }}
               items={rows}
               now={territory.now}
               social={showSocial ? social : null}

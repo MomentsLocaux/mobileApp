@@ -1,87 +1,210 @@
-import React, { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ArrowRight, Images, X } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ArrowUpRight, Flag, Images, MessageCircle, Share2 } from 'lucide-react-native';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
-import { colors, spacing, typography } from '@/constants/theme';
-import { useReduceMotion } from '@/hooks/useReduceMotion';
-import type { TerritoryMemory } from '@/services/territory-signals.service';
+import { EventShareOverlay } from '@/components/events/EventShareSheet';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import ReportReasonModal from '@/components/moderation/ReportReasonModal';
+import { ReportService } from '@/services/report.service';
+import { colors, typography } from '@/constants/theme';
+import { MEMORY_PAGE_SIZE, mergeMemoryPage, type TerritoryMemory } from '@/utils/territory-memory';
+import { AlbumReactionsService } from '@/services/album-reactions.service';
+import type { AlbumReactionType } from '@/utils/album-post-reactions';
+import { formatTimeAgo } from '@/utils/relative-time';
+import { StoryPager } from './StoryPager';
+import { StoryComments } from './StoryComments';
 
 type Props = {
   memories: TerritoryMemory[];
+  initialIndex: number;
+  userId?: string;
+  loadMore: (cursor: TerritoryMemory) => Promise<TerritoryMemory[]>;
+  onChanged: () => void;
   onClose: () => void;
   onOpen: (memory: TerritoryMemory) => void;
 };
 
-function Page({ item, height, onOpen }: { item: TerritoryMemory; height: number; onOpen: Props['onOpen'] }) {
+const white = colors.brand.surface;
+const reactions = [
+  ['love', '❤️', 'J’aime', 'loveCount'],
+  ['applause', '👏', 'Bravo', 'applauseCount'],
+  ['fire', '🔥', 'Au top', 'fireCount'],
+] as const;
+
+function Media({ item }: { item: TerritoryMemory }) {
   const [failed, setFailed] = useState(false);
-  const reactions = [
-    [item.loveCount, '❤️'], [item.applauseCount, '👏'], [item.fireCount, '🔥'], [item.commentCount, '💬'],
-  ].filter(([count]) => Number(count) > 0).map(([count, icon]) => icon + ' ' + count);
+  if (item.kind !== 'photo') return (
+    <LinearGradient style={StyleSheet.absoluteFill} colors={[colors.brand.page, colors.brand.surfaceMuted]} />
+  );
+  return <>
+    {failed ? <View style={styles.empty}><Images color={white} size={44} /></View> :
+      <EventCoverImage uri={item.imageUrl} recyclingKey={item.postId} variant="detail"
+        contentFit="contain" style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />}
+    <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill}
+      colors={['rgba(0,0,0,0.65)', 'transparent', 'rgba(0,0,0,0.85)']} locations={[0, 0.4, 1]} />
+  </>;
+}
+
+function Caption({ item, onOpen, onReport }: { item: TerritoryMemory; onOpen: () => void; onReport?: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const [long, setLong] = useState(false);
+  const photo = item.kind === 'photo';
+  const color = photo ? white : colors.brand.ink;
+  const lines = photo ? 3 : 6;
   return (
-    <View style={[styles.page, { height }]}>
-      <Pressable style={styles.media} accessibilityRole="button" accessibilityLabel={'Ouvrir le souvenir. ' + item.title}
-        onPress={() => onOpen(item)}>
-        {failed ? <Images color={colors.brand.surface} size={40} /> :
-          <EventCoverImage uri={item.imageUrl} recyclingKey={item.postId} variant="detail" contentFit="contain"
-            style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />}
-      </Pressable>
-      <View style={styles.copy}>
-        <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
-        <Text style={styles.meta}>{new Date(item.publishedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
-        <View style={styles.row}>
-          {reactions.length > 0 && <Text style={styles.reactions}>{reactions.join('   ')}</Text>}
-          <Pressable style={styles.action} accessibilityRole="button" onPress={() => onOpen(item)}>
-            <Text style={styles.label}>Voir l’album</Text><ArrowRight size={17} color={colors.brand.text} />
-          </Pressable>
+    <View pointerEvents="box-none" style={styles.caption}>
+      <View style={styles.author} pointerEvents="box-none">
+        <UserAvatar uri={item.avatarUrl} name={item.authorName} size={38} />
+        <View style={styles.grow} pointerEvents="none">
+          <Text style={[typography.h6, { color }]} numberOfLines={1}>{item.authorName}</Text>
+          <Text style={[typography.caption, { color }]} numberOfLines={1}>
+            {[formatTimeAgo(item.publishedAt), item.city].filter(Boolean).join(' · ')}
+          </Text>
         </View>
+        {onReport && <Pressable style={styles.icon} onPress={onReport} accessibilityRole="button" accessibilityLabel="Signaler ce souvenir">
+          <Flag size={18} color={color} />
+        </Pressable>}
       </View>
+      <View style={[styles.body, photo && styles.bottom]} pointerEvents="box-none">
+        {!photo && <Text style={styles.mark} pointerEvents="none" accessibilityLabel={item.rating ? `Note de ${item.rating} sur 5` : 'Témoignage'}>
+          {item.rating ? '★'.repeat(item.rating) + '☆'.repeat(5 - item.rating) : '«'}
+        </Text>}
+        {!!item.body && <ScrollView style={styles.copy} pointerEvents={expanded ? 'auto' : 'none'} scrollEnabled={expanded}>
+          <Text style={[photo ? styles.photoText : styles.quote, { color }]}
+            onTextLayout={e => { if (e.nativeEvent.lines.length >= lines) setLong(true); }}
+            numberOfLines={expanded ? undefined : lines}>{item.body}</Text>
+        </ScrollView>}
+        {(long || item.body.length > (photo ? 75 : 105) || item.body.split('\n').length > lines) && <Pressable style={styles.more} onPress={() => setExpanded(!expanded)} accessibilityRole="button">
+          <Text style={[typography.label, { color }]}>{expanded ? 'Réduire' : 'Lire la suite'}</Text>
+        </Pressable>}
+      </View>
+      <Pressable style={styles.album} onPress={onOpen} accessibilityRole="button">
+        <View style={styles.grow}>
+          <Text style={styles.title} numberOfLines={2}>{item.eventTitle}</Text>
+          <Text style={styles.link}>Voir l’album</Text>
+        </View>
+        <ArrowUpRight size={21} color={colors.brand.ink} />
+      </Pressable>
     </View>
   );
 }
 
-export function MemoryFeed({ memories, onClose, onOpen }: Props) {
-  const [height, setHeight] = useState(0);
-  const [index, setIndex] = useState(0);
-  const safe = useSafeAreaInsets();
-  const reduced = useReduceMotion();
+export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged, onClose, onOpen }: Props) {
+  const router = useRouter();
+  const [items, setItems] = useState(memories);
+  const [index, setIndex] = useState(initialIndex);
+  const [overlay, setOverlay] = useState<'comments' | 'share' | 'report' | null>(null);
+  const [more, setMore] = useState(memories.length === MEMORY_PAGE_SIZE && !memories[0]?.legacy);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const dirty = useRef(false);
+  const item = items[index];
+  const photo = item.kind === 'photo';
+  const last = items[items.length - 1];
+  const nearEnd = index >= items.length - 3;
+
+  useEffect(() => {
+    if (!nearEnd || !more || failed) return;
+    let active = true;
+    loadMore(last).then(page => {
+      if (!active) return;
+      const next = mergeMemoryPage(items, page);
+      setMore(page.length === MEMORY_PAGE_SIZE && next.length > items.length);
+      if (next.length > items.length) setItems(next);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [nearEnd, last, more, failed, loadMore, items]);
+
+  const patch = (change: Partial<TerritoryMemory>) => {
+    dirty.current = true;
+    setItems(rows => rows.map(row => row.postId === item.postId ? { ...row, ...change } : row));
+  };
+  const exit = () => {
+    if (dirty.current) onChanged();
+    onClose();
+  };
+  const react = async (type: AlbumReactionType) => {
+    if (!userId) {
+      Alert.alert('Connecte-toi pour réagir', undefined, [
+        { text: 'Annuler' }, { text: 'Se connecter', onPress: () => { exit(); router.push('/auth/login'); } },
+      ]);
+      return;
+    }
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    try {
+      const result = await AlbumReactionsService.set(item.postId, item.selected === type ? null : type);
+      patch({ selected: result.selected, loveCount: result.counts.love, applauseCount: result.counts.applause, fireCount: result.counts.fire });
+    } catch {
+      Alert.alert('Réaction non enregistrée', 'Réessaie dans un instant.');
+    } finally { pending.current = false; setSaving(false); }
+  };
   return (
-    <Modal visible animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
-      <View style={[styles.screen, { paddingTop: safe.top, paddingBottom: safe.bottom }]} onAccessibilityEscape={onClose}>
-        <View style={styles.top}>
-          <Text style={styles.title} accessibilityRole="header">Moments vécus</Text>
-          <Text style={styles.meta}>{Math.min(index + 1, memories.length)} / {memories.length}</Text>
-          <Pressable style={styles.close} accessibilityLabel="Fermer les moments vécus" accessibilityRole="button" onPress={onClose}>
-            <X color={colors.brand.surface} size={24} />
+    <StoryPager title="Moments vécus" items={items} index={index} onIndex={setIndex}
+      keyFor={row => row.postId} onClose={exit} onBack={overlay ? () => setOverlay(null) : exit}
+      locked={!!overlay} renderMedia={row => <Media item={row} />}
+      renderCaption={row => <Caption item={row} onOpen={() => { exit(); onOpen(row); }}
+        onReport={userId && userId !== row.authorId && !row.legacy ? () => setOverlay('report') : undefined} />}
+      overlay={<>
+        {overlay === 'comments' && <StoryComments eventId={item.eventId} userId={userId}
+          postId={photo ? item.postId : undefined} parentId={photo ? undefined : item.postId}
+          onCount={count => { if (count !== item.commentCount) patch({ commentCount: count }); }}
+          onExit={exit} onClose={() => setOverlay(null)} />}
+        {overlay === 'share' && <EventShareOverlay presentation="overlay" event={{ id: item.eventId, title: item.eventTitle }}
+          onClose={() => setOverlay(null)} />}
+        {overlay === 'report' && <ReportReasonModal visible onClose={() => setOverlay(null)} onSelect={reason => {
+          setOverlay(null);
+          const request = photo ? ReportService.media(item.viewKey.slice('submission:'.length), { reason })
+            : ReportService.comment(item.postId, { reason });
+          void request.then(() => Alert.alert('Signalement envoyé')).catch(() => Alert.alert('Signalement impossible'));
+        }} />}
+      </>}>
+      {failed && nearEnd && <Pressable onPress={() => setFailed(false)} accessibilityRole="button">
+        <Text style={styles.retry}>Charger la suite · Réessayer</Text>
+      </Pressable>}
+      <View style={styles.actions}>
+        {photo && reactions.map(([type, emoji, label, count]) => (
+          <Pressable key={type} style={[styles.icon, item.selected === type && styles.active]} disabled={saving}
+            accessibilityRole="button" accessibilityState={{ selected: item.selected === type }}
+            accessibilityLabel={`${label}, ${item[count]}`} onPress={() => void react(type)}>
+            <Text style={styles.number}>{emoji} {item[count]}</Text>
           </Pressable>
-        </View>
-        <View style={styles.viewport} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
-          {height > 0 && <FlatList
-            key={height} data={memories} keyExtractor={item => item.postId} pagingEnabled
-            initialNumToRender={2} windowSize={3} maxToRenderPerBatch={2}
-            initialScrollIndex={Math.min(index, memories.length - 1)}
-            getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })}
-            onMomentumScrollEnd={e => setIndex(Math.max(0, Math.round(e.nativeEvent.contentOffset.y / height)))}
-            renderItem={({ item }) => <Page item={item} height={height} onOpen={onOpen} />}
-          />}
-        </View>
+        ))}
+        <Pressable style={styles.icon} onPress={() => setOverlay('comments')}
+          accessibilityRole="button" accessibilityLabel={photo ? 'Voir les commentaires' : 'Voir les réponses'}>
+          <MessageCircle size={21} color={white} />
+          <Text style={styles.number}>{photo ? item.commentCount : `${item.commentCount === 1 ? 'Réponse' : 'Réponses'} · ${item.commentCount}`}</Text>
+        </Pressable>
+        <Pressable style={styles.icon} onPress={() => setOverlay('share')} accessibilityRole="button" accessibilityLabel="Partager l’événement">
+          <Share2 size={21} color={white} />
+        </Pressable>
       </View>
-    </Modal>
+    </StoryPager>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.brand.ink },
-  viewport: { flex: 1 },
-  top: { paddingLeft: spacing.l, paddingRight: spacing.sm, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  close: { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  page: { justifyContent: 'center' },
-  media: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  copy: { gap: 6, padding: spacing.l },
-  title: { ...typography.h5, flexShrink: 1, color: colors.brand.surface },
-  meta: { ...typography.bodySmall, color: colors.brand.surfaceMuted },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  reactions: { ...typography.label, color: colors.brand.surface },
-  action: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, minHeight: 44, backgroundColor: colors.brand.secondary, borderRadius: 24 },
-  label: { ...typography.label, color: colors.brand.onAccent },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  grow: { flex: 1 },
+  caption: { ...StyleSheet.absoluteFillObject, padding: 16 },
+  author: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  body: { flex: 1, justifyContent: 'center', paddingVertical: 16 },
+  bottom: { justifyContent: 'flex-end' },
+  mark: { ...typography.h2, color: colors.primary[800], marginBottom: 8 },
+  copy: { flexGrow: 0 },
+  quote: { ...typography.h3, lineHeight: 32 },
+  photoText: { ...typography.h5 },
+  more: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  album: { flexDirection: 'row', alignItems: 'center', backgroundColor: white, borderRadius: 18, padding: 14, gap: 12 },
+  title: { ...typography.h6, color: colors.brand.ink },
+  link: { ...typography.caption, color: colors.brand.textSecondary, marginTop: 3 },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', padding: 10 },
+  icon: { minHeight: 44, minWidth: 44, paddingHorizontal: 6, gap: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  active: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  number: { ...typography.label, color: white },
+  retry: { ...typography.label, color: white, textAlign: 'center', padding: 10 },
 });

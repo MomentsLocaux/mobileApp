@@ -13,6 +13,29 @@ const commentSelect = `
 `;
 
 export const AlbumCommentsService = {
+  async supportsMemories() {
+    const { error } = await supabase.from('event_comments').select('is_memory').limit(0);
+    return !error;
+  },
+
+  async thread(eventId: string, postId?: string, parentId?: string): Promise<CommentWithAuthor[]> {
+    const { data, error } = await supabase.rpc('list_story_comments', {
+      p_event: eventId, p_post: postId ?? null, p_parent: parentId ?? null,
+    });
+    if (!error) return data ?? [];
+    if (error.code !== 'PGRST202') throw error;
+    // Compatibility with the previous album schema during rollout.
+    const query = supabase.from('event_comments').select(commentSelect)
+      .eq('event_id', eventId).is('rating', null);
+    if (postId) query.eq('album_post_id', postId);
+    else query.is('album_post_id', null);
+    if (parentId) query.eq('parent_comment_id', parentId);
+    else query.is('parent_comment_id', null);
+    const result = await query.order('created_at', { ascending: true });
+    if (result.error) throw result.error;
+    return (result.data ?? []) as unknown as CommentWithAuthor[];
+  },
+
   ensureTarget: async (eventId: string, submissionId?: string | null) => {
     const { data, error } = await supabase.rpc('ensure_album_post_for_comment', {
       p_event_id: eventId,

@@ -8,6 +8,7 @@ import {
 } from '@/services/territory-signals.service';
 import { localDayStartIso, type TerritoryPoint } from '@/utils/territory-activity';
 import { isCacheFresh, TERRITORY_CACHE_TTL } from '@/utils/territory-cache';
+import { memoryPreview } from '@/utils/territory-memory';
 import { isVisiblePulseItem } from '@/utils/territory-pulse';
 
 type Options = {
@@ -135,6 +136,13 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
 
   const current = snapshot?.key === key ? snapshot : null;
   const memories = current?.memories ?? [];
-  const pulse = current?.pulse.filter((item) => isVisiblePulseItem(item, memories, now)) ?? [];
-  return { memories, pulse, refresh: () => load(true) };
+  const preview = memoryPreview(memories);
+  const pulse = current?.pulse.filter((item) => isVisiblePulseItem(item, preview, now)) ?? [];
+  const nextMemories = useCallback((cursor: TerritoryMemory) => {
+    if (!albumEnabled || !enabled || latitude == null || longitude == null) return Promise.resolve([]);
+    return TerritorySignalsService.memories({
+      latitude, longitude, radiusKm, now: new Date().toISOString(),
+    }, cursor);
+  }, [enabled, albumEnabled, latitude, longitude, radiusKm]);
+  return { memories, pulse, nextMemories, refresh: () => load(true) };
 }

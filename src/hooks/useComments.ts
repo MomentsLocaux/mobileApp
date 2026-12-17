@@ -26,7 +26,7 @@ export function useComments(eventId: string) {
   }, [eventId]);
 
   const addComment = useCallback(
-    async (message: string, rating?: number | null, parentCommentId?: string | null, mentions?: Mention[]) => {
+    async (message: string, rating?: number | null, parentCommentId?: string | null, mentions?: Mention[], memory = false) => {
       if (!currentUserId) throw new Error('Non authentifié');
       const newComment = await CommentsService.create(
         eventId,
@@ -35,6 +35,7 @@ export function useComments(eventId: string) {
         rating,
         parentCommentId ?? null,
         mentions,
+        memory,
       );
       if (newComment) {
         setComments((prev) => [newComment, ...prev]);

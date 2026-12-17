@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 
 type Props = {
+  memory: boolean;
+  onMemoryChange?: (active: boolean) => void;
   mentions: Mention[];
   onMentionsChange: (mentions: Mention[]) => void;
   value: string;
@@ -21,7 +23,7 @@ type Props = {
 };
 
 export function AlbumDiscussionComposer({
-  value, mentions, onMentionsChange,
+  value, mentions, onMentionsChange, memory, onMemoryChange,
   onChangeText,
   onSubmit,
   submitting = false,
@@ -34,7 +36,14 @@ export function AlbumDiscussionComposer({
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Écrire un commentaire</Text>
-      {ratingsEnabled ? (
+      {onMemoryChange && !rating && (
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: memory }}
+          onPress={() => onMemoryChange(!memory)} style={[styles.memory, memory && styles.selected]}>
+          <Text style={styles.memoryLabel}>{memory ? '✓ ' : ''}Partager mon expérience</Text>
+          <Text style={styles.hint}>Ton témoignage pourra apparaître dans les moments vécus près de chez toi.</Text>
+        </Pressable>
+      )}
+      {memory ? null : ratingsEnabled ? (
         <View style={styles.stars}>
           {[1, 2, 3, 4, 5].map((value) => {
             const active = (rating ?? 0) >= value;
@@ -59,11 +68,12 @@ export function AlbumDiscussionComposer({
       ) : ratingHint ? (
         <Text style={styles.hint}>{ratingHint}</Text>
       ) : null}
+      {!!rating && <Text style={styles.hint}>Ton avis pourra apparaître dans les moments vécus près de chez toi.</Text>}
       <MentionInput mentions={mentions} onMentionsChange={onMentionsChange} editable={!submitting}
         style={styles.input}
         value={value}
         onChangeText={onChangeText}
-        placeholder={ratingsEnabled ? 'Partage une discussion ou un avis' : 'Partage une discussion'}
+        placeholder={memory ? 'Raconte ton moment…' : ratingsEnabled ? 'Partage une discussion ou un avis' : 'Partage une discussion'}
         placeholderTextColor={colors.brand.textSecondary}
         multiline
         maxLength={1000}
@@ -72,7 +82,7 @@ export function AlbumDiscussionComposer({
         accessibilityLabel="Commentaire"
       />
       <Button
-        title="Publier"
+        title={memory ? 'Publier mon témoignage' : 'Publier'}
         onPress={onSubmit}
         loading={submitting}
         disabled={!value.trim() || submitting}
@@ -83,6 +93,9 @@ export function AlbumDiscussionComposer({
 }
 
 const styles = StyleSheet.create({
+  memory: { borderWidth: 1, borderColor: colors.brand.line, padding: 12, borderRadius: 16, gap: 4 },
+  selected: { backgroundColor: colors.brand.surfaceMuted, borderColor: colors.brand.secondary },
+  memoryLabel: { ...typography.h6, color: colors.brand.ink },
   card: {
     marginHorizontal: spacing.md,
     marginTop: spacing.md,

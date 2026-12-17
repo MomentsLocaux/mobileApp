@@ -359,6 +359,7 @@ export interface EventMediaSubmission {
 }
 
 export interface EventComment {
+  is_memory?: boolean;
   mentions?: Mention[];
   id: string;
   event_id: string;

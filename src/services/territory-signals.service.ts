@@ -4,21 +4,8 @@ import {
   type TerritoryPulseKind,
 } from '@/utils/territory-pulse';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const HTTP_URL = /^https?:\/\/\S+$/i;
-
-export type TerritoryMemory = {
-  postId: string;
-  eventId: string;
-  viewKey: string;
-  title: string;
-  imageUrl: string;
-  loveCount: number;
-  applauseCount: number;
-  fireCount: number;
-  commentCount: number;
-  publishedAt: string;
-};
+import { asCount, asText, asUuid, asViewKey, parseMemory, type TerritoryMemory } from '@/utils/territory-memory';
+export type { TerritoryMemory } from '@/utils/territory-memory';
 
 export type TerritoryPulseItem = {
   kind: TerritoryPulseKind;
@@ -46,50 +33,7 @@ const isMissingFunction = (error: { code?: string; message?: string }) => {
   return code === 'PGRST202' || code === '42883' || message.includes('could not find the function');
 };
 
-const asCount = (value: unknown) => {
-  const count = Number(value);
-  return Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-};
-
-const asText = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-
-const asUuid = (value: unknown) => {
-  const text = asText(value);
-  return UUID.test(text) ? text : '';
-};
-
-const asViewKey = (value: unknown) => {
-  const text = asText(value);
-  const [prefix, id] = text.split(':');
-  if ((prefix === 'submission' || prefix === 'official') && id && UUID.test(id)) return text;
-  return '';
-};
-
 const rowsOf = (value: unknown) => (Array.isArray(value) ? value : []);
-
-const parseMemory = (value: unknown): TerritoryMemory | null => {
-  if (!value || typeof value !== 'object') return null;
-  const row = value as Record<string, unknown>;
-  const postId = asUuid(row.post_id);
-  const eventId = asUuid(row.event_id);
-  const viewKey = asViewKey(row.view_key);
-  const title = asText(row.title);
-  const imageUrl = asText(row.image_url);
-  const publishedAt = asText(row.published_at);
-  if (!postId || !eventId || !viewKey || !title || !HTTP_URL.test(imageUrl) || !publishedAt) return null;
-  return {
-    postId,
-    eventId,
-    viewKey,
-    title,
-    imageUrl,
-    loveCount: asCount(row.love_count),
-    applauseCount: asCount(row.applause_count),
-    fireCount: asCount(row.fire_count),
-    commentCount: asCount(row.comment_count),
-    publishedAt,
-  };
-};
 
 const parsePulse = (value: unknown): TerritoryPulseItem | null => {
   if (!value || typeof value !== 'object') return null;
@@ -129,8 +73,14 @@ const load = async (name: 'list_territory_memories' | 'list_territory_pulse', qu
 };
 
 export const TerritorySignalsService = {
-  async memories(query: TerritorySignalsQuery): Promise<TerritoryMemory[]> {
-    const rows = await load('list_territory_memories', query);
+  async memories(query: TerritorySignalsQuery, cursor?: TerritoryMemory): Promise<TerritoryMemory[]> {
+    if (cursor?.legacy) return [];
+    const { data, error } = await supabase.rpc('list_territory_memories_v2', {
+      p_lat: query.latitude, p_lon: query.longitude, p_radius_km: query.radiusKm,
+      p_before: cursor?.publishedAt ?? null, p_id: cursor?.postId ?? null,
+    });
+    if (error && (!isMissingFunction(error) || cursor)) throw error;
+    const rows = error ? await load('list_territory_memories', query) : rowsOf(data);
     return rows.map(parseMemory).filter((row): row is TerritoryMemory => row != null);
   },
 

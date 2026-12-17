@@ -7,10 +7,14 @@ import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { TerritoryMemory, TerritoryPulseItem } from '@/services/territory-signals.service';
 import type { SocialSignal } from '@/utils/home-feed';
+import { memoryPreview } from '@/utils/territory-memory';
 import { formatTerritoryPulse } from '@/utils/territory-pulse';
 
 type Props = {
   memories: TerritoryMemory[];
+  userId?: string;
+  loadMore: (cursor: TerritoryMemory) => Promise<TerritoryMemory[]>;
+  onChanged: () => void;
   items: TerritoryPulseItem[];
   now: Date;
   social: SocialSignal | null;
@@ -45,13 +49,18 @@ function MemoryPhoto({ memory, width, onOpen }: { memory: TerritoryMemory; width
       onPress={() => onOpen(memory)}
       style={({ pressed }) => [{ width }, pressed && styles.pressed]}
     >
-      {failedUrl === memory.imageUrl ? (
+      {memory.kind === 'review' || memory.kind === 'story' ? (
+        <View style={[styles.image, styles.quote]}>
+          <Text style={styles.quoteMark}>{memory.rating ? '★'.repeat(memory.rating) : '« Témoignage »'}</Text>
+          <Text numberOfLines={2} style={styles.excerpt}>{memory.body}</Text>
+        </View>
+      ) : failedUrl === memory.imageUrl ? (
         <View style={[styles.image, styles.fallback]}><Images size={28} color={colors.brand.textSecondary} /></View>
       ) : (
         <EventCoverImage uri={memory.imageUrl} style={styles.image} recyclingKey={memory.postId}
           variant="list" onError={() => setFailedUrl(memory.imageUrl)} />
       )}
-      <Text style={styles.photoTitle} numberOfLines={2}>{memory.title}</Text>
+      <Text style={styles.photoTitle} numberOfLines={2}>{memory.kind === 'photo' ? memory.title : memory.eventTitle}</Text>
       {counts.length > 0 ? (
         <View style={styles.counts}>
           {counts.map(([key, emoji]) => (
@@ -64,16 +73,17 @@ function MemoryPhoto({ memory, width, onOpen }: { memory: TerritoryMemory; width
 }
 
 export function TerritoryLifeSection({
-  memories, items, now, social, onOpenMemory, onOpenPulse, onOpenSocial, onSeeAll,
+  memories, userId, loadMore, onChanged, items, now, social, onOpenMemory, onOpenPulse, onOpenSocial, onSeeAll,
 }: Props) {
   const { width } = useWindowDimensions();
-  const [viewing, setViewing] = useState(false);
+  const [viewing, setViewing] = useState<{ items: TerritoryMemory[]; index: number } | null>(null);
+  const preview = useMemo(() => memoryPreview(memories), [memories]);
   const lines = useMemo(() => items.flatMap(item => {
     const line = formatTerritoryPulse(item, now);
     return line ? [{ item, line }] : [];
   }), [items, now]);
   const hasPulse = lines.length > 0 || Boolean(social);
-  if (!memories.length && !hasPulse) return null;
+  if (!memories.length && !hasPulse && !viewing) return null;
 
   const available = width - spacing.l * 2;
   const cardWidth = Math.min(148, Math.round(available * 0.41));
@@ -105,12 +115,15 @@ export function TerritoryLifeSection({
 
   return (
     <View style={styles.section}>
+      {viewing && <MemoryFeed memories={viewing.items} initialIndex={viewing.index} userId={userId}
+        loadMore={loadMore} onChanged={onChanged} onClose={() => setViewing(null)}
+        onOpen={memory => { setViewing(null); onOpenMemory(memory); }} />}
       {memories.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.header}>
             <Images size={25} color={colors.primary[800]} />
             <Text style={styles.title} accessibilityRole="header">Derniers moments vécus</Text>
-            <HomeMapAction icon={Images} accessibilityLabel="Voir tous les moments vécus" onPress={() => setViewing(true)} />
+            <HomeMapAction icon={Images} accessibilityLabel="Voir tous les moments vécus" onPress={() => setViewing({ items: memories, index: 0 })} />
           </View>
           <ScrollView
             horizontal
@@ -119,12 +132,10 @@ export function TerritoryLifeSection({
             snapToInterval={cardWidth + spacing.sm}
             decelerationRate="fast"
           >
-            {memories.map(memory => (
-              <MemoryPhoto key={memory.postId} memory={memory} width={cardWidth} onOpen={onOpenMemory} />
+            {preview.map(memory => (
+              <MemoryPhoto key={memory.postId} memory={memory} width={cardWidth} onOpen={() => setViewing({ items: memories, index: memories.indexOf(memory) })} />
             ))}
           </ScrollView>
-          {viewing && <MemoryFeed memories={memories} onClose={() => setViewing(false)}
-            onOpen={memory => { setViewing(false); onOpenMemory(memory); }} />}
         </View>
       ) : null}
       {hasPulse ? (
@@ -161,6 +172,9 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm, paddingBottom: spacing.md },
   carousel: { gap: spacing.sm, paddingRight: spacing.sm },
   image: { width: '100%', aspectRatio: 1.5, borderRadius: 14, backgroundColor: colors.brand.surfaceMuted },
+  quote: { paddingHorizontal: 10, justifyContent: 'center', gap: 4 },
+  quoteMark: { ...typography.caption, color: colors.brand.textSecondary },
+  excerpt: { ...typography.label, color: colors.brand.ink },
   fallback: { alignItems: 'center', justifyContent: 'center' },
   photoTitle: { ...typography.label, color: colors.brand.text, marginTop: spacing.sm },
   counts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },

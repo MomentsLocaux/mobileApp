@@ -70,6 +70,12 @@ const REACTIONS: { type: AlbumReactionType; emoji: string; label: string }[] = [
 ];
 
 type Props = {
+  inline?: boolean;
+  onReport?: (id: string) => void;
+  viewerId?: string;
+  onSignIn?: () => void;
+  retry?: () => void;
+  threadTitle?: string;
   visible: boolean;
   targetKey?: string | null;
   postAuthorName: string;
@@ -91,7 +97,7 @@ type Props = {
 };
 
 export function AlbumPostCommentsSheet({
-  visible,
+  visible, inline, onReport, viewerId, onSignIn, retry, threadTitle,
   targetKey,
   postAuthorName,
   createdAt,
@@ -112,6 +118,7 @@ export function AlbumPostCommentsSheet({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const androidKeyboardOverlap = useAndroidKeyboardOverlap();
+  const [expanded, setExpanded] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [draft, setDraft] = useState('');
@@ -120,7 +127,7 @@ export function AlbumPostCommentsSheet({
   const scrollY = useSharedValue(0);
   const touchStartY = useSharedValue(0);
   const touchStartX = useSharedValue(0);
-  const canSend = Boolean(draft.trim()) && !submitting && !loading;
+  const canSend = Boolean(draft.trim()) && !submitting && !loading && !retry;
   const sheetBottom = Platform.OS === 'android' ? (androidKeyboardOverlap ?? 0) : keyboardInset;
   const uri = imageUris[index] || imageUris[0];
   const commentCount = comments.length;
@@ -181,7 +188,7 @@ export function AlbumPostCommentsSheet({
   const headerPan = useMemo(
     () =>
       Gesture.Pan()
-        .activeOffsetY(8)
+        .activeOffsetY(inline ? [-8, 8] : 8)
         .failOffsetX([-24, 24])
         .onStart(() => {
           cancelAnimation(translateY);
@@ -191,9 +198,13 @@ export function AlbumPostCommentsSheet({
           translateY.value = Math.max(0, event.translationY);
         })
         .onEnd((event) => {
+          if (inline && event.translationY < -25) {
+            runOnJS(setExpanded)(true);
+            return;
+          }
           settleCommentsSheet(event.translationY, event.velocityY, translateY, reduceMotion, closeComments);
         }),
-    [closeComments, reduceMotion, translateY],
+    [closeComments, inline, reduceMotion, translateY],
   );
 
   const nativeScroll = useMemo(() => Gesture.Native(), []);
@@ -233,6 +244,119 @@ export function AlbumPostCommentsSheet({
           settleCommentsSheet(event.translationY, event.velocityY, translateY, reduceMotion, closeComments);
         }),
     [closeComments, nativeScroll, reduceMotion, scrollY, touchStartX, touchStartY, translateY],
+  );
+
+  const panel = commentsOpen ? (
+    <Animated.View style={[styles.sheetWrap, inline && { top: expanded || sheetBottom > 0 ? '10%' : '40%' }, { bottom: sheetBottom }, sheetStyle]}>
+      <View
+        style={[
+          styles.sheet,
+          { paddingBottom: sheetBottom > 0 ? spacing.sm : Math.max(insets.bottom, spacing.sm) },
+        ]}
+      >
+        <GestureDetector gesture={headerPan}>
+          <Animated.View
+            style={styles.grabber}
+            accessibilityRole="button"
+            accessibilityLabel="Rabaisser les commentaires"
+            accessibilityHint="Glisser vers le bas"
+          >
+            <View style={styles.handle} />
+            <Text style={styles.sheetTitle}>{threadTitle ?? 'Commentaires'} · {commentCount}</Text>
+            {inline && <Pressable style={styles.closeInline} onPress={lowerSheet}
+              accessibilityLabel="Fermer les commentaires" accessibilityRole="button">
+              <X size={21} color={colors.brand.ink} />
+            </Pressable>}
+          </Animated.View>
+        </GestureDetector>
+        <GestureDetector gesture={listPan}>
+          <Animated.View style={styles.listHost}>
+            <GestureDetector gesture={nativeScroll}>
+              <ScrollView
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                scrollEventThrottle={16}
+                onScroll={(event) => {
+                  scrollY.value = event.nativeEvent.contentOffset.y;
+                }}
+              >
+          {loading ? (
+            <ActivityIndicator color={colors.brand.secondary} style={styles.loader} />
+          ) : retry ? (
+            <Pressable onPress={retry} accessibilityRole="button"><Text style={styles.empty}>Chargement impossible. Réessayer</Text></Pressable>
+          ) : comments.length === 0 ? (
+            <Text style={styles.empty}>Aucun message pour le moment.</Text>
+          ) : (
+            [...comments].sort((a, b) => Number(b.id === focusCommentId) - Number(a.id === focusCommentId)).map((item) => (
+              <View key={item.id} style={styles.row}>
+                <UserAvatar
+                  uri={item.author?.avatar_url}
+                  name={item.author?.display_name || 'Membre'}
+                  size={36}
+                />
+                <View style={styles.copy}>
+                  <View style={styles.meta}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {item.author?.display_name || 'Membre'}
+                    </Text>
+                    <Text style={styles.date}>{formatTimeAgo(item.created_at)}</Text>
+                  </View>
+                  {item.id === focusCommentId && <Text style={styles.name}>Ta mention</Text>}
+                  <Text style={styles.message}><MentionText comment={item} onNavigate={onClose} /></Text>
+                  {onReport && viewerId && viewerId !== item.author_id && (
+                    <Pressable accessibilityRole="button" onPress={() => onReport(item.id)} hitSlop={6}>
+                      <Text style={styles.date}>Signaler</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+            ))
+          )}
+              </ScrollView>
+            </GestureDetector>
+          </Animated.View>
+        </GestureDetector>
+        {onSignIn ? <Pressable style={styles.composer} accessibilityRole="button" onPress={onSignIn}>
+          <Text style={styles.name}>Connecte-toi pour participer</Text>
+        </Pressable> : <View style={styles.composer}>
+          <MentionInput inline mentions={mentions} onMentionsChange={setMentions}
+            style={styles.input}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={threadTitle === 'Réponses' ? 'Écrire une réponse' : 'Écrire un commentaire'}
+            placeholderTextColor={colors.brand.textSecondary}
+            multiline
+            editable={!loading && !submitting}
+            maxLength={1000}
+            accessibilityLabel={threadTitle ?? 'Commentaire de la photo'}
+          />
+          <Pressable
+            style={[styles.send, !canSend && styles.sendDisabled]}
+            disabled={!canSend}
+            onPress={() => {
+              const message = draft.trim();
+              if (!message || !canSend) return;
+              void onSubmit(draft, mentions)
+                .then(() => { setDraft(''); setMentions([]); })
+                .catch(() => undefined);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Publier le commentaire"
+          >
+            <Text style={styles.sendText}>{submitting ? '…' : 'Publier'}</Text>
+          </Pressable>
+        </View>}
+      </View>
+    </Animated.View>
+  ) : null;
+
+  if (inline) return (
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={lowerSheet}>
+      <Pressable style={styles.scrim} onPress={lowerSheet} accessible={false} />
+      {panel}
+    </View>
   );
 
   return (
@@ -333,98 +457,7 @@ export function AlbumPostCommentsSheet({
           </View>
         </View>
 
-        {commentsOpen ? (
-          <Animated.View style={[styles.sheetWrap, { bottom: sheetBottom }, sheetStyle]}>
-            <View
-              style={[
-                styles.sheet,
-                { paddingBottom: sheetBottom > 0 ? spacing.sm : Math.max(insets.bottom, spacing.sm) },
-              ]}
-            >
-              <GestureDetector gesture={headerPan}>
-                <Animated.View
-                  style={styles.grabber}
-                  accessibilityRole="button"
-                  accessibilityLabel="Rabaisser les commentaires"
-                  accessibilityHint="Glisser vers le bas"
-                >
-                  <View style={styles.handle} />
-                  <Text style={styles.sheetTitle}>Commentaires</Text>
-                </Animated.View>
-              </GestureDetector>
-              <GestureDetector gesture={listPan}>
-                <Animated.View style={styles.listHost}>
-                  <GestureDetector gesture={nativeScroll}>
-                    <ScrollView
-                      style={styles.list}
-                      contentContainerStyle={styles.listContent}
-                      keyboardShouldPersistTaps="handled"
-                      bounces={false}
-                      scrollEventThrottle={16}
-                      onScroll={(event) => {
-                        scrollY.value = event.nativeEvent.contentOffset.y;
-                      }}
-                    >
-                {loading ? (
-                  <ActivityIndicator color={colors.brand.secondary} style={styles.loader} />
-                ) : comments.length === 0 ? (
-                  <Text style={styles.empty}>Sois le premier à commenter cette photo.</Text>
-                ) : (
-                  [...comments].sort((a, b) => Number(b.id === focusCommentId) - Number(a.id === focusCommentId)).map((item) => (
-                    <View key={item.id} style={styles.row}>
-                      <UserAvatar
-                        uri={item.author?.avatar_url}
-                        name={item.author?.display_name || 'Membre'}
-                        size={36}
-                      />
-                      <View style={styles.copy}>
-                        <View style={styles.meta}>
-                          <Text style={styles.name} numberOfLines={1}>
-                            {item.author?.display_name || 'Membre'}
-                          </Text>
-                          <Text style={styles.date}>{formatTimeAgo(item.created_at)}</Text>
-                        </View>
-                        {item.id === focusCommentId && <Text style={styles.name}>Ta mention</Text>}
-                        <Text style={styles.message}><MentionText comment={item} onNavigate={onClose} /></Text>
-                      </View>
-                    </View>
-                  ))
-                )}
-                    </ScrollView>
-                  </GestureDetector>
-                </Animated.View>
-              </GestureDetector>
-              <View style={styles.composer}>
-                <MentionInput inline mentions={mentions} onMentionsChange={setMentions}
-                  style={styles.input}
-                  value={draft}
-                  onChangeText={setDraft}
-                  placeholder="Écrire un commentaire"
-                  placeholderTextColor={colors.brand.textSecondary}
-                  multiline
-                  editable={!loading && !submitting}
-                  maxLength={1000}
-                  accessibilityLabel="Commentaire de la photo"
-                />
-                <Pressable
-                  style={[styles.send, !canSend && styles.sendDisabled]}
-                  disabled={!canSend}
-                  onPress={() => {
-                    const message = draft.trim();
-                    if (!message || !canSend) return;
-                    void onSubmit(draft, mentions)
-                      .then(() => { setDraft(''); setMentions([]); })
-                      .catch(() => undefined);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Publier le commentaire"
-                >
-                  <Text style={styles.sendText}>{submitting ? '…' : 'Publier'}</Text>
-                </Pressable>
-              </View>
-            </View>
-          </Animated.View>
-        ) : null}
+        {panel}
       </GestureHandlerRootView>
     </Modal>
   );
@@ -517,6 +550,8 @@ const styles = StyleSheet.create({
   indicatorCountActive: {
     color: colors.brand.secondary,
   },
+  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' },
+  closeInline: { position: 'absolute', right: 12, top: 10, height: 44, width: 44, alignItems: 'center', justifyContent: 'center' },
   sheetWrap: {
     position: 'absolute',
     left: 0,
@@ -625,7 +660,7 @@ const styles = StyleSheet.create({
   },
   sendText: {
     ...typography.bodySmall,
-    color: colors.brand.secondary,
+    color: colors.brand.ink,
     fontWeight: '800',
   },
 });
