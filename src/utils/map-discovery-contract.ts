@@ -152,7 +152,8 @@ export function shouldApplyWhenFilters(
 
 export function resolveMapClientFilters(
   filters: EventFilters,
-  searchActive: boolean
+  searchActive: boolean,
+  useHomeRadius = false,
 ): EventFilters {
   const content: EventFilters = {
     category: filters.category,
@@ -168,6 +169,9 @@ export function resolveMapClientFilters(
   }
   return {
     ...content,
+    ...(searchActive && useHomeRadius ? {
+      centerLat: filters.centerLat, centerLon: filters.centerLon, radiusKm: filters.radiusKm,
+    } : {}),
     includePast: filters.includePast,
     time: filters.time,
     startDate: filters.startDate,

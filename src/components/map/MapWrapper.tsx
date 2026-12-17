@@ -312,7 +312,7 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
           if (c.longitude < minLon) minLon = c.longitude;
           if (c.longitude > maxLon) maxLon = c.longitude;
         });
-        cameraRef.current?.fitBounds([minLon, minLat], [maxLon, maxLat], padding, MAP_CAMERA_ANIMATION_MS);
+        cameraRef.current?.fitBounds([maxLon, maxLat], [minLon, minLat], padding, MAP_CAMERA_ANIMATION_MS);
       },
       fitToBounds: (bounds, padding = 40, animationDuration = MAP_CAMERA_ANIMATION_MS) => {
         cameraRef.current?.fitBounds(

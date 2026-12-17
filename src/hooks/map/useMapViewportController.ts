@@ -4,7 +4,6 @@ import type { MapWrapperHandle } from '@/components/map';
 import { useMapResultsUIStore } from '@/store';
 import { MAP_CAMERA_ANIMATION_MS, SHEET_LAYOUT_TIMING } from '@/utils/map-sheet-layout';
 import { traceMapSheetPerf } from '@/utils/map-sheet-perf-trace';
-import { getBoundsFromRadiusKm } from '@/utils/search-helpers';
 import { MAP_FIT_PADDING, MAP_FOCUS_PADDING_BOTTOM } from '@/constants/map-screen';
 import type { EventWithCreator } from '@/types/database';
 import type { MapBounds } from '@/types/map-events';
@@ -13,8 +12,7 @@ import type { ViewportFetchOptions } from './useViewportEventsFetch';
 import {
   haveMapBoundsMeaningfullyChanged,
   isMapBoundsTooLarge,
-  MAP_DISPLAY_WINDOW_SCALE,
-  scaleMapBoundsAroundCenter,
+  getRadiusCameraBounds,
 } from '@/utils/map-viewport-fetch-utils';
 import { resolveProgrammaticBoundsAction } from '@/utils/map-viewport-request';
 
@@ -300,12 +298,11 @@ export function useMapViewportController({
       latitude: number,
       longitude: number,
       radiusKm: number,
-      options?: { refreshAfter?: boolean; paddingBottom?: number }
+      options?: { refreshAfter?: boolean; paddingBottom?: number; exactRadius?: boolean }
     ) => {
-      const bounds = scaleMapBoundsAroundCenter(
-        getBoundsFromRadiusKm(latitude, longitude, radiusKm),
-        MAP_DISPLAY_WINDOW_SCALE,
-      );
+      const exact = options?.exactRadius === true;
+      const bounds = getRadiusCameraBounds(latitude, longitude, radiusKm, exact);
+      const sidePadding = exact ? 0 : MAP_FIT_PADDING;
       const coords = [
         { latitude: bounds.sw[1], longitude: bounds.sw[0] },
         { latitude: bounds.ne[1], longitude: bounds.ne[0] },
@@ -314,21 +311,26 @@ export function useMapViewportController({
         typeof options?.paddingBottom === 'number'
           ? [
               MAP_FIT_PADDING,
-              MAP_FIT_PADDING,
+              sidePadding,
               Math.max(MAP_FIT_PADDING, Math.round(options.paddingBottom)),
-              MAP_FIT_PADDING,
+              sidePadding,
             ]
-          : MAP_FIT_PADDING;
+          : sidePadding;
       withProgrammaticMove(
         () => mapRef.current?.fitToCoordinates(coords, padding),
         {
-          refreshAfter: options?.refreshAfter === true,
+          refreshAfter: !exact && options?.refreshAfter === true,
           durationMs: MAP_CAMERA_ANIMATION_MS,
         }
       );
+      // A portrait viewport can exceed the server limit at 80 km. Fetch the
+      // requested box once, independently of screen shape and camera callbacks.
+      if (exact && options?.refreshAfter) {
+        queueViewportFetch(bounds, { immediate: true, force: true });
+      }
       return bounds;
     },
-    [mapRef, withProgrammaticMove]
+    [mapRef, queueViewportFetch, withProgrammaticMove]
   );
 
   const fitToBounds = useCallback(

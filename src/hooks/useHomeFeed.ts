@@ -27,8 +27,8 @@ import { formatDistanceLabel } from '@/utils/event-card-display';
 import { ensureEventHearted, removeEventHeart } from '@/utils/event-heart';
 import { filterEvents } from '@/utils/filter-events';
 import {
-  buildHomeHero, countHomeSlotEvents, defaultHomeTimeSlot, eventMatchesHomeSlot, filtersForHomeTimeSlot,
-  focusForHomeEvents, hasSaturdayPlan, homeDistanceKm, homeEventReason, isHomeEventEligible,
+  buildHomeHero, countHomeSlotEvents, defaultHomeTimeSlot, filtersForHomeTimeSlot,
+  hasSaturdayPlan, homeDistanceKm, homeEventReason, isHomeEventEligible,
   nextHomeTimeSlot, rankHomeEvents, selectLocalPulse, selectNextAgendaEvent,
   selectSocialSignal, uniqueHomeEvents, type HomeTimeSlot,
 } from '@/utils/home-feed';
@@ -260,20 +260,18 @@ export function useHomeFeed(notebook?: Notebook | null) {
   }, [rankedEvents, nextEvent]);
 
   const applySlotToMap = useCallback((target: HomeTimeSlot, options?: {
-    camera?: { latitude: number; longitude: number; radiusKm: number };
     placeCenter?: Center;
-    placeRadiusKm?: number;
     label?: string;
   }) => {
     const temporal = previewDay ? filtersForCustomDateRange({ startDate: previewDay, endDate: previewDay }) : filtersForHomeTimeSlot(target);
     const center = options?.placeCenter ?? browseCenter;
-    const radiusKm = options?.placeRadiusKm ?? browseRadiusKm;
-    const camera = options?.camera ?? (center ? { ...center, radiusKm } : undefined);
     useDiscoveryFiltersStore.getState().applySearchCriteria({
       when: temporal.when, content: { ...EMPTY_CONTENT, duration },
-      place: { center, radiusKm, label: options?.label || place.label || 'Autour de moi' },
+      place: { center, radiusKm: browseRadiusKm, label: options?.label || place.label || 'Autour de moi' },
     }, { status: temporal.status, applied: true });
-    useMapTransferStore.getState().setHomeTransfer({ focus: camera });
+    // A Home search without explicit IDs is scoped to the requested circle.
+    useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
+    useMapTransferStore.getState().setHomeTransfer();
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
   }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, router]);
   const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
@@ -293,7 +291,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
       }, { status: 'all', applied: true });
       const revision = useDiscoveryFiltersStore.getState().searchRevision;
       useTerritoryPinStore.getState().arm(ordered.map((event) => event.id), revision);
-      useMapTransferStore.getState().setHomeTransfer({ focus: { ...browseCenter, radiusKm: browseRadiusKm } });
+      useMapTransferStore.getState().setHomeTransfer();
       router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
     }).catch(() => {
       Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
@@ -373,23 +371,9 @@ export function useHomeFeed(notebook?: Notebook | null) {
       prefetchEventMedia(event, { priority: 'visible' });
       router.push(`/map-event/${event.id}?origin=home-list` as never);
     },
-    openMapForSlot: () => {
-      if (previewDay) return applySlotToMap(slot);
-      const events = poolEvents.filter((event) => eventMatchesHomeSlot(event, slot, now));
-      const camera = browseCenter
-        ? focusForHomeEvents(events, { ...browseCenter, radiusKm: browseRadiusKm })
-        : undefined;
-      applySlotToMap(slot, { camera });
-    },
+    openMapForSlot: () => applySlotToMap(slot),
     openPulse: () => {
-      if (!pulse) return;
-      const city = pulse.city.trim().toLocaleLowerCase('fr');
-      const events = poolEvents.filter((event) => {
-        const raw = event.city?.trim().split(',')[0]?.trim().toLocaleLowerCase('fr');
-        return raw === city && eventMatchesHomeSlot(event, pulse.slot, now);
-      });
-      const camera = focusForHomeEvents(events, { ...pulse.center, radiusKm: Math.min(pulse.radiusKm, 8) });
-      applySlotToMap(pulse.slot, { camera, placeCenter: pulse.center, placeRadiusKm: camera.radiusKm, label: pulse.city });
+      if (pulse) applySlotToMap(pulse.slot, { placeCenter: pulse.center, label: pulse.city });
     },
     openAgenda, toggleHeart, widen: () => useDiscoveryFiltersStore.getState().setRadiusKm(Math.min(browseRadiusKm + 20, HOME_NEARBY_MAX_RADIUS_KM)),
     showNextDays: () => { manualSlot.current = true; setSlot(nextHomeTimeSlot(slot) ?? 'tomorrow'); },

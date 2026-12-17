@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DISCOVERY_DEFAULT_RADIUS_KM } from '../constants/filters';
 import type { EventDurationBucket } from '../types/filters';
-import { createDefaultDiscoveryFilters } from './discovery-filters';
+import { getMapBoundsCenter, getMapBoundsDiameterKm, getRadiusCameraBounds, isMapBoundsTooLarge } from './map-viewport-fetch-utils';
+import { createDefaultDiscoveryFilters, toEventFilters } from './discovery-filters';
 import {
   isDiscoverySearchActive,
   resolveHomeMapRadiusTarget,
@@ -192,6 +193,26 @@ describe('map discovery contract', () => {
   it('uses the same default radius as Home for map recenter', () => {
     assert.equal(DISCOVERY_DEFAULT_RADIUS_KM, 20);
   });
+
+  for (const radiusKm of [5, 20, 40, 80]) {
+    it(`keeps the Home center and full ${radiusKm} km radius for the camera and request`, () => {
+      const center = { latitude: 49.36, longitude: 6.16 };
+      const target = resolveHomeMapRadiusTarget({
+        searchActive: true, place: { center, radiusKm }, userLocation: { latitude: 48.86, longitude: 2.35 },
+      });
+      assert.deepEqual(target, { ...center, radiusKm });
+      const bounds = getRadiusCameraBounds(target.latitude, target.longitude, target.radiusKm, true);
+      assert.deepEqual(getMapBoundsCenter(bounds), center);
+      assert.ok(Math.abs(getMapBoundsDiameterKm(bounds) - 2 * radiusKm) < 0.001);
+      assert.equal(isMapBoundsTooLarge(bounds), false);
+      const query = toEventFilters({ ...createDefaultDiscoveryFilters(), place: { center, radiusKm } });
+      const applied = resolveMapClientFilters(query, true, true);
+      assert.equal(applied.radiusKm, radiusKm);
+      assert.equal(applied.centerLat, center.latitude);
+      assert.equal(applied.centerLon, center.longitude);
+      assert.equal(resolveMapClientFilters(query, true).radiusKm, undefined);
+    });
+  }
 
   it('recadres Home → Map on the same browse or search radius', () => {
     const gps = { latitude: 48.86, longitude: 2.35 };

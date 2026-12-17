@@ -922,7 +922,7 @@ export default function MapScreen() {
 
     const uiState = useMapResultsUIStore.getState();
     const savedDetailSnap = sheetSnapBeforeDetailRef.current;
-    if (savedDetailSnap != null) {
+    if (savedDetailSnap != null && !useMapTransferStore.getState().homeTransfer) {
       sheetSnapBeforeDetailRef.current = null;
       const returnMode =
         uiState.sheetStatus === 'singleEvent' ? 'single' : 'viewport';
@@ -966,6 +966,7 @@ export default function MapScreen() {
 
     if (shouldRecadrage) {
       if (transfer) {
+        sheetSnapBeforeDetailRef.current = null;
         appliedHomeTransferIdRef.current = transfer.id;
       }
       focusedSearchRevisionRef.current = latest.searchRevision;
@@ -1011,7 +1012,7 @@ export default function MapScreen() {
         ? pinned
         : filterEvents(
             cache.getCachedEvents(handoffIds),
-            resolveMapClientFilters(latestSearchFilters, searchActiveNow),
+            resolveMapClientFilters(latestSearchFilters, searchActiveNow, pin.revision === latest.searchRevision),
             null
           );
       if (seeded.length) {
@@ -1026,24 +1027,20 @@ export default function MapScreen() {
         searchApplied: latest.searchApplied,
         hasSearchCriteria: latestHasSearchCriteria,
       });
-      const target = transfer?.focus
-        ? {
-            latitude: transfer.focus.latitude,
-            longitude: transfer.focus.longitude,
-            radiusKm: transfer.focus.radiusKm,
-          }
-        : resolveHomeMapRadiusTarget({
-            searchActive: handoffMode === 'search',
-            place: latest.place,
-            userLocation,
-          });
+      // The applied place is the single source of truth, even for one pinned event.
+      const target = resolveHomeMapRadiusTarget({
+        searchActive: handoffMode === 'search',
+        place: latest.place,
+        userLocation,
+      });
       InteractionManager.runAfterInteractions(() => {
+        if (latest.searchRevision !== useDiscoveryFiltersStore.getState().searchRevision) return;
         if (target) {
           frozenViewportBoundsRef.current = fitToRadius(
             target.latitude,
             target.longitude,
             target.radiusKm,
-            { refreshAfter: true, paddingBottom: VIEWPORT_PEEK_HEIGHT + 24 }
+            { refreshAfter: true, paddingBottom: VIEWPORT_PEEK_HEIGHT + 24, exactRadius: !!transfer && !transfer.openSearch }
           );
         } else {
           void refreshBoundsRef.current();
@@ -1184,6 +1181,7 @@ export default function MapScreen() {
     appliedHomeTransferIdRef.current = null;
     focusedSearchRevisionRef.current = null;
     setViewportAreaWarning(null);
+    useTerritoryPinStore.getState().clear();
     setPlace({ center: undefined, label: undefined, radiusKm: undefined });
     const remaining = useDiscoveryFiltersStore.getState();
     const stillSearching = checkSearchCriteria({

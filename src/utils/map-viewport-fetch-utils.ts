@@ -1,5 +1,6 @@
 import type { EventTimeScope } from '@/utils/event-time-scope';
 import type { MapBounds } from '@/types/map-events';
+import { getBoundsFromRadiusKm } from './search-helpers';
 import { isQueryTimeoutError } from './query-timeout';
 
 type BboxParams = {
@@ -22,6 +23,11 @@ export const MAP_BBOX_TIGHTEN_DIAMETER_KM = 80;
  * ahead. Frame 90% of the radius so the visible window lands on the same area.
  */
 export const MAP_DISPLAY_WINDOW_SCALE = 0.9;
+
+export function getRadiusCameraBounds(latitude: number, longitude: number, radiusKm: number, exact: boolean) {
+  const bounds = getBoundsFromRadiusKm(latitude, longitude, radiusKm);
+  return exact ? bounds : scaleMapBoundsAroundCenter(bounds, MAP_DISPLAY_WINDOW_SCALE);
+}
 
 const KM_PER_LATITUDE_DEGREE = 111;
 

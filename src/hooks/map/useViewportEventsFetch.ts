@@ -193,7 +193,7 @@ export function useViewportEventsFetch({
       // Sheet list order is owned here — map.tsx must not re-sort displaySheetEvents.
       const pin = useTerritoryPinStore.getState();
       const revision = useDiscoveryFiltersStore.getState().searchRevision;
-      if (pin.ids.length && pin.revision !== revision) {
+      if (pin.revision !== -1 && pin.revision !== revision) {
         useTerritoryPinStore.getState().clear();
       } else if (pin.ids.length) {
         const cached = useEventPreviewStore.getState().getCachedEvents(pin.ids);
@@ -228,7 +228,8 @@ export function useViewportEventsFetch({
       const effectiveSearchActive = currentSearchApplied && currentHasSearchCriteria;
       const effectiveFilters = resolveMapClientFilters(
         currentSearchFilters,
-        effectiveSearchActive
+        effectiveSearchActive,
+        pin.revision === revision,
       );
       const filteredEvents = filterEvents(events, effectiveFilters, null);
 
