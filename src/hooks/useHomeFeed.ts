@@ -8,7 +8,6 @@ import { useAuth, useLocation } from '@/hooks';
 import { AgendaService } from '@/services/agenda.service';
 import { EventsService } from '@/services/events.service';
 import { PreferencesService } from '@/services/preferences.service';
-import { EventCardStatsService, type EventCardStats } from '@/services/event-card-stats.service';
 import { NotificationsService } from '@/services/notifications.service';
 import { AnalyticsService } from '@/services/analytics.service';
 import { useDiscoveryFiltersStore, useMapTransferStore } from '@/store';
@@ -30,7 +29,7 @@ import {
   buildHomeHero, countHomeSlotEvents, defaultHomeTimeSlot, filtersForHomeTimeSlot,
   hasSaturdayPlan, homeDistanceKm, homeEventReason, isHomeEventEligible,
   nextHomeTimeSlot, rankHomeEvents, selectLocalPulse, selectNextAgendaEvent,
-  selectSocialSignal, uniqueHomeEvents, type HomeTimeSlot,
+  uniqueHomeEvents, type HomeTimeSlot,
 } from '@/utils/home-feed';
 import { eventMatchesDatePreset } from '@/utils/event-date-windows';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
@@ -70,7 +69,6 @@ export function useHomeFeed(notebook?: Notebook | null) {
   const [poolLoading, setPoolLoading] = useState(false);
   const [poolError, setPoolError] = useState<string | null>(null);
   const [privateData, setPrivateData] = useState<{ userId: string; agenda: EventWithCreator[]; interestedIds: string[]; themes: string[]; agendaLoaded: boolean }>({ userId: '', agenda: [], interestedIds: [], themes: [], agendaLoaded: false });
-  const [socialData, setSocialData] = useState<{ userId: string; stats: Record<string, EventCardStats> }>({ userId: '', stats: {} });
   const [notificationData, setNotificationData] = useState({ userId: '', count: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [guestGate, setGuestGate] = useState<string | null>(null);
@@ -206,21 +204,6 @@ export function useHomeFeed(notebook?: Notebook | null) {
     setSlot(useful.find(option => countHomeSlotEvents(poolEvents, option, now) > 0) ?? preferred);
   }, [pool.fetchedAt, pool.key, key, now, poolEvents]);
 
-  const socialIds = useMemo(() => rankHomeEvents(poolEvents, { ...rankContext, slot: 'tomorrow' })
-    .concat(rankHomeEvents(poolEvents, { ...rankContext, slot: 'weekend' }), rankedEvents)
-    .map(event => event.id).filter((id, index, ids) => ids.indexOf(id) === index).slice(0, 9), [poolEvents, rankContext, rankedEvents]);
-  const socialKey = socialIds.join(',');
-  useEffect(() => {
-    if (!userId || !features.socialPeers || !socialKey) return;
-    let cancelled = false;
-    void EventCardStatsService.getStatsForEvents(socialKey.split(','), userId).then(stats => {
-      if (!cancelled) setSocialData({ userId, stats });
-    }).catch(() => { if (!cancelled) setSocialData({ userId, stats: {} }); });
-    return () => { cancelled = true; };
-  }, [userId, socialKey]);
-  const socialSignal = useMemo(() => userId && features.socialPeers && socialData.userId === userId
-    ? selectSocialSignal(poolEvents.filter(event => event.id !== nextEvent?.id && !rankedEvents.some(card => card.id === event.id)), socialData.stats, now) : null,
-  [userId, socialData, poolEvents, rankedEvents, nextEvent?.id, now]);
   const todayCount = poolEvents.filter(event => eventMatchesDatePreset(event, 'today', now)).length;
   const hero = buildHomeHero({ now, nearbyCount: poolEvents.length, todayCount, complete, isAuthenticated: Boolean(userId && privateData.userId === userId && privateData.agendaLoaded), hasSaturdayPlan: hasSaturdayPlan(agendaEvents, now) });
   const distanceLabelFor = useCallback((event: EventWithCreator) => {
@@ -359,7 +342,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
     showSearchResults, openProfile: () => protectedNavigate('/(tabs)/profile'), openNotifications: () => protectedNavigate('/notifications'),
     openProposals,
     slot, setSlot: (value: HomeTimeSlot) => { manualSlot.current = true; setSlot(value); },
-    rankedEvents, slotCount, complete, hero, pulse, socialSignal, nextEvent, reasonFor, pendingHearts,
+    rankedEvents, slotCount, complete, hero, pulse, nextEvent, reasonFor, pendingHearts,
     poolLoading: poolLoading || !hydrated, poolError, poolEvents, refreshing, browseCenter, browseRadiusKm, locationLoading, locationError, requestPermission,
     zoneLabel: place.label || (snapshot?.center && !currentLocation ? 'Dernière zone consultée' : 'Position actuelle'),
     canWiden: browseRadiusKm < HOME_NEARBY_MAX_RADIUS_KM,

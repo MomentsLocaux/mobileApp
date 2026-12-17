@@ -22,7 +22,7 @@ import { LocalPulseCard } from '@/components/home/LocalPulseCard';
 import { NearbyMomentsSection } from '@/components/home/NearbyMomentsSection';
 import { NextMomentCard } from '@/components/home/NextMomentCard';
 import { PendingSuggestionAccess } from '@/components/home/PendingSuggestionAccess';
-import { SocialSignalCard } from '@/components/home/SocialSignalCard';
+import { useHomeFriends } from '@/hooks/useHomeFriends';
 import { AdCard } from '@/components/ads/AdCard';
 import { EmptyState } from '@/components/ui';
 import { features } from '@/config/features';
@@ -34,9 +34,9 @@ import { useTerritoryGem } from '@/hooks/useTerritoryGem';
 import { useTerritoryWeather } from '@/hooks/useTerritoryWeather';
 import { useTerritoryOverview } from '@/hooks/useTerritoryOverview';
 import { useTerritorySignals } from '@/hooks/useTerritorySignals';
-import type { TerritoryMemory, TerritoryPulseItem } from '@/services/territory-signals.service';
+import type { TerritoryMemory } from '@/services/territory-signals.service';
 import { AnalyticsService } from '@/services/analytics.service';
-import { selectPulseRows } from '@/utils/territory-pulse';
+import { homeFriendContent } from '@/utils/home-friends';
 import { haptics } from '@/utils/haptics';
 import { buildTerritoryGreeting, nearestTerritoryRadius, nextTerritoryRadius, type Notebook } from '@/utils/territory-activity';
 import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
@@ -100,15 +100,16 @@ export default function HomeScreen() {
     center: feed.snappedCenter,
     radiusKm: feed.browseRadiusKm,
   });
-  const social = !previewDay && feed.socialSignal?.eventId !== gem.event?.id ? feed.socialSignal : null;
-  const { rows, showSocial } = selectPulseRows(signals.pulse, signals.memories, social?.eventId);
-  const pulseIds = rows.map(item => item.eventId);
-  if (showSocial && social) pulseIds.push(social.eventId);
+  const latestIds = [...new Set([...(territory.overview?.ids.recent ?? []), ...(territory.overview?.ids.sinceVisit ?? [])])].slice(0, 8);
+  const featured = [...latestIds, ...feed.rankedEvents.map(e => e.id), feed.nextEvent?.id, gem.event?.id]
+    .filter((id): id is string => !!id);
+  const friends = useHomeFriends(previewDay ? undefined : feed.profile?.id,
+    [...featured, ...feed.poolEvents.map(e => e.id)], signals.memories.map(m => m.authorId).filter(Boolean));
+  const { rows, preview } = homeFriendContent(friends.activity, signals.memories, feed.poolEvents, featured, territory.now.getTime());
   const seenTerritory = useRef('');
   const seenIndex = useRef('');
   const seenGem = useRef('');
   const seenMemories = useRef('');
-  const seenPulse = useRef('');
   const { accountKind } = useAccountIdentity();
   const headerProfileTour = useLumiaTourTarget('headerProfile');
   const headerChatTour = useLumiaTourTarget(features.lumiaChat ? 'headerChat' : undefined);
@@ -173,32 +174,11 @@ export default function HomeScreen() {
     });
   }, [feed.browseRadiusKm, feed.territoryCellKey, signals.memories.length]);
 
-  useEffect(() => {
-    if (!pulseIds.length || !feed.territoryCellKey) return;
-    const bucket = nearestTerritoryRadius(feed.browseRadiusKm);
-    const signature = `${feed.territoryCellKey}:${bucket}:pulse`;
-    if (seenPulse.current === signature) return;
-    seenPulse.current = signature;
-    AnalyticsService.track('home_module_impression', {
-      module: 'territory_pulse',
-      radius_bucket: bucket,
-    });
-  }, [feed.browseRadiusKm, feed.territoryCellKey, pulseIds.length]);
-
   const openMemory = (memory: TerritoryMemory) => {
     AnalyticsService.track('local_memory_opened', { event_id: memory.eventId });
     const target = memory.kind === 'photo' ? 'postId=' + encodeURIComponent(memory.viewKey) : 'commentId=' + memory.postId;
     router.push(`/events/${memory.eventId}/album?${target}` as never);
   };
-  const openPulseItem = (item: TerritoryPulseItem) => {
-    AnalyticsService.track('local_pulse_opened', { kind: item.kind });
-    if (item.kind === 'memory' && item.viewKey) {
-      router.push(`/events/${item.eventId}/album?postId=${encodeURIComponent(item.viewKey)}` as never);
-      return;
-    }
-    router.push(`/map-event/${item.eventId}?origin=home-list` as never);
-  };
-
   const widerRadius = territoryEnabled ? nextTerritoryRadius(feed.browseRadiusKm) : null;
   const territoryLabel = !territoryEnabled || !feed.browseCenter
     ? null
@@ -248,6 +228,7 @@ export default function HomeScreen() {
               void territory.refresh();
               void gem.refresh();
               void signals.refresh();
+              friends.refresh();
             }}
             tintColor={colors.brand.secondary}
           />
@@ -288,9 +269,7 @@ export default function HomeScreen() {
                 <LatestTerritoryEvents
                   key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
                   pool={feed.poolEvents}
-                  ids={territory.overview.ids.recent.length || territory.overview.ids.sinceVisit.length
-                    ? [...territory.overview.ids.recent, ...territory.overview.ids.sinceVisit]
-                    : signals.pulse.filter(item => item.kind === 'new_event').map(item => item.eventId)}
+                  ids={latestIds}
                   now={territory.now}
                   onSelect={(events, index) => setPublications({ events, index, userId: feed.profile?.id })}
                 />
@@ -354,6 +333,7 @@ export default function HomeScreen() {
             key={previewDay || 'live'}
             dated={!!previewDay}
             radar={territoryEnabled}
+            hints={friends.activity.hints}
             footer={!previewDay && territoryEnabled && feed.pulse ? (
               <LocalPulseCard compact pulse={feed.pulse} complete={feed.complete} onExplore={feed.openPulse} />
             ) : null}
@@ -386,6 +366,7 @@ export default function HomeScreen() {
               radiusKm={gem.gem.radiusKm}
               event={gem.gem.status === 'revealed' ? gem.event : null}
               revealing={gem.revealing}
+              hint={gem.event ? friends.activity.hints[gem.event.id] : undefined}
               distanceLabel={gem.event ? feed.distanceLabelFor(gem.event) : null}
               onReveal={() => {
                 haptics.light();
@@ -408,7 +389,7 @@ export default function HomeScreen() {
           {!previewDay && features.ads && feed.browseCenter && !feed.poolLoading && !feed.poolError && feed.rankedEvents.length > 0 ? (
             <AdCard slotId="home" inset />
           ) : null}
-          {territoryEnabled && !previewDay ? (
+          {!previewDay ? (
             <TerritoryLifeSection
               key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
               memories={signals.memories}
@@ -417,28 +398,17 @@ export default function HomeScreen() {
               userId={feed.profile?.id}
               loadMore={signals.nextMemories}
               onChanged={() => { void signals.refresh(); }}
-              items={rows}
-              now={territory.now}
-              social={showSocial ? social : null}
+              rows={rows}
+              preview={preview}
+              friendIds={friends.activity.authors}
               onOpenMemory={openMemory}
-              onOpenPulse={openPulseItem}
-              onOpenSocial={() => {
-                const event = feed.poolEvents.find((item) => item.id === feed.socialSignal?.eventId);
+              onOpenSocial={id => {
+                const event = feed.poolEvents.find(item => item.id === id);
                 if (event) feed.openEvent(event);
               }}
-              onSeeAll={() => feed.openExactEvents(pulseIds, null)}
             />
           ) : null}
           {!territoryEnabled && feed.pulse ? <LocalPulseCard pulse={feed.pulse} complete={feed.complete} onExplore={feed.openPulse} /> : null}
-          {!territoryEnabled && feed.socialSignal ? (
-            <SocialSignalCard
-              signal={feed.socialSignal}
-              onPress={() => {
-                const event = feed.poolEvents.find((item) => item.id === feed.socialSignal?.eventId);
-                if (event) feed.openEvent(event);
-              }}
-            />
-          ) : null}
           {accountKind === 'professionnel' ? null : (
             <HomeLumiaProposals compact={territoryEnabled} onPress={feed.openProposals} />
           )}
@@ -459,6 +429,7 @@ export default function HomeScreen() {
       {publications && publications.userId === feed.profile?.id && (
         <PublicationViewer
           selection={publications}
+          hints={friends.activity.hints}
           isHearted={feed.isHearted}
           pendingHearts={feed.pendingHearts}
           onToggleHeart={feed.toggleHeart}

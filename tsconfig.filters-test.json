@@ -100,6 +100,7 @@
     "src/store/mapResultsUIStore.test.ts",
     "src/store/mapTransferStore.test.ts",
     "src/utils/home-feed.test.ts",
+    "src/utils/home-friends.test.ts",
     "src/utils/territory-activity.test.ts",
     "src/utils/territory-scene.test.ts",
     "src/utils/territory-gem.test.ts",

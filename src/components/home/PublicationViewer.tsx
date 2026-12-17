@@ -1,3 +1,5 @@
+import type { FriendHint } from '@/utils/home-friends';
+import { FriendHintLine } from './FriendHintLine';
 import type { Mention } from '@/utils/comment-mentions';
 import { MentionInput } from '@/components/events/CommentMentions';
 import React, { useEffect, useRef, useState } from 'react';
@@ -20,6 +22,7 @@ import { isHomeEventEligible } from '@/utils/home-feed';
 
 export type PublicationSelection = { events: EventWithCreator[]; index: number; userId?: string };
 type Props = {
+  hints?: Record<string, FriendHint>;
   selection: PublicationSelection;
   isHearted: (id: string) => boolean;
   pendingHearts: ReadonlySet<string>;
@@ -44,7 +47,8 @@ function StoryImage({ event }: { event: EventWithCreator }) {
   );
 }
 
-function StoryCaption({ event, onOpen }: {
+function StoryCaption({ event, onOpen, hint }: {
+  hint?: FriendHint;
   event: EventWithCreator;
   onOpen: () => void;
 }) {
@@ -57,6 +61,7 @@ function StoryCaption({ event, onOpen }: {
         <Text style={styles.title} numberOfLines={expanded ? undefined : 2}>{event.title}</Text>
         <View style={styles.meta}><CalendarDays size={16} color={white} /><Text style={styles.text}>{formatEventCardRangeLine(event)}</Text></View>
         {!!location && <View style={styles.meta}><MapPin size={16} color={white} /><Text numberOfLines={2} style={styles.text}>{location}</Text></View>}
+        <FriendHintLine hint={hint} dark />
         {!!description && <Text style={styles.description} numberOfLines={expanded ? undefined : 2}>{description}</Text>}
       </ScrollView>
       <View style={styles.row}>
@@ -73,7 +78,7 @@ function StoryCaption({ event, onOpen }: {
 }
 
 // Keep the selected order stable while the home feed refreshes in the background.
-export function PublicationViewer({ selection, isHearted, pendingHearts, onToggleHeart, onOpen, onClose }: Props) {
+export function PublicationViewer({ selection, hints, isHearted, pendingHearts, onToggleHeart, onOpen, onClose }: Props) {
   const { events, userId } = selection;
   const [index, setIndex] = useState(selection.index);
   const [details, setDetails] = useState<Record<string, EventWithCreator>>({});
@@ -142,7 +147,7 @@ export function PublicationViewer({ selection, isHearted, pendingHearts, onToggl
         <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill}
           colors={['transparent', 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0.92)']} locations={[0.2, 0.57, 1]} />
       </>}
-      renderCaption={item => !typing && <StoryCaption event={details[item.id] ?? item}
+      renderCaption={item => !typing && <StoryCaption hint={hints?.[item.id]} event={details[item.id] ?? item}
         onOpen={() => { onClose(); onOpen(details[item.id] ?? item); }} />}
       overlay={<>
         {sharing && <EventShareOverlay event={sharing} presentation="overlay" onClose={() => setSharing(null)} />}

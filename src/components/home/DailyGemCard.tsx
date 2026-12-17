@@ -1,3 +1,5 @@
+import type { FriendHint } from '@/utils/home-friends';
+import { FriendHintLine } from './FriendHintLine';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated as Motion, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -13,6 +15,7 @@ import { getEventCardDateStamp } from '@/utils/event-card-meta';
 import { TerritoryInfoModal } from './TerritoryInfoModal';
 
 type Props = {
+  hint?: FriendHint;
   event: EventWithCreator | null;
   revealing: boolean;
   onReveal: () => Promise<boolean>;
@@ -49,7 +52,7 @@ function GemExplanation({ radiusKm }: Pick<Props, 'radiusKm'>) {
   );
 }
 
-function RevealedGem({ event, distanceLabel, onOpen }: Pick<Props, 'distanceLabel' | 'onOpen'> & { event: EventWithCreator }) {
+function RevealedGem({ hint, event, distanceLabel, onOpen }: Pick<Props, 'hint' | 'distanceLabel' | 'onOpen'> & { event: EventWithCreator }) {
   const reduceMotion = useReduceMotion();
   const [failed, setFailed] = useState<string | null>(null);
   const cover = getEventImageUrls(event)[0];
@@ -63,7 +66,7 @@ function RevealedGem({ event, distanceLabel, onOpen }: Pick<Props, 'distanceLabe
     <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(280)}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={['Pépite du jour', event.title, place, when, 'Voir la sortie'].filter(Boolean).join('. ')}
+        accessibilityLabel={['Pépite du jour', event.title, place, when, hint?.label, 'Voir la sortie'].filter(Boolean).join('. ')}
         onPress={() => onOpen(event)}
         style={({ pressed }) => [styles.opened, pressed && styles.pressed]}
       >
@@ -79,6 +82,7 @@ function RevealedGem({ event, distanceLabel, onOpen }: Pick<Props, 'distanceLabe
             <Text style={styles.kickerLabel}>Pépite du jour</Text>
           </View>
           <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
+          <FriendHintLine hint={hint} />
           {place ? <View style={styles.line}>
             <MapPin size={14} color={colors.brand.textSecondary} />
             <Text style={styles.meta} numberOfLines={1}>{place}</Text>
@@ -97,7 +101,7 @@ function RevealedGem({ event, distanceLabel, onOpen }: Pick<Props, 'distanceLabe
   );
 }
 
-export function DailyGemCard({ event, revealing, onReveal, onOpen, distanceLabel, radiusKm }: Props) {
+export function DailyGemCard({ hint, event, revealing, onReveal, onOpen, distanceLabel, radiusKm }: Props) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [opening, setOpening] = useState(false);
   const lock = useRef(false);
@@ -128,7 +132,7 @@ export function DailyGemCard({ event, revealing, onReveal, onOpen, distanceLabel
   return (
     <View style={[styles.card, event && styles.white]}>
       {event ? (
-        <RevealedGem event={event} distanceLabel={distanceLabel} onOpen={onOpen} />
+        <RevealedGem hint={hint} event={event} distanceLabel={distanceLabel} onOpen={onOpen} />
       ) : (
         <View style={[styles.sealed, stacked && styles.stacked]}>
           <Pressable style={[styles.art, stacked && styles.stackedArt]} accessible={false} disabled={revealing} onPress={start}>

@@ -4,13 +4,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   TerritorySignalsService,
   type TerritoryMemory,
-  type TerritoryPulseItem,
 } from '@/services/territory-signals.service';
 import { localDayStartIso, type TerritoryPoint } from '@/utils/territory-activity';
 import { isCacheFresh, TERRITORY_CACHE_TTL } from '@/utils/territory-cache';
-import { memoryPreview } from '@/utils/territory-memory';
-import { isVisiblePulseItem } from '@/utils/territory-pulse';
-
 type Options = {
   enabled: boolean;
   albumEnabled: boolean;
@@ -24,54 +20,44 @@ type Snapshot = {
   key: string;
   memoryError: boolean;
   memories: TerritoryMemory[];
-  pulse: TerritoryPulseItem[];
 };
 
-type CacheEntry = Snapshot & { memoriesAt: number; pulseAt: number };
+type CacheEntry = Snapshot & { memoriesAt: number };
 
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<CacheEntry | null>>();
 
 const trimCache = () => {
   if (cache.size <= 8) return;
-  const oldest = [...cache.entries()].sort((a, b) => a[1].pulseAt - b[1].pulseAt)[0];
+  const oldest = [...cache.entries()].sort((a, b) => a[1].memoriesAt - b[1].memoriesAt)[0];
   if (oldest) cache.delete(oldest[0]);
 };
 
 async function readSignals(
   key: string,
   query: { latitude: number; longitude: number; radiusKm: number; now: string; dayStart: string },
-  albumEnabled: boolean,
   force: boolean,
 ): Promise<CacheEntry | null> {
   const hit = cache.get(key);
   const clock = Date.now();
   const memoriesFresh = !force && hit != null && !hit.memoryError && isCacheFresh(hit.memoriesAt, clock, TERRITORY_CACHE_TTL.memoriesMs);
-  const pulseFresh = !force && hit != null && isCacheFresh(hit.pulseAt, clock, TERRITORY_CACHE_TTL.pulseMs);
-  if (hit && memoriesFresh && pulseFresh) return hit;
+  if (hit && memoriesFresh) return hit;
   const pending = inflight.get(key);
   if (!force && pending) return pending;
 
   const promise = (async () => {
-    const [album, activity] = await Promise.allSettled([
-      memoriesFresh ? Promise.resolve(hit?.memories ?? []) : albumEnabled ? TerritorySignalsService.memories(query) : Promise.resolve([]),
-      pulseFresh ? Promise.resolve(hit?.pulse ?? []) : TerritorySignalsService.pulse(query),
-    ]);
-    const next: CacheEntry = {
-      key,
-      memoryError: album.status === 'rejected',
-      memories: album.status === 'fulfilled'
-        ? album.value.filter((memory) => Date.parse(memory.publishedAt) <= Date.parse(query.now))
-        : hit?.memories ?? [],
-      pulse: activity.status === 'fulfilled' ? activity.value : hit?.pulse ?? [],
-      memoriesAt: album.status === 'fulfilled' && !memoriesFresh ? Date.now() : hit?.memoriesAt ?? 0,
-      pulseAt: activity.status === 'fulfilled' && !pulseFresh ? Date.now() : hit?.pulseAt ?? 0,
-    };
-    if (album.status === 'fulfilled' || activity.status === 'fulfilled' || hit) {
+    try {
+      const rows = await TerritorySignalsService.memories(query);
+      const next = {
+        key, memoryError: false, memoriesAt: Date.now(),
+        memories: rows.filter(memory => Date.parse(memory.publishedAt) <= Date.parse(query.now)),
+      };
       cache.set(key, next);
       trimCache();
+      return next;
+    } catch {
+      return { key, memoryError: true, memories: hit?.memories ?? [], memoriesAt: 0 };
     }
-    return next;
   })();
   inflight.set(key, promise);
   try {
@@ -85,7 +71,7 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
   const latitude = center?.latitude ?? null;
   const longitude = center?.longitude ?? null;
   const dayKey = localDayStartIso(now).slice(0, 10);
-  const key = enabled && center ? `${userKey}:${latitude}:${longitude}:${radiusKm}:${albumEnabled}:${dayKey}` : null;
+  const key = enabled && albumEnabled && center ? `${userKey}:${latitude}:${longitude}:${radiusKm}:${albumEnabled}:${dayKey}` : null;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const requestRef = useRef(0);
 
@@ -103,10 +89,10 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
       now: clock.toISOString(),
       dayStart: localDayStartIso(clock),
     };
-    const next = await readSignals(key, query, albumEnabled, force);
+    const next = await readSignals(key, query, force);
     if (request !== requestRef.current || !next) return;
     setSnapshot(next);
-  }, [albumEnabled, key, latitude, longitude, radiusKm]);
+  }, [key, latitude, longitude, radiusKm]);
 
   useFocusEffect(useCallback(() => {
     let cancelled = false;
@@ -138,13 +124,11 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
 
   const current = snapshot?.key === key ? snapshot : null;
   const memories = current?.memories ?? [];
-  const preview = memoryPreview(memories);
-  const pulse = current?.pulse.filter((item) => isVisiblePulseItem(item, preview, now)) ?? [];
   const nextMemories = useCallback((cursor: TerritoryMemory) => {
     if (!albumEnabled || !enabled || latitude == null || longitude == null) return Promise.resolve([]);
     return TerritorySignalsService.memories({
       latitude, longitude, radiusKm, now: new Date().toISOString(),
     }, cursor);
   }, [enabled, albumEnabled, latitude, longitude, radiusKm]);
-  return { memories, memoryError: !!current?.memoryError, pulse, nextMemories, refresh: () => load(true), retryMemories: () => load(false) };
+  return { memories, memoryError: !!current?.memoryError, nextMemories, refresh: () => load(true), retryMemories: () => load(false) };
 }

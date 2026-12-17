@@ -1,3 +1,5 @@
+import type { FriendHint } from '@/utils/home-friends';
+import { FriendHintLine } from './FriendHintLine';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { RadarEventCard } from './RadarEventCard';
@@ -11,6 +13,7 @@ import { HomeEventCard } from './HomeEventCard';
 import { HomeTimeSelector } from './HomeTimeSelector';
 
 type Props = {
+  hints?: Record<string, FriendHint>;
   radar?: boolean;
   dated?: boolean;
   footer?: React.ReactNode;
@@ -40,7 +43,7 @@ type Props = {
 
 export function NearbyMomentsSection({
   radar = false,
-  footer,
+  footer, hints,
   dated, slot,
   events,
   totalCount, complete, loading, error, zoneLabel, radiusKm, onRadiusChange, reasonFor, pendingHearts, onRetry,
@@ -121,6 +124,7 @@ export function NearbyMomentsSection({
                 onPress={() => onPressEvent(event)}
                 onToggleHeart={() => onToggleHeart(event)}
               />
+              <FriendHintLine hint={hints?.[event.id]} />
             </View>
           ))}
         </ScrollView>
