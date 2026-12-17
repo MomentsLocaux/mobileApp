@@ -23,12 +23,13 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { X, MapPin, Calendar, Tag, ChevronDown, ChevronRight, Search, Bookmark, Clock } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
-import { colors, spacing, borderRadius, typography } from '@/constants/theme';
+import { colors, spacing, borderRadius, typography, shadows } from '@/constants/theme';
 import { Motion, createEnterTiming, createExitTiming } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { getCategoryColor, getCategoryTextColor } from '@/constants/categories';
@@ -38,7 +39,8 @@ import { useSavedSearchesStore } from '@/store/savedSearchesStore';
 import { MapboxService } from '@/services/mapbox.service';
 import { useTaxonomy } from '@/hooks/useTaxonomy';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
-import { DateRangePicker } from '@/components/DateRangePicker';
+import { SearchCalendar } from './SearchCalendar';
+import { SlidingSegmentedControl } from '@/components/ui/SlidingSegmentedControl';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import type { DateRangeValue } from '@/types/eventDate.model';
 import { useLocationStore } from '@/store';
@@ -65,7 +67,6 @@ import {
   type DiscoveryFilters,
   type DiscoverySurface,
 } from '@/utils/discovery-filters';
-import { DISCOVERY_DEFAULT_RADIUS_KM } from '@/constants/filters';
 import {
   filtersForCustomDateRange,
   filtersForSearchTemporalChoice,
@@ -77,8 +78,10 @@ import {
 import { resolveDiscoveryTagChips } from '@/constants/discovery-tags';
 import { isHiddenDiscoveryTag } from '@/utils/event-card-display';
 
+const dateTabs = [{ value: 'dates', label: 'Dates' }, { value: 'periods', label: 'Périodes' }] as const;
 type SectionKey = 'where' | 'when' | 'what';
-const BOTTOM_BAR_GUTTER = 120;
+// Tab icons and the raised central action, above the bottom safe area.
+const BOTTOM_BAR_GUTTER = 76;
 
 type ChipTone = {
   inactiveBackgroundColor?: string;
@@ -124,7 +127,12 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     { label: string; latitude: number; longitude: number; city: string; postalCode: string }[]
   >([]);
   const [loading, setLoading] = useState(false);
-  const [showRangePicker, setShowRangePicker] = useState(false);
+  const [dateTab, setDateTab] = useState<'dates' | 'periods'>('dates');
+  // Keep the month list scrollable inside the card, with its actions above the fixed footer.
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const compactCalendar = viewportHeight > 0 && viewportHeight < 498;
+  const calendarHeight = Math.max(136, Math.min(324, viewportHeight - (compactCalendar ? 222 : 296)));
+  const contentRef = useRef<ScrollView>(null);
   const [searchCount, setSearchCount] = useState<number | null>(null);
   const [searchCountError, setSearchCountError] = useState<'timeout' | 'error' | false>(false);
   const [countLoading, setCountLoading] = useState(false);
@@ -137,6 +145,12 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
   const [historyOpen, setHistoryOpen] = useState(false);
   const barRef = useRef<View | null>(null);
   const reduceMotion = useReduceMotion();
+  const activate = (section: SectionKey) => {
+    if (section === activeSection) return;
+    Keyboard.dismiss();
+    setActiveSection(section);
+    contentRef.current?.scrollTo({ y: section === 'when' && compactCalendar ? 72 : 0, animated: !reduceMotion });
+  };
   const motionPhase = useRef<'idle' | 'opening' | 'open' | 'closing'>('idle');
   const motionGen = useRef(0);
   const onExpandedChangeRef = useRef(onExpandedChange);
@@ -302,6 +316,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     setQuery('');
     setResults([]);
     addHistory(item.label);
+    activate('when');
   };
 
   const userCoords = useMemo(() => {
@@ -337,12 +352,10 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
   const combinationError = useMemo(() => explainEmptyCombination(filters), [filters]);
 
   const sectionSummary = useMemo(() => {
-    const whereLabel =
-      where.location?.label ||
-      (where.radiusKm !== undefined && where.radiusKm !== DISCOVERY_DEFAULT_RADIUS_KM
-        ? 'À proximité'
-        : 'Choisir un lieu');
-    const customWhenLabel = formatWhenDateRange(when, formatDate);
+    const whereLabel = searchCenter
+      ? `${where.location?.city || where.location?.label || 'À proximité'} · ${displayedRadiusKm} km`
+      : 'Choisir un lieu';
+    const customWhenLabel = formatWhenDateRange(when, formatDate)?.replace('–', ' – ');
     const temporalChoice = resolveSearchTemporalChoice(status, when);
     const whenLabel =
       customWhenLabel ??
@@ -369,21 +382,21 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     const baseWhatLabel = categoryLabel || subcategoryLabel || tagLabel || 'Toutes catégories';
     const whatLabel = extras.length ? `${baseWhatLabel} · ${extras.join(', ')}` : baseWhatLabel;
     return { whereLabel, whenLabel, whatLabel };
-  }, [categories, status, subcategories, tagChips, what, when, where]);
+  }, [categories, displayedRadiusKm, searchCenter, status, subcategories, tagChips, what, when, where]);
 
-  const rangeValue: DateRangeValue = {
+  const rangeValue = useMemo<DateRangeValue>(() => ({
     startDate: when.startDate || null,
     endDate: when.endDate || null,
-  };
+  }), [when.startDate, when.endDate]);
 
-  const handleRangeChange = (range: DateRangeValue) => {
+  const handleRangeChange = useCallback((range: DateRangeValue) => {
     const next = filtersForCustomDateRange(range);
     setDraftFilters((current) => ({
       ...current,
       status: next.status,
       when: next.when,
     }));
-  };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -476,7 +489,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     : searchCountError
       ? 'Affiner la recherche'
     : searchCount !== null
-      ? `Voir les ${searchCount} évènement${searchCount > 1 ? 's' : ''}`
+      ? searchCount === 1 ? 'Voir l’événement' : `Voir les ${searchCount} événements`
       : 'Rechercher';
 
   const markOpen = useCallback(() => {
@@ -493,6 +506,9 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
     if (!barRef.current) return;
     if (motionPhase.current === 'opening' || motionPhase.current === 'open') return;
     motionPhase.current = 'opening';
+    setActiveSection('where');
+    const choice = resolveSearchTemporalChoice(appliedStatus, appliedWhen);
+    setDateTab(choice && choice !== 'today' ? 'periods' : 'dates');
     const gen = ++motionGen.current;
     setDraftFilters(appliedFilters);
     setSearchCountError(false);
@@ -645,6 +661,8 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
   };
 
   const resetDraftSearch = () => {
+    setDateTab('dates');
+    activate('where');
     const defaults = createDefaultDiscoveryCriteria();
     setDraftFilters((current) => ({
       ...current,
@@ -764,7 +782,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
             />
           </Animated.View>
           <Animated.View style={[styles.expandedContainer, containerStyle]} pointerEvents="box-none">
-            <View style={[styles.expandedHeader, { paddingTop: insets.top + spacing.md }]}>
+            <View style={[styles.expandedHeader, { paddingTop: insets.top + spacing.xs }]}>
               <View>
                 <Text style={styles.expandedTitle}>
                   {searchMode === 'members' ? 'Rechercher un membre' : 'Rechercher un événement'}
@@ -796,6 +814,11 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
             </View>
 
             <ScrollView
+              ref={contentRef}
+              onLayout={({ nativeEvent }) => setViewportHeight(Math.round(nativeEvent.layout.height))}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              nestedScrollEnabled
               style={styles.contentScroll}
               contentContainerStyle={[
                 styles.content,
@@ -854,7 +877,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
                       summary={sectionSummary.whereLabel}
                       active={activeSection === 'where'}
                       icon={<MapPin size={18} color={colors.brand.textSecondary} />}
-                      onPress={() => setActiveSection('where')}
+                      onPress={() => activate('where')}
                     >
                       <Text style={styles.sectionLabel}>Ville, adresse ou lieu</Text>
                       <TextInput
@@ -879,6 +902,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
                               location: undefined,
                               radiusKm: isActive ? undefined : PROXIMITY_RADIUS_KM,
                             });
+                            if (!isActive) activate('when');
                           }}
                         />
                         {where.location?.label && (
@@ -1054,24 +1078,46 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
                       summary={sectionSummary.whenLabel}
                       active={activeSection === 'when'}
                       icon={<Calendar size={18} color={colors.brand.textSecondary} />}
-                      onPress={() => setActiveSection('when')}
+                      onPress={() => activate('when')}
                     >
-                      <View style={styles.row}>
-                        {SEARCH_TEMPORAL_CHOICES.map((choice) => (
-                          <Chip
-                            key={choice.key}
-                            label={choice.label}
-                            active={resolveSearchTemporalChoice(status, when) === choice.key}
-                            onPress={() => setTemporalChoice(choice.key)}
-                          />
-                        ))}
+                      <SlidingSegmentedControl
+                        options={dateTabs}
+                        value={dateTab}
+                        onChange={setDateTab}
+                        accessibilityLabel="Choix de la période"
+                      />
+                      {dateTab === 'dates' ? (
+                        <SearchCalendar
+                          value={rangeValue}
+                          onChange={handleRangeChange}
+                          height={calendarHeight}
+                        />
+                      ) : (
+                        <View style={styles.row}>
+                          {SEARCH_TEMPORAL_CHOICES.map((choice) => (
+                            <Chip
+                              key={choice.key}
+                              label={choice.label}
+                              active={resolveSearchTemporalChoice(status, when) === choice.key}
+                              onPress={() => {
+                                setTemporalChoice(choice.key);
+                                activate('what');
+                              }}
+                            />
+                          ))}
+                        </View>
+                      )}
+                      <View style={styles.dateActions}>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Réinitialiser les dates"
+                          onPress={() => setTemporalChoice('today')} style={styles.dateReset}>
+                          <Text style={styles.dateSummary}>{sectionSummary.whenLabel}</Text>
+                          <Text style={styles.dateClear}>Réinitialiser</Text>
+                        </Pressable>
+                        <Pressable accessibilityRole="button" onPress={() => activate('what')} style={styles.next}>
+                          <Text style={styles.nextText}>Suivant</Text>
+                          <ChevronRight size={16} color={colors.brand.surface} />
+                        </Pressable>
                       </View>
-                      <TouchableOpacity style={styles.dateBoxFull} onPress={() => setShowRangePicker(true)}>
-                        <Text style={styles.meta}>Date précise</Text>
-                        <Text style={styles.dateValue}>
-                          {formatWhenDateRange(when, formatDate) ?? 'Choisir un jour ou une période'}
-                        </Text>
-                      </TouchableOpacity>
                     </SectionCard>
                   </Animated.View>
 
@@ -1081,7 +1127,7 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
                       summary={sectionSummary.whatLabel}
                       active={activeSection === 'what'}
                       icon={<Tag size={18} color={colors.brand.textSecondary} />}
-                      onPress={() => setActiveSection('what')}
+                      onPress={() => activate('what')}
                     >
                       <Text style={styles.sectionLabel}>Nom de l&apos;événement</Text>
                       <TextInput
@@ -1247,14 +1293,6 @@ export const SearchBar = forwardRef<SearchBarHandle, Props>(function SearchBar(
           </Animated.View>
         </Animated.View>
       )}
-      <DateRangePicker
-        open={showRangePicker}
-        mode="range"
-        value={rangeValue}
-        onChange={handleRangeChange}
-        onClose={() => setShowRangePicker(false)}
-        context="search"
-      />
     </View>
   );
 });
@@ -1309,25 +1347,19 @@ const SectionCard: React.FC<{
   const progress = useSharedValue(active ? 1 : 0);
   const contentHeight = useSharedValue(0);
   const contentHeightRef = useRef(0);
-  const wasActive = useRef(!!active);
   const [measured, setMeasured] = useState(false);
 
   useEffect(() => {
-    if (wasActive.current && !active) Keyboard.dismiss();
-    wasActive.current = !!active;
     const next = active ? 1 : 0;
-    progress.value = reduceMotion
-      ? next
-      : withTiming(
-          next,
-          active
-            ? createEnterTiming(Motion.duration.slow)
-            : createExitTiming(Motion.duration.normal),
-        );
+    progress.value = reduceMotion ? next : withSpring(next, Motion.spring.inertial);
   }, [active, progress, reduceMotion]);
 
+  const titleStyle = useAnimatedStyle(() => ({
+    fontSize: 16 + 7 * progress.value,
+  }));
+
   const bodyStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(progress.value, [0, 0.22, 1], [0, 1, 1], Extrapolate.CLAMP);
+    const opacity = interpolate(progress.value, [0.12, 0.88], [0, 1], Extrapolate.CLAMP);
     if (contentHeight.value <= 0) {
       return progress.value === 0 ? { height: 0, opacity: 0 } : { opacity: 1 };
     }
@@ -1346,7 +1378,7 @@ const SectionCard: React.FC<{
       <TouchableOpacity style={styles.cardHeader} onPress={onPress} accessibilityRole="button" accessibilityState={{ expanded: !!active }}>
         <View style={styles.cardTitleRow}>
           {icon}
-          <Text style={styles.cardTitle}>{title}</Text>
+          <Animated.Text style={[styles.cardTitle, titleStyle]}>{title}</Animated.Text>
         </View>
         {summary ? (
           <Animated.Text style={[styles.cardSummary, summaryStyle]} numberOfLines={1}>
@@ -1354,16 +1386,17 @@ const SectionCard: React.FC<{
           </Animated.Text>
         ) : null}
       </TouchableOpacity>
-      <Animated.View style={[styles.cardBody, bodyStyle]} pointerEvents={active ? 'auto' : 'none'}>
+      <Animated.View style={[styles.cardBody, bodyStyle]} accessibilityElementsHidden={!active}
+        importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} pointerEvents={active ? 'auto' : 'none'}>
         <View
           style={[styles.cardContent, (measured || !active) && styles.cardContentFloating]}
           onLayout={(event) => {
             const next = event.nativeEvent.layout.height;
             if (next <= 0 || Math.abs(next - contentHeightRef.current) <= 0.5) return;
             contentHeightRef.current = next;
-            requestAnimationFrame(() => {
-              contentHeight.value = next;
-            });
+            contentHeight.value = measured && active && !reduceMotion
+              ? withTiming(next, createEnterTiming())
+              : next;
             if (!measured) setMeasured(true);
           }}
         >
@@ -1375,7 +1408,7 @@ const SectionCard: React.FC<{
 };
 
 const formatDate = (value: string | Date) => {
-  const date = typeof value === 'string' ? new Date(value) : value;
+  const date = typeof value === 'string' ? new Date(value.length === 10 ? value + 'T12:00:00' : value) : value;
   return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 };
 
@@ -1451,8 +1484,8 @@ const styles = StyleSheet.create({
     color: colors.brand.text,
   },
   closeBtn: {
-    width: 32,
-    height: 48,
+    width: 44,
+    height: 44,
     borderRadius: 24,
     backgroundColor: colors.brand.surface,
     alignItems: 'center',
@@ -1486,26 +1519,25 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
   },
   content: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingBottom: spacing.xl,
   },
   contentScroll: {
     flex: 1,
   },
   card: {
-    borderRadius: borderRadius.lg,
+    ...shadows.sm,
+    borderRadius: 24,
     backgroundColor: colors.brand.surface,
-    marginBottom: spacing.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    marginBottom: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.brand.line,
   },
-  cardActive: {
-    backgroundColor: colors.brand.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(124, 181, 24,0.42)',
-  },
+  cardActive: { ...shadows.md },
   cardHeader: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1516,11 +1548,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cardTitle: {
-    ...typography.body,
+    ...typography.bodyBold,
+    lineHeight: 32,
     color: colors.brand.text,
   },
   cardSummary: {
-    ...typography.caption,
+    ...typography.bodySmall,
     color: colors.brand.textSecondary,
     flexShrink: 1,
     marginLeft: spacing.sm,
@@ -1530,7 +1563,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   cardContent: {
-    paddingTop: spacing.sm,
+    paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
   cardContentFloating: {
@@ -1553,12 +1586,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.surfaceMuted,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    paddingVertical: 6,
+    textAlignVertical: 'center',
     minHeight: 48,
     borderWidth: 1.5,
     borderColor: colors.primary[200],
     color: colors.brand.ink,
-    ...typography.body,
+    // A fixed line height clips descenders in iOS single-line inputs.
+    fontFamily: typography.body.fontFamily,
+    fontSize: typography.body.fontSize,
   },
   row: {
     flexDirection: 'row',
@@ -1649,19 +1685,18 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.brand.textSecondary,
   },
-  dateBoxFull: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    borderRadius: borderRadius.md,
-    padding: spacing.sm,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    gap: spacing.xs,
+  dateActions: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.brand.line, paddingTop: 8,
   },
-  dateValue: {
-    ...typography.body,
-    color: colors.brand.text,
-    fontWeight: '700',
+  dateReset: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  dateSummary: { ...typography.h6, fontSize: 14, color: colors.brand.ink },
+  dateClear: { ...typography.caption, color: colors.brand.textSecondary, textDecorationLine: 'underline' },
+  next: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 14,
+    gap: 4, borderRadius: 22, backgroundColor: colors.brand.ink,
   },
+  nextText: { ...typography.h6, fontSize: 14, color: colors.brand.surface },
   counterControls: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1731,6 +1766,7 @@ const styles = StyleSheet.create({
   },
   footerLeft: {
     flexDirection: 'column',
+    minWidth: 96,
     alignItems: 'flex-start',
     gap: spacing.sm,
     flexShrink: 1,
@@ -1769,13 +1805,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.page,
   },
   resetText: {
-    ...typography.body,
-    color: colors.brand.secondary,
+    ...typography.bodySmall,
+    color: colors.brand.ink,
     textDecorationLine: 'underline',
   },
   primaryBtn: {
     backgroundColor: colors.brand.secondary,
-    paddingHorizontal: spacing.lg,
+    minHeight: 46,
+    flexShrink: 1,
+    paddingHorizontal: 12,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.full,
     flexDirection: 'row',
@@ -1787,6 +1825,9 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     ...typography.bodyBold,
+    fontSize: 14,
+    flexShrink: 1,
+    textAlign: 'center',
     color: colors.brand.primary,
   },
 });
