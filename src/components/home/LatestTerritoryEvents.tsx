@@ -12,10 +12,10 @@ type Props = {
   ids: string[];
   pool: EventWithCreator[];
   now: Date;
-  onOpen: (event: EventWithCreator) => void;
+  onSelect: (events: EventWithCreator[], index: number) => void;
 };
 
-function Thumbnail({ event, onOpen, single }: Pick<Props, 'onOpen'> & { event: EventWithCreator; single: boolean }) {
+function Thumbnail({ event, onOpen, single }: { onOpen: (event: EventWithCreator) => void; event: EventWithCreator; single: boolean }) {
   const uri = getEventImageUrls(event)[0];
   const [failed, setFailed] = useState<string>();
   return (
@@ -43,7 +43,7 @@ function Thumbnail({ event, onOpen, single }: Pick<Props, 'onOpen'> & { event: E
   );
 }
 
-export function LatestTerritoryEvents({ ids, pool, now, onOpen }: Props) {
+export function LatestTerritoryEvents({ ids, pool, now, onSelect }: Props) {
   // Both lists come from the overview, newest publication first. The radar pool is capped.
   const ordered = [...new Set(ids)].slice(0, 8);
   const local = new Map(pool.map(event => [event.id, event]));
@@ -69,6 +69,7 @@ export function LatestTerritoryEvents({ ids, pool, now, onOpen }: Props) {
     return event && isHomeEventEligible(event, now) ? [event] : [];
   });
   if (!events.length) return null;
+  const onOpen = (event: EventWithCreator) => onSelect(events, events.indexOf(event));
   if (events.length === 1) return <Thumbnail single event={events[0]} onOpen={onOpen} />;
   return (
     <View style={styles.strip}>

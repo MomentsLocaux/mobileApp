@@ -10,6 +10,7 @@ import { HomeMapAction } from '@/components/home/HomeMapAction';
 import { useNotebookEvents } from '@/hooks/useNotebookEvents';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { TerritoryIntro } from '@/components/home/TerritoryIntro';
+import { PublicationViewer, type PublicationSelection } from '@/components/home/PublicationViewer';
 import { LatestTerritoryEvents } from '@/components/home/LatestTerritoryEvents';
 import { NewDiscoveriesBanner } from '@/components/home/NewDiscoveriesBanner';
 import { DailyGemCard } from '@/components/home/DailyGemCard';
@@ -49,6 +50,7 @@ export default function HomeScreen() {
   const [menu, setMenu] = useState(false);
   const [book, setBook] = useState<Notebook | null>(null);
   const feed = useHomeFeed(book);
+  const [publications, setPublications] = useState<PublicationSelection | null>(null);
   const { previewDay } = feed;
   const selectBook = (next: Notebook | null) => {
     setBook(next);
@@ -288,7 +290,7 @@ export default function HomeScreen() {
                     ? [...territory.overview.ids.recent, ...territory.overview.ids.sinceVisit]
                     : signals.pulse.filter(item => item.kind === 'new_event').map(item => item.eventId)}
                   now={territory.now}
-                  onOpen={feed.openEvent}
+                  onSelect={(events, index) => setPublications({ events, index, userId: feed.profile?.id })}
                 />
               ) : null}
             </View>
@@ -441,6 +443,16 @@ export default function HomeScreen() {
         onSearch={() => { setMenu(false); feed.openSearch(); }}
         onSelect={selectBook}
       />}
+      {publications && publications.userId === feed.profile?.id && (
+        <PublicationViewer
+          selection={publications}
+          isHearted={feed.isHearted}
+          pendingHearts={feed.pendingHearts}
+          onToggleHeart={feed.toggleHeart}
+          onOpen={feed.openEvent}
+          onClose={() => setPublications(null)}
+        />
+      )}
       <GuestGateModal
         visible={feed.guestGateOpen}
         title={feed.guestGateTitle}
