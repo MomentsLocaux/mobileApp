@@ -17,6 +17,7 @@ alter table public.user_preferences
 update public.user_preferences set notify_frequency='weekly' where notify_frequency='instant';
 create table nv2.controls (
   feature text primary key,
+  release_approved boolean not null default false,
   mode text not null default 'paused' check (mode in ('paused','test','live'))
 );
 insert into nv2.controls(feature) values ('daily'),('weekly'),('proximity'),('marketing'),('changes');
@@ -66,7 +67,13 @@ revoke all on all tables in schema nv2 from public,anon,authenticated;
 create function nv2.allowed(p_feature text,p_user uuid) returns boolean
 language sql stable set search_path='' as $$
   select exists(select from nv2.controls where feature=p_feature and
-    (mode='live' or (mode='test' and exists(select from nv2.testers where user_id=p_user and enabled))));
+    ((mode='live' and release_approved) or (mode='test' and exists(select from nv2.testers where user_id=p_user and enabled))));
+$$;
+
+-- Until general release, non-pilot accounts keep their existing opt-in service.
+create function nv2.legacy_proximity(p_user uuid) returns boolean language sql stable set search_path='' as $$
+  select exists(select from nv2.controls where feature='proximity' and not release_approved
+    and (mode='paused' or not exists(select from nv2.testers where user_id=p_user and enabled)));
 $$;
 
 create function nv2.forget(p_user uuid) returns void language plpgsql set search_path='' as $$

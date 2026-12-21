@@ -1,5 +1,4 @@
 -- Only a reviewed release can unlock the transition from volunteers to live.
-alter table nv2.controls add column release_approved boolean not null default false;
 create function public.nv2_console(
   p_action text default 'overview',p_target uuid default null,p_feature text default null,
   p_value text default null,p_at timestamptz default now(),p_days integer default 7

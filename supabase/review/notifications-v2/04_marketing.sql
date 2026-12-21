@@ -32,8 +32,8 @@ begin
 
   -- A pause must not mark scheduled campaigns sent or consume the audience.
   if not exists(select from nv2.controls where feature='marketing' and
-    (mode='live' or (mode='test' and v_campaign.bypass_fatigue))) then return 0; end if;
-  if v_campaign.status = 'draft' or v_campaign.scheduled_at>now() then
+    ((mode='live' and release_approved) or (mode='test' and v_campaign.bypass_fatigue))) then return 0; end if;
+  if v_campaign.status not in ('sending','scheduled') or v_campaign.scheduled_at>now() then
     return 0;
   end if;
 

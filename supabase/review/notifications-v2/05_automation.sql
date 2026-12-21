@@ -1,16 +1,25 @@
 -- Only activate this replacement with compatible clients. Never reactivate per-import pushes.
 alter table public.events disable trigger trg_events_notify_fanout;
 
-create or replace function public.report_proximity_live_alerts(
+-- Retain the previous implementation privately for the duration of the pilot.
+alter function public.report_proximity_live_alerts(float8,float8,float8,integer) set schema nv2;
+revoke all on function nv2.report_proximity_live_alerts(float8,float8,float8,integer)
+  from public,anon,authenticated,service_role;
+
+create function public.report_proximity_live_alerts(
   p_lat double precision,p_lon double precision,p_radius_m double precision default 500,p_soon_hours integer default 3
 ) returns integer language plpgsql security definer set search_path=pg_catalog,extensions as $$
 declare
   uid uuid:=auth.uid(); here geography; ids uuid[]; amount integer; prefs public.user_preferences%rowtype;
 begin
-  if uid is null or not nv2.allowed('proximity',uid) then return 0; end if;
+  if uid is null then return 0; end if;
   if p_lat is null or p_lon is null or abs(p_lat)>90 or abs(p_lon)>180 then return 0; end if;
   select * into prefs from public.user_preferences where user_id=uid and notify_proximity_live for update;
   if not found then return 0; end if;
+  if nv2.legacy_proximity(uid) then
+    return nv2.report_proximity_live_alerts(p_lat,p_lon,p_radius_m,p_soon_hours);
+  end if;
+  if not nv2.allowed('proximity',uid) then return 0; end if;
   if exists(select from public.notifications where user_id=uid and type='event_nearby_live' and created_at>now()-interval '3 hours')
      or (select count(*) from public.notifications where user_id=uid and type='event_nearby_live'
          and created_at>=date_trunc('day',now(),prefs.notification_timezone))>=2 then return 0; end if;
@@ -21,6 +30,8 @@ begin
     where e.status='published' and e.visibility='public' and e.cancelled_at is null and st_dwithin(here,e.location,500)
       and e.starts_at<=now()+interval '2 hours' and coalesce(e.ends_at,e.starts_at+interval '6 hours')>=now()
       and (coalesce(cardinality(prefs.preferred_category_slugs),0)=0 or c.slug=any(prefs.preferred_category_slugs))
+      and not exists(select from public.notifications n where n.user_id=uid and n.type='event_nearby_live'
+        and n.data->>'eventId'=e.id::text and n.created_at>now()-interval '24 hours')
       and not exists(select from nv2.nearby r where r.user_id=uid and r.event_id=e.id and r.observed_at>now()-interval '24 hours')
     order by started desc,distance,e.id limit 20
   ) candidates;
@@ -41,7 +52,7 @@ grant execute on function public.report_proximity_live_alerts(float8,float8,floa
 create function nv2.event_changed() returns trigger language plpgsql security definer set search_path='' as $$
 declare cancelled boolean:=new.cancelled_at is not null and old.cancelled_at is null;
 begin
-  if old.status<>'published' or old.starts_at<now() or (not cancelled and
+  if old.cancelled_at is not null or old.status<>'published' or old.starts_at<now() or (not cancelled and
     (new.status<>'published' or (old.starts_at,old.address,old.venue_name,old.city) is not distinct from
       (new.starts_at,new.address,new.venue_name,new.city))) then return new; end if;
   insert into public.notifications(user_id,type,title,body,data)

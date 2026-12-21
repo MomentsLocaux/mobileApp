@@ -58,7 +58,10 @@ begin
       end if;
     end if;
   elsif typ='event_nearby_live' then
-    if not u.notify_proximity_live or not nv2.allowed('proximity',n.user_id) or n.created_at<now()-interval '10 minutes' then skip_reason:='proximity_expired';
+    if not u.notify_proximity_live or n.created_at<now()-interval '10 minutes' then skip_reason:='proximity_expired';
+    elsif nv2.legacy_proximity(n.user_id) and n.data->>'source'='proximity_live' then
+      null; -- Legacy proximity still respects the global quiet hours and daily budget below.
+    elsif not nv2.allowed('proximity',n.user_id) then skip_reason:='proximity_disabled';
     elsif (select count(*) from nv2.delivery d join public.notifications x on x.id=d.notification_id
       where d.user_id=n.user_id and x.type='event_nearby_live' and (d.accepted_at>=day_start or d.status='sending'))>=2
       or exists(select from nv2.delivery d join public.notifications x on x.id=d.notification_id
