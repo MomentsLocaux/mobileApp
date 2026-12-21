@@ -9,8 +9,7 @@ import {
 } from '@/tasks/proximity-location';
 
 /**
- * Starts sparse background location updates only when `notify_proximity_live`
- * is on and Always permission is granted. Distinct from Discovery capture.
+ * Share authorized location updates between travel and immediate alerts.
  */
 export function useProximityAlerts(userId?: string | null) {
   const stopAlerts = useCallback(async () => {
@@ -24,15 +23,21 @@ export function useProximityAlerts(userId?: string | null) {
     }
 
     let enabled = false;
+    let travel = false;
     try {
       const prefs = await PreferencesService.getMine(userId);
       enabled = prefs.notify_proximity_live === true;
+      travel = Boolean(prefs.notify_event_nearby && prefs.notify_travel);
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (zone && prefs.notification_timezone !== undefined && prefs.notification_timezone !== zone) {
+        await PreferencesService.updateMine(userId, { notification_timezone: zone });
+      }
     } catch {
       await stopAlerts();
       return;
     }
 
-    if (!enabled) {
+    if (!enabled && !travel) {
       await stopAlerts();
       return;
     }
@@ -44,12 +49,12 @@ export function useProximityAlerts(userId?: string | null) {
     }
 
     const background = await Location.getBackgroundPermissionsAsync();
-    if (background.status !== 'granted') {
+    if (background.status === 'granted') {
+      await startProximityBackgroundAlerts().catch(() => undefined);
+    } else {
       await stopAlerts();
-      return;
+      if (!travel) return;
     }
-
-    await startProximityBackgroundAlerts();
 
     try {
       const current = await Location.getCurrentPositionAsync({
@@ -69,10 +74,10 @@ export function useProximityAlerts(userId?: string | null) {
       console.warn('[useProximityAlerts] sync failed', error);
     });
 
-    return () => {
-      // Do not stop on unmount of root layout — only when pref/user changes.
-    };
-  }, [syncAlerts]);
+    return PreferencesService.onLocationPreferenceChange((owner) => {
+      if (userId === owner) void syncAlerts().catch(() => undefined);
+    });
+  }, [syncAlerts, userId]);
 
   useEffect(() => {
     const onAppStateChange = (state: AppStateStatus) => {

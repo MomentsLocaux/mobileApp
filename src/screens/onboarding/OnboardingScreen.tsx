@@ -192,6 +192,13 @@ export default function OnboardingScreen() {
   const [locationLoading, setLocationLoading] = useState(false);
   const [permissionsBusy, setPermissionsBusy] = useState(false);
   const [alertPack, setAlertPack] = useState<OnboardingAlertPack>(DEFAULT_ONBOARDING_ALERT_PACK);
+  useEffect(() => {
+    let active = true;
+    void PreferencesService.supportsNotificationV2().then((supportsV2) => {
+      if (active) setAlertPack((current) => ({ ...current, supportsV2 }));
+    });
+    return () => { active = false; };
+  }, []);
   const [pushPolicy, setPushPolicy] = useState<PushPolicy | null>(null);
   const [profileVisibility, setProfileVisibility] = useState<ProfileMessagingVisibility>('private');
   const [uploadTarget, setUploadTarget] = useState<'avatar' | 'cover' | null>(null);
@@ -600,6 +607,9 @@ export default function OnboardingScreen() {
       setPermissionsBusy(true);
       try {
         await applyOnboardingPermissionPack(user.id, alertPack);
+      } catch {
+        setError('Tes préférences n’ont pas pu être enregistrées. Réessaie dans un instant.');
+        return;
       } finally {
         setPermissionsBusy(false);
       }

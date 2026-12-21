@@ -69,6 +69,7 @@ export default function ProposalsScreen() {
   const likedEventIds = useLikesStore((state) => state.likedEventIds);
   const favoriteEvents = useFavoritesStore((state) => state.favorites);
 
+  const digestId = useProposalsStore((state) => state.digestId);
   const phase = useProposalsStore((state) => state.phase);
   const hasHydrated = useProposalsStore((state) => state.hasHydrated);
   const wizardStep = useProposalsStore((state) => state.wizardStep);
@@ -437,6 +438,7 @@ export default function ProposalsScreen() {
 
       {phase === 'summary' ? (
         <ProposalSummary
+          onDigest={digestId ? () => router.push(`/notifications/digest?id=${digestId}` as never) : undefined}
           likedEvents={likedEvents}
           onMore={() => void generatePool({ resetSession: false })}
           onEdit={editPreferences}
@@ -552,6 +554,7 @@ function ProposalEmptyState({
 }
 
 function ProposalSummary({
+  onDigest,
   likedEvents,
   onMore,
   onEdit,
@@ -560,6 +563,7 @@ function ProposalSummary({
   onOpenDetails,
 }: {
   likedEvents: EventWithCreator[];
+  onDigest?: () => void;
   onMore: () => void;
   onEdit: () => void;
   onFavorites: () => void;
@@ -660,6 +664,11 @@ function ProposalSummary({
           })}
         </View>
 
+        {onDigest && (
+          <TouchableOpacity style={styles.primaryAction} onPress={onDigest}>
+            <Text style={styles.primaryActionText}>Retrouver la liste complète et la carte</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.primaryAction} onPress={onMore}>
           <RefreshCw size={18} color={colors.brand.primary} />
           <Text style={styles.primaryActionText}>Encore 20</Text>

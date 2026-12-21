@@ -109,3 +109,10 @@ export async function scheduleSettingsTourReminder(now = new Date()): Promise<vo
     console.warn('[push] settings tour schedule failed', error);
   }
 }
+
+export async function cancelSettingsTourReminder() {
+  if (Platform.OS === 'web') return;
+  const Notifications = await import('expo-notifications');
+  await Notifications.cancelScheduledNotificationAsync(SETTINGS_TOUR_ID);
+  await writeState({ status: 'skipped' });
+}

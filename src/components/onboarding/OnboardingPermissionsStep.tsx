@@ -37,24 +37,28 @@ export type OnboardingAlertPack = {
   maxPerDay: number;
   quietStart: string | null;
   quietEnd: string | null;
+  travel: boolean;
+  marketing: boolean;
+  supportsV2?: boolean;
   proximityLive: boolean;
 };
 
 export const DEFAULT_ONBOARDING_ALERT_PACK: OnboardingAlertPack = {
   radiusKm: 25,
-  frequency: 'instant',
-  maxPerDay: 5,
+  frequency: 'weekly',
+  maxPerDay: 3,
   quietStart: '22:00:00',
   quietEnd: '08:00:00',
-  proximityLive: true,
+  travel: false,
+  marketing: false,
+  proximityLive: false,
 };
 
-const RADIUS_CHOICES = [10, 25, 50, 100];
+const RADIUS_CHOICES = [5, 10, 25, 50, 100];
 const DAILY_BUDGET_CHOICES = [1, 2, 3, 5];
 const FREQUENCY_CHOICES: { value: NotifyFrequency; label: string }[] = [
-  { value: 'instant', label: 'Tout de suite' },
-  { value: 'daily', label: 'Une fois par jour' },
-  { value: 'weekly', label: 'Une fois par semaine' },
+  { value: 'daily', label: 'Chaque jour à 18 h' },
+  { value: 'weekly', label: 'Jeudi à 18 h' },
 ];
 const QUIET_PRESETS: { label: string; start: string | null; end: string | null }[] = [
   { label: 'Désactivé', start: null, end: null },
@@ -66,12 +70,7 @@ const QUIET_PRESETS: { label: string; start: string | null; end: string | null }
 const hourLabel = (value: string) => String(Number(value.slice(0, 2)));
 
 export function onboardingPackLines(pack: OnboardingAlertPack): string[] {
-  const rhythm =
-    pack.frequency === 'daily'
-      ? 'une fois par jour'
-      : pack.frequency === 'weekly'
-        ? 'une fois par semaine'
-        : 'dès qu’ils sont publiés';
+  const rhythm = pack.frequency === 'daily' ? 'chaque jour à 18 h' : 'le jeudi à 18 h';
   const alerts = pack.maxPerDay > 1 ? 'alertes' : 'alerte';
   const budget =
     pack.quietStart && pack.quietEnd
@@ -127,6 +126,11 @@ export async function applyOnboardingPermissionPack(
 ): Promise<void> {
   const base = {
     notify_event_nearby: true,
+    ...(pack.supportsV2 ? {
+      notify_travel: pack.travel,
+      notify_marketing: pack.marketing,
+      notification_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris',
+    } : {}),
     notify_radius_km: pack.radiusKm,
     notify_frequency: pack.frequency,
     notify_event_reminders: true,
@@ -187,6 +191,7 @@ export async function applyOnboardingPermissionPack(
     }
   } catch (error) {
     console.warn('[onboarding] alert pack save failed', error);
+    throw error;
   }
 }
 
@@ -342,7 +347,7 @@ export function OnboardingPermissionsStep({ pack, onChange }: Props) {
               />
             ))}
           </ChoiceGroup>
-          <ChoiceGroup label="Rythme des nouveaux moments">
+          <ChoiceGroup label="Récapitulatif · heure de Paris">
             {FREQUENCY_CHOICES.map((option) => (
               <Chip
                 key={option.value}
@@ -382,8 +387,7 @@ export function OnboardingPermissionsStep({ pack, onChange }: Props) {
             <Text style={styles.proximityTitle}>Quand je passe à côté</Text>
           </View>
           <Text style={styles.reason}>
-            Si un moment est en cours à moins de 500 m, on te le signale. Ça utilise la
-            localisation en arrière-plan, uniquement pour ça. Tu coupes quand tu veux.
+            Pour les moments en cours ou dans les deux heures à moins de 500 m. Nécessite la localisation en arrière-plan.
           </Text>
         </View>
         <Switch
@@ -395,6 +399,18 @@ export function OnboardingPermissionsStep({ pack, onChange }: Props) {
         />
       </View>
 
+      {pack.supportsV2 && (['travel', 'marketing'] as const).map((key) => (
+        <View key={key} style={styles.proximity}>
+          <View style={styles.proximityCopy}>
+            <Text style={styles.proximityTitle}>{key === 'travel' ? 'En déplacement' : 'Actualités de Moments Locaux'}</Text>
+            <Text style={styles.reason}>{key === 'travel'
+              ? 'Ajouter les sorties du séjour à mon récap. Zone privée conservée 24 h, actualisée à l’ouverture et en arrière-plan si déjà autorisé. Mon domicile reste inchangé.'
+              : 'Recevoir les nouveautés et sélections promotionnelles de l’équipe.'}</Text>
+          </View>
+          <Switch accessibilityLabel={key === 'travel' ? 'Suggestions en déplacement' : 'Actualités de Moments Locaux'}
+            value={pack[key]} onValueChange={(value) => patch({ [key]: value })} />
+        </View>
+      ))}
       <Text style={styles.note}>
         Les photos et l’appareil photo seront demandés quand tu ajouteras un portrait.
       </Text>

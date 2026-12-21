@@ -6,7 +6,7 @@ export const PROXIMITY_ALERT_CONFIG = {
   /** Detection radius passed to RPC (meters). */
   radiusMeters: 500,
   /** Events starting within this horizon count as "soon". */
-  soonHours: 3,
+  soonHours: 2,
   /** Minimum movement before OS delivers another sample. */
   distanceIntervalMeters: 250,
   /** Soft throttle between RPC calls (client-side). */

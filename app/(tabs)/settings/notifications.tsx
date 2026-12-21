@@ -26,23 +26,20 @@ import {
   type UserPreferences,
 } from '@/services/preferences.service';
 import { describePushPersonalization } from '@/utils/push-personalization';
+import { cancelSettingsTourReminder } from '@/services/settings-tour-reminder.service';
 import { ProximityAlertService } from '@/services/proximity-alert.service';
 import {
-  clearHomeLocation,
   registerForPushNotificationsAsync,
   requestNotificationPermission,
-  syncHomeLocation,
 } from '@/services/push.service';
 import {
   startProximityBackgroundAlerts,
-  stopProximityBackgroundAlerts,
 } from '@/tasks/proximity-location';
 import { useAuthStore } from '@/state/auth';
 
-const RADIUS_CHOICES = [10, 25, 50, 100];
+const RADIUS_CHOICES = [5, 10, 25, 50, 100];
 const DAILY_BUDGET_CHOICES = [1, 2, 3, 5];
 const FREQUENCY_CHOICES: { value: NotifyFrequency; label: string }[] = [
-  { value: 'instant', label: 'Instantané' },
   { value: 'daily', label: 'Quotidien' },
   { value: 'weekly', label: 'Hebdo' },
 ];
@@ -98,6 +95,9 @@ export default function NotificationsSettingsScreen() {
   const handlePushToggle = async (value: boolean) => {
     if (!value) {
       await persist({ push_enabled: false });
+      await cancelSettingsTourReminder().catch(() => {
+        Toast.show({ type: 'error', text1: 'Impossible d’annuler le rappel local' });
+      });
       return;
     }
     const granted = await requestNotificationPermission();
@@ -111,22 +111,6 @@ export default function NotificationsSettingsScreen() {
     }
     await persist({ push_enabled: true });
     if (userId) void registerForPushNotificationsAsync(userId);
-  };
-
-  const handleNearbyToggle = async (value: boolean) => {
-    await persist({ notify_event_nearby: value });
-    if (value) {
-      const ok = await syncHomeLocation({ prompt: true });
-      if (!ok) {
-        Toast.show({
-          type: 'info',
-          text1: 'Localisation requise',
-          text2: 'Autorisez la localisation pour recevoir les alertes de proximité.',
-        });
-      }
-    } else {
-      clearHomeLocation();
-    }
   };
 
   const handleProximityLiveToggle = async (value: boolean) => {
@@ -155,7 +139,6 @@ export default function NotificationsSettingsScreen() {
     }
 
     await persist({ notify_proximity_live: false });
-    await stopProximityBackgroundAlerts();
   };
 
   const toggleTheme = (slug: CategoryVisualSlug) => {
@@ -248,8 +231,7 @@ export default function NotificationsSettingsScreen() {
         <View style={styles.infoBox}>
           <Info size={16} color={colors.brand.secondary} />
           <Text style={styles.infoText}>
-            Au-delà, l’alerte reste visible dans l’onglet Notifications, sans bannière sur
-            l’écran verrouillé. Les messages importants (compte) passent toujours.
+            Certaines alertes sont reportées. Les messages privés et les alertes prioritaires ne comptent pas dans ce plafond.
           </Text>
         </View>
         <ChoiceGroup label="Ne pas déranger">
@@ -286,7 +268,7 @@ export default function NotificationsSettingsScreen() {
           icon={MapPin}
           noBorder
           right={
-            <Switch value={prefs.notify_event_nearby} onValueChange={handleNearbyToggle} />
+            <Switch value={prefs.notify_event_nearby} onValueChange={(value) => persist({ notify_event_nearby: value })} />
           }
         />
 
@@ -295,10 +277,14 @@ export default function NotificationsSettingsScreen() {
             <View style={styles.infoBox}>
               <Info size={16} color={colors.brand.secondary} />
               <Text style={styles.infoText}>
-                Position utilisée à l’ouverture de l’app (pas de suivi en arrière-plan). Alerte
-                quand un nouveau moment est publié dans le rayon.
+                Nouveautés et sorties à venir autour du domicile choisi dans votre profil. Envoi à 18 h, heure de Paris.
               </Text>
             </View>
+            {prefs.notify_travel !== undefined && <>
+            <SettingsRow label="Adapter mes suggestions en déplacement" icon={Navigation}
+              right={<Switch value={Boolean(prefs.notify_travel)} onValueChange={(value) => persist({ notify_travel: value })} />} />
+            <Text style={styles.infoText}>Zone privée pendant 24 h, à l’ouverture et en arrière-plan si autorisé. Votre domicile reste inchangé.</Text>
+            </>}
             <ChoiceGroup label="Rayon">
               {RADIUS_CHOICES.map((km) => (
                 <Chip
@@ -313,13 +299,7 @@ export default function NotificationsSettingsScreen() {
               {FREQUENCY_CHOICES.map((option) => (
                 <Chip
                   key={option.value}
-                  label={
-                    option.value === 'instant'
-                      ? 'Tout de suite'
-                      : option.value === 'daily'
-                        ? 'Une fois par jour'
-                        : 'Une fois par semaine'
-                  }
+                  label={option.value === 'daily' ? 'Chaque jour' : 'Chaque jeudi'}
                   active={prefs.notify_frequency === option.value}
                   onPress={() => persist({ notify_frequency: option.value })}
                 />
@@ -342,8 +322,7 @@ export default function NotificationsSettingsScreen() {
           <View style={styles.infoBox}>
             <Info size={16} color={colors.brand.secondary} />
             <Text style={styles.infoText}>
-              Opt-in localisation en arrière-plan. Préviens quand vous vous approchez d’un
-              moment déjà publié (en cours ou bientôt). Désactivable à tout moment.
+              Localisation en arrière-plan. Jusqu’à deux alertes par jour dans un rayon de 500 m, pour les sorties en cours ou dans les deux heures.
             </Text>
           </View>
         )}
@@ -355,6 +334,8 @@ export default function NotificationsSettingsScreen() {
         description="Activité autour de vous et rappels avant un moment."
         icon={Heart}
       >
+        {prefs.notify_marketing !== undefined && <SettingsRow label="Actualités et offres de Moments Locaux" icon={Sparkles}
+          right={<Switch value={Boolean(prefs.notify_marketing)} onValueChange={(value) => persist({ notify_marketing: value })} />} />}
         <SettingsRow
           label="Rappels avant le début"
           icon={CalendarClock}

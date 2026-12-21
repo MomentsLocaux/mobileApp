@@ -65,3 +65,12 @@ test('mention links resolve the exact discussion, reply or photo and reject malf
     assert.equal(route({ postId: 'official:' + eventId }), `/map-event/${eventId}?origin=notification`);
   }
 });
+
+test('digest V2 accepts only a snapshot identifier, never inline destinations', () => {
+  const digestId = 'c0dd0902-d85c-41d7-b320-f323e6269a09';
+  const open = (id: string) => resolveNotificationRoute('event_nearby_new', {
+    kind: 'digest_v2', digestId: id, route: 'map',
+  }).href;
+  assert.equal(open(digestId), '/notifications/digest?id=' + digestId);
+  assert.equal(open('../private'), '/notifications');
+});

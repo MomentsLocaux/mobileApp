@@ -1,10 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PreferencesService } from '@/services/preferences.service';
 import { PROXIMITY_ALERT_CONFIG } from '@/constants/proximity-alert';
 import { supabase } from '@/lib/supabase/client';
 
-const LAST_CHECK_KEY = 'proximity_alert:last_check';
+let lastCheck: LastCheck | null = null;
 
 type LastCheck = {
+  owner: string;
   at: number;
   latitude: number;
   longitude: number;
@@ -26,55 +27,33 @@ function haversineMeters(
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-async function readLastCheck(): Promise<LastCheck | null> {
-  try {
-    const raw = await AsyncStorage.getItem(LAST_CHECK_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as LastCheck;
-    if (
-      typeof parsed?.at !== 'number' ||
-      typeof parsed?.latitude !== 'number' ||
-      typeof parsed?.longitude !== 'number'
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-async function writeLastCheck(check: LastCheck): Promise<void> {
-  try {
-    await AsyncStorage.setItem(LAST_CHECK_KEY, JSON.stringify(check));
-  } catch {
-    // non-fatal
-  }
-}
-
-/**
- * Reports the device position to Supabase; server decides whether to enqueue
- * `event_nearby_live` (prefs, themes, 24h anti-dupe). Coordinates are not stored.
- */
+// Keep the throttle in memory. Server-side limits also apply after a cold start.
 export const ProximityAlertService = {
   async reportIfDue(coords: { latitude: number; longitude: number }): Promise<number> {
     const now = Date.now();
-    const last = await readLastCheck();
-    if (last) {
-      if (now - last.at < PROXIMITY_ALERT_CONFIG.minIntervalMs) {
-        return 0;
-      }
-      const moved = haversineMeters(last, coords);
-      if (moved < PROXIMITY_ALERT_CONFIG.minMoveMeters) {
-        return 0;
-      }
-    }
-
     const {
       data: { session },
     } = await supabase.auth.getSession();
     if (!session?.user) return 0;
 
+    const owner = session.user.id;
+    const last = lastCheck?.owner === owner ? lastCheck : null;
+    if (last && now - last.at < PROXIMITY_ALERT_CONFIG.minIntervalMs) return 0;
+    const prefs = await PreferencesService.getMine(owner);
+    if (prefs.notify_travel && prefs.notify_event_nearby) {
+      // Only a coarse cell is needed to confirm a stay, even when stationary.
+      const { error } = await supabase.rpc('nv2_observe' as never, {
+        p_user: owner,
+        p_lat: Math.round(coords.latitude * 100) / 100,
+        p_lon: Math.round(coords.longitude * 100) / 100,
+      } as never);
+      if (error) console.warn('[travel] observation unavailable', error.code);
+    }
+    if (!prefs.notify_proximity_live) {
+      lastCheck = { owner, at: now, ...coords };
+      return 0;
+    }
+    if (last && haversineMeters(last, coords) < PROXIMITY_ALERT_CONFIG.minMoveMeters) return 0;
     const { data, error } = await supabase.rpc('report_proximity_live_alerts', {
       p_lat: coords.latitude,
       p_lon: coords.longitude,
@@ -82,11 +61,12 @@ export const ProximityAlertService = {
       p_soon_hours: PROXIMITY_ALERT_CONFIG.soonHours,
     });
 
-    await writeLastCheck({
+    lastCheck = {
+      owner,
       at: now,
       latitude: coords.latitude,
       longitude: coords.longitude,
-    });
+    };
 
     if (error) {
       console.warn('[proximity-alert] report failed', error.message);
@@ -97,10 +77,6 @@ export const ProximityAlertService = {
   },
 
   async clearLocalThrottle(): Promise<void> {
-    try {
-      await AsyncStorage.removeItem(LAST_CHECK_KEY);
-    } catch {
-      // non-fatal
-    }
+    lastCheck = null;
   },
 };

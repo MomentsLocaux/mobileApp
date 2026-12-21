@@ -13,6 +13,7 @@ type RouteTarget =
   | { href: `/community/${string}` }
   | { href: '/profile/my-events' }
   | { href: `/messages/${string}` }
+  | { href: `/notifications/digest?id=${string}` }
   | { href: `/notifications/nearby-review?ids=${string}` };
 
 const EVENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -70,6 +71,10 @@ export function resolveNotificationRoute(
 ): RouteTarget {
   const d = asRecord(data);
 
+  if (d.kind === 'digest_v2') {
+    const id = pickString(d, 'digestId');
+    return id && EVENT_ID.test(id) ? { href: `/notifications/digest?id=${id}` } : inbox();
+  }
   const nearbyIds = nearbyReviewEventIds(d);
   if (pickString(d, 'kind') === 'event_nearby_digest' && nearbyIds.length > 1) {
     return { href: `/notifications/nearby-review?ids=${nearbyIds.join(',')}` };

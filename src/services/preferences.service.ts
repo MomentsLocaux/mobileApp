@@ -9,7 +9,7 @@ import {
   type PushPersonalizationAnswers,
 } from '@/utils/push-personalization';
 
-export type NotifyFrequency = 'instant' | 'daily' | 'weekly';
+export type NotifyFrequency = 'daily' | 'weekly';
 
 /** Social visibility of home_location (SCRUM-74). Nearby alerts stay separate. */
 export type LocationVisibility = 'nobody' | 'followers' | 'public';
@@ -19,6 +19,9 @@ export type QuietTime = string | null;
 
 export type UserPreferences = {
   user_id: string;
+  notify_travel?: boolean;
+  notify_marketing?: boolean;
+  notification_timezone?: string;
   push_enabled: boolean;
   email_enabled: boolean;
   notify_event_nearby: boolean;
@@ -45,7 +48,7 @@ export type UserPreferences = {
 };
 
 const PREF_FIELDS =
-  'user_id, push_enabled, email_enabled, notify_event_nearby, notify_proximity_live, notify_rewards, notify_social, notify_radius_km, notify_frequency, notify_followed_creator, notify_event_reminders, discovery_push_enabled, right_now_push_enabled, break_loop_push_enabled, life_insight_push_enabled, discovery_max_push_per_week, max_push_per_day, quiet_hours_start, quiet_hours_end, preferred_category_slugs, location_visibility, push_personalization';
+  'user_id, notify_travel, notify_marketing, notification_timezone, push_enabled, email_enabled, notify_event_nearby, notify_proximity_live, notify_rewards, notify_social, notify_radius_km, notify_frequency, notify_followed_creator, notify_event_reminders, discovery_push_enabled, right_now_push_enabled, break_loop_push_enabled, life_insight_push_enabled, discovery_max_push_per_week, max_push_per_day, quiet_hours_start, quiet_hours_end, preferred_category_slugs, location_visibility, push_personalization';
 
 // Mirrors the column defaults so a user without a row still sees sane values.
 export const DEFAULT_PREFERENCES: Omit<UserPreferences, 'user_id'> = {
@@ -56,7 +59,7 @@ export const DEFAULT_PREFERENCES: Omit<UserPreferences, 'user_id'> = {
   notify_rewards: false,
   notify_social: true,
   notify_radius_km: 25,
-  notify_frequency: 'instant',
+  notify_frequency: 'weekly',
   notify_followed_creator: false,
   notify_event_reminders: true,
   discovery_push_enabled: false,
@@ -65,8 +68,8 @@ export const DEFAULT_PREFERENCES: Omit<UserPreferences, 'user_id'> = {
   life_insight_push_enabled: false,
   discovery_max_push_per_week: 3,
   max_push_per_day: 3,
-  quiet_hours_start: null,
-  quiet_hours_end: null,
+  quiet_hours_start: '22:00:00',
+  quiet_hours_end: '08:00:00',
   preferred_category_slugs: [],
   location_visibility: 'nobody',
   push_personalization: null,
@@ -86,6 +89,7 @@ const normalizePrefs = (row: Record<string, unknown>, userId: string): UserPrefe
   user_id: userId,
   ...DEFAULT_PREFERENCES,
   ...(row as Partial<UserPreferences>),
+  notify_frequency: row.notify_frequency === 'daily' ? 'daily' : 'weekly',
   quiet_hours_start: normalizeQuietTime(row.quiet_hours_start),
   quiet_hours_end: normalizeQuietTime(row.quiet_hours_end),
   preferred_category_slugs: Array.isArray(row.preferred_category_slugs)
@@ -100,16 +104,31 @@ const normalizePrefs = (row: Record<string, unknown>, userId: string): UserPrefe
   push_personalization: parsePushPersonalization(row.push_personalization),
 });
 
+const locationListeners = new Set<(id: string) => void>();
+
 export const PreferencesService = {
+  onLocationPreferenceChange(listener: (userId: string) => void) {
+    locationListeners.add(listener);
+    return () => { locationListeners.delete(listener); };
+  },
+
+  async supportsNotificationV2() {
+    const { error } = await supabase.from('user_preferences')
+      .select('notify_travel,notify_marketing,notification_timezone').limit(0);
+    return !error;
+  },
+
   async getMine(userId: string): Promise<UserPreferences> {
     const load = (fields: string) =>
       supabase.from('user_preferences').select(fields).eq('user_id', userId).maybeSingle();
 
     let fields = PREF_FIELDS;
     let result = await load(fields);
-    for (let attempt = 0; attempt < 2 && result.error; attempt += 1) {
+    for (let attempt = 0; attempt < 3 && result.error; attempt += 1) {
       const message = result.error.message || '';
-      const next = /push_personalization/i.test(message)
+      const next = /notify_travel|notify_marketing|notification_timezone/i.test(message)
+        ? fields.replace(', notify_travel, notify_marketing, notification_timezone', '')
+        : /push_personalization/i.test(message)
         ? fields.replace(', push_personalization', '')
         : /location_visibility/i.test(message)
           ? fields.replace(', location_visibility', '')
@@ -120,7 +139,12 @@ export const PreferencesService = {
     }
     if (result.error) throw new Error(result.error.message || 'Impossible de charger les préférences');
     if (result.data) return normalizePrefs(result.data as unknown as Record<string, unknown>, userId);
-    return { user_id: userId, ...DEFAULT_PREFERENCES };
+    return {
+      user_id: userId, ...DEFAULT_PREFERENCES,
+      ...(fields.includes('notify_travel') ? {
+        notify_travel: false, notify_marketing: false, notification_timezone: 'Europe/Paris',
+      } : {}),
+    };
   },
 
   async updateMine(userId: string, patch: Partial<Omit<UserPreferences, 'user_id'>>): Promise<void> {
@@ -143,6 +167,9 @@ export const PreferencesService = {
       ({ error } = await write(body));
     }
     if (error) throw new Error(error.message || 'Impossible de mettre à jour les préférences');
+    if ('notify_travel' in patch || 'notify_event_nearby' in patch || 'notify_proximity_live' in patch) {
+      locationListeners.forEach((listener) => listener(userId));
+    }
   },
 
   /**

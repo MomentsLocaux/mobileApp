@@ -54,7 +54,8 @@ interface ProposalsState {
   setDateWindow: (dateWindow: ProposalDateWindow) => void;
   setCustomDateRange: (range: { startDate: string | null; endDate: string | null }) => void;
   beginLoading: (options?: { resetSession?: boolean }) => void;
-  setPool: (pool: EventWithCreator[]) => void;
+  digestId?: string;
+  setPool: (pool: EventWithCreator[], digestId?: string) => void;
   applyDecision: (
     event: EventWithCreator,
     decision: ProposalDecision,
@@ -81,6 +82,7 @@ interface ProposalsState {
 const unique = (values: string[]) => Array.from(new Set(values));
 
 const emptySessionState = {
+  digestId: undefined,
   pool: [] as EventWithCreator[],
   currentIndex: 0,
   likedEvents: [] as EventWithCreator[],
@@ -172,12 +174,12 @@ export const useProposalsStore = create<ProposalsState>()(
           },
         })),
       beginLoading: () => set({ phase: 'loading', ...emptySessionState, activeSessionId: null }),
-      setPool: (pool) => {
+      setPool: (pool, digestId) => {
         if (pool.length === 0) {
           set({ ...emptySessionState, phase: 'empty', activeSessionId: null });
           return;
         }
-        const session = createProposalSession(pool, get().preferences);
+        const session = { ...createProposalSession(pool, get().preferences), digestId };
         set((state) => ({
           pool,
           currentIndex: 0,
@@ -185,6 +187,7 @@ export const useProposalsStore = create<ProposalsState>()(
           passedIds: [],
           seenIds: [],
           phase: 'deck',
+          digestId,
           sessions: keepRecentProposalSessions([session, ...state.sessions]),
           activeSessionId: session.id,
           selectedSessionId: null,
@@ -269,6 +272,7 @@ export const useProposalsStore = create<ProposalsState>()(
           pool: session.pool,
           currentIndex: session.currentIndex,
           ...getProposalSessionEvents(session),
+          digestId: session.digestId,
           activeSessionId: session.status === 'in_progress' ? session.id : null,
           selectedSessionId: null,
           phase: session.status === 'completed' ? 'summary' : 'deck',

@@ -33,7 +33,7 @@ export function ensureProximityLocationTaskRegistered(): void {
 
       const locations = (data as LocationTaskData | undefined)?.locations ?? [];
       const latest = locations[locations.length - 1];
-      if (!latest) return;
+      if (!latest || Date.now() - latest.timestamp > 5 * 60_000) return;
 
       try {
         await ProximityAlertService.reportIfDue({
@@ -81,7 +81,7 @@ export async function startProximityBackgroundAlerts(): Promise<void> {
     showsBackgroundLocationIndicator: true,
     foregroundService: {
       notificationTitle: 'Moments Locaux',
-      notificationBody: 'Alertes quand un moment est en cours ou bientôt près de vous.',
+      notificationBody: 'Suggestions locales selon vos préférences de proximité et de séjour.',
     },
     pausesUpdatesAutomatically: true,
   });

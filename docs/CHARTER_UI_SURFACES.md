@@ -76,6 +76,7 @@ Avoid dark ink sheets (`#121a1c`, `rgba(26,36,38,…)`), white-on-white chips, a
 | Correction / doublon sheet | `src/components/events/EventCorrectionSheet.tsx` | Sheet bg + inputs + CTA leaf + duplicate candidate rows (SCRUM-120 / SCRUM-156) |
 | Navigation (“Y aller”) sheet | `src/components/search/NavigationOptionsSheet.tsx` | Sheet bg + close + option rows |
 | Proposal wizard | `src/screens/proposals/ProposalWizard.tsx`, `ProposalSessionEntry` | En-tête : logo `BrandMark` sur pastille `surface`, plus d’étincelle. Category colors (not all leaf); geocode / radius chips |
+| Récapitulatif des sorties | `app/notifications/digest.tsx` | Domicile et séjour sur fond page, cartes surface, bouton de revue, liste et carte des résultats. Réutilise les repères de la carte des favoris. |
 | Revue notification proche | `app/notifications/nearby-review.tsx` | Logo `BrandMark` à la place du pin. Titre centré, sans le sous-titre « Ils viennent d’arriver… » |
 | Proposal deck distance chip | `src/screens/proposals/ProposalSwipeDeck.tsx` | Contrast on photo overlay |
 | Create / suggest location picker | `src/components/events/LocationPickerModal.tsx` | Light outline « Localiser » next to the address field + surface map FAB; GPS fills address and flies the camera (SCRUM-45) |

@@ -1,11 +1,10 @@
 import Constants from 'expo-constants';
-import * as Location from 'expo-location';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase/client';
-import { AuthService } from '@/services/auth.service';
 import { AnalyticsService } from '@/services/analytics.service';
+import { PreferencesService } from '@/services/preferences.service';
 import { scheduleSettingsTourReminder } from '@/services/settings-tour-reminder.service';
 import { resolveNotificationRoute } from '@/utils/notification-routing';
 import { stageNotificationHref, isNotificationRoutingReady } from '@/services/notification-intent';
@@ -201,7 +200,9 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
     if (status !== 'granted') return null;
 
     await ensureAndroidChannel(Notifications);
-    void scheduleSettingsTourReminder();
+    void PreferencesService.getMine(userId).then((prefs) => {
+      if (prefs.push_enabled) return scheduleSettingsTourReminder();
+    }).catch(() => undefined);
 
     const projectId = getProjectId();
     if (!projectId) {
@@ -274,46 +275,6 @@ export async function unregisterCurrentDevice(): Promise<void> {
   }
 }
 
-/**
- * Snapshots the current device position into user_preferences.home_location so
- * the server-side "nearby" notifications can target this user. A foreground
- * ("while using the app") permission is enough — no background location.
- *
- * @param prompt when false, only refreshes if permission was already granted
- *               (no system dialog); when true, may request permission.
- */
-export async function syncHomeLocation({ prompt }: { prompt: boolean }): Promise<boolean> {
-  try {
-    const session = await AuthService.ensureClientSession();
-    if (!session) return false;
-
-    let status = (await Location.getForegroundPermissionsAsync()).status;
-    if (status !== 'granted') {
-      if (!prompt) return false;
-      status = (await Location.requestForegroundPermissionsAsync()).status;
-    }
-    if (status !== 'granted') return false;
-
-    const pos = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-    const { latitude, longitude } = pos.coords;
-
-    const { error } = await supabase.rpc('set_home_location', {
-      p_lat: latitude,
-      p_lon: longitude,
-    });
-    if (error) {
-      console.warn('[push] set_home_location failed:', error.message);
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.warn('[push] syncHomeLocation error:', e);
-    return false;
-  }
-}
-
 /** Persists a chosen map place as the user's home_location (onboarding / settings). */
 export async function setHomeLocationFromCoords(
   latitude: number,
@@ -332,15 +293,6 @@ export async function setHomeLocationFromCoords(
   } catch (e) {
     console.warn('[push] setHomeLocationFromCoords error:', e);
     return false;
-  }
-}
-
-/** Removes the stored reference point (e.g. when the user disables nearby alerts). */
-export async function clearHomeLocation(): Promise<void> {
-  try {
-    await supabase.rpc('clear_home_location');
-  } catch (e) {
-    console.warn('[push] clearHomeLocation error:', e);
   }
 }
 
@@ -385,6 +337,9 @@ export function routeFromNotificationData(data: unknown) {
   const type =
     (typeof d.notificationType === 'string' ? d.notificationType : undefined) ??
     (typeof d.type === 'string' ? d.type : undefined);
+  if (typeof d.notificationId === 'string') {
+    void supabase.rpc('nv2_open' as never, { p_id: d.notificationId } as never).then(() => undefined);
+  }
   const { href } = resolveNotificationRoute(type, data);
   const notificationType = type && /^[a-z0-9_]{1,40}$/.test(type) ? type : 'system';
   AnalyticsService.track('notification_opened', { type: notificationType });

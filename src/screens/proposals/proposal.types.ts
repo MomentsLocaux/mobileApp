@@ -33,6 +33,7 @@ export type ProposalSessionDecision = {
 export type ProposalSessionStatus = 'in_progress' | 'completed';
 
 export type ProposalSession = {
+  digestId?: string;
   id: string;
   status: ProposalSessionStatus;
   preferences: ProposalPreferences;
