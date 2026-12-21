@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase/client';
 import {
   CATEGORY_VISUAL_LABELS,
@@ -147,9 +148,9 @@ export const PreferencesService = {
     };
   },
 
-  async updateMine(userId: string, patch: Partial<Omit<UserPreferences, 'user_id'>>): Promise<void> {
-    const write = (body: Partial<Omit<UserPreferences, 'user_id'>>) =>
-      supabase.from('user_preferences').upsert(
+  async updateMine(userId: string, patch: Partial<Omit<UserPreferences, 'user_id'>>, source?: 'onboarding' | 'settings'): Promise<void> {
+    const write = (body: Partial<Omit<UserPreferences, 'user_id'>>) => {
+      const query = supabase.from('user_preferences').upsert(
         {
           user_id: userId,
           ...body,
@@ -157,6 +158,14 @@ export const PreferencesService = {
         } as never,
         { onConflict: 'user_id' },
       );
+      if (source && ('notify_travel' in body || 'notify_marketing' in body || 'notify_proximity_live' in body)) {
+        const version = Constants.expoConfig?.version ?? 'unknown';
+        const app = /^[a-zA-Z0-9.+_-]{1,40}$/.test(version) ? version : 'unknown';
+        // Bump the notice version whenever the corresponding disclosures change.
+        query.setHeader('X-Client-Info', `ml-consent/${source}/1.0/${app}`);
+      }
+      return query;
+    };
 
     let body = patch;
     let { error } = await write(body);

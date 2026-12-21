@@ -47,6 +47,42 @@ async function suite() {
     }
     await db.exec(sql);
   }
+  // NOTIF-013. Changes and history roll back together in this disposable database.
+  const history = (target, before = null) => val('select public.nv2_consent_history($1,$2)', [target,before]);
+  check((await history(admin)).events, [], 'no retroactive timestamp');
+  check((await history(admin)).preferences.proximity, true, 'prior agreement preserved');
+  await run('begin');
+  await actor(user);
+  await run("select set_config('request.headers',$1,true)", [JSON.stringify({'x-client-info':'ml-consent/onboarding/1.0/1.2.3'})]);
+  await run('update user_preferences set notify_travel=true,notify_marketing=true where user_id=$1',[user]);
+  await run('update user_preferences set notify_travel=true,notify_radius_km=5 where user_id=$1',[user]);
+  await run("select set_config('request.headers',$1,true)", [JSON.stringify({'x-client-info':'ml-consent/settings/1.0/1.2.4'})]);
+  await run('update user_preferences set notify_marketing=false where user_id=$1',[user]);
+  await actor(admin);
+  const changes = (await history(user)).events;
+  check(changes.length,3,'no duplicate agreement');
+  check(changes.map(e=>[e.granted,e.source,e.notice_version,e.app_version]),[
+    [false,'settings','1.0','1.2.4'],[true,'onboarding','1.0','1.2.3'],[true,'onboarding','1.0','1.2.3']
+  ],'withdrawal, origins and versions');
+  check(changes.every(e=>Number.isFinite(Date.parse(e.recorded_at))),true,'server times');
+  check((await history(user,changes[0].id)).events.length,2,'exclusive history cursor');
+  await run('update user_preferences set notify_proximity_live=true where user_id=$1',[user]);
+  check((await history(user)).events[0].source,'unknown','unattributed change');
+  const fresh = await val('insert into profiles(id) values(gen_random_uuid()) returning id');
+  await run('insert into user_preferences(user_id,notify_travel) values($1,true)',[fresh]);
+  check((await history(fresh)).events.map(e=>e.purpose),['travel'],'insert logs grants only');
+  await run('rollback');
+  check((await history(user)).events.length,0,'atomic rollback');
+  await run('set role authenticated');
+  for (const id of [mod,user]) {
+    await actor(id);
+    await assert.rejects(history(user),/forbidden/);
+  }
+  await actor(admin);
+  check((await history(admin)).events.length,0,'active administrator only');
+  await assert.rejects(run('select * from nv2.consent_events'),/permission denied/);
+  await run('reset role');
+  check(await val("select has_function_privilege('anon','public.nv2_consent_history(uuid,bigint)','execute')"),false,'anonymous access refused');
   await actor(admin);
   check(await val("select count(*)::int from nv2.controls where mode<>'paused'"),0,'paused');
   check(await val("select count(*)::int from user_preferences where notify_frequency='weekly' and not push_enabled and not notify_event_nearby"),1,'old opt-outs');

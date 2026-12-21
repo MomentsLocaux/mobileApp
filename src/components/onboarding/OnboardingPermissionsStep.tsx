@@ -138,12 +138,12 @@ export async function applyOnboardingPermissionPack(
     max_push_per_day: pack.maxPerDay,
     quiet_hours_start: pack.quietStart,
     quiet_hours_end: pack.quietEnd,
-    notify_proximity_live: false,
+    ...(!pack.proximityLive ? { notify_proximity_live: false } : {}),
   };
 
   try {
     if (Platform.OS === 'web') {
-      await PreferencesService.updateMine(userId, base);
+      await PreferencesService.updateMine(userId, base, 'onboarding');
       return;
     }
 
@@ -164,7 +164,7 @@ export async function applyOnboardingPermissionPack(
     await PreferencesService.updateMine(userId, {
       ...base,
       ...(pushEnabled === undefined ? {} : { push_enabled: pushEnabled }),
-    });
+    }, 'onboarding');
     if (pushEnabled) {
       await registerForPushNotificationsAsync(userId);
     }
@@ -182,7 +182,7 @@ export async function applyOnboardingPermissionPack(
 
     const backgroundGranted = await requestProximityLocationPermissions();
     if (!backgroundGranted) return;
-    await PreferencesService.updateMine(userId, { notify_proximity_live: true });
+    await PreferencesService.updateMine(userId, { notify_proximity_live: true }, 'onboarding');
     await ProximityAlertService.clearLocalThrottle();
     try {
       await startProximityBackgroundAlerts();

@@ -85,7 +85,7 @@ export default function NotificationsSettingsScreen() {
     const previous = prefs;
     setPrefs({ ...prefs, ...patch });
     try {
-      await PreferencesService.updateMine(userId, patch);
+      await PreferencesService.updateMine(userId, patch, 'settings');
     } catch {
       setPrefs(previous);
       Toast.show({ type: 'error', text1: 'Échec de la mise à jour' });

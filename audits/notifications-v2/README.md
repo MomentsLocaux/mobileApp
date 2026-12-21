@@ -28,3 +28,20 @@ Pour la seconde passe, utiliser un autre dossier temporaire avec PGlite 0.6.3 et
 2. Préparer une fenêtre coordonnée pour les scripts 01 à 06 et la fonction Edge. Les nouvelles campagnes requièrent un accord marketing et sont initialement suspendues. Les reports et l'expiration physique des zones exigent le traitement périodique du script 07. Ne pas laisser un déploiement intermédiaire actif sans cette tâche. Les fichiers de revue ne sont pas dans les migrations automatiques.
 3. Vérifier sur une instance Supabase de recette les dépendances réelles, les rôles, la concurrence entre sessions et la charge. L'environnement local simule les JWT, les appels HTTP, les tâches cron et la segmentation marketing. Il ne reproduit ni toutes les politiques et tous les déclencheurs historiques, ni les appels réseau, ni les verrous entre plusieurs connexions. Les tests de droits portent sur les nouvelles RPC et le schéma privé.
 4. Confirmer la compatibilité des anciennes applications, la réception sur appareils volontaires et la navigation à froid. Contrôler les clients qui écrivent encore automatiquement le domicile. Garder la diffusion générale verrouillée jusqu'à validation. En cas d'incident, suspendre les nouvelles automatisations et rétablir les versions sauvegardées de façon coordonnée, après examen des envois déjà acceptés.
+
+## NOTIF-013 · Historique des consentements
+
+La migration `20261221145315` (script 08) est active sur `moments-locaux-prd`. Les 94 contrôles du script de recette passent sur les deux versions de PostgreSQL, dont 11 contrôles supplémentaires pour le journal. Le déploiement n’a généré aucune entrée pour les quatre réglages de proximité déjà actifs.
+
+Le déclencheur sur `user_preferences` inscrit chaque changement effectif dans `nv2.consent_events` dans la même transaction. Une valeur initiale désactivée ne constitue pas un retrait. Les dates proviennent du serveur. L’état actuel reste dans les préférences. La suppression du profil supprime son historique. Le journal ne stocke aucune coordonnée.
+
+Dans la console, ouvrir « Pilotage des notifications », puis « Consentements aux notifications » et saisir l’UUID du profil. Seul un administrateur actif peut consulter cette vue. La consultation porte sur tout l’historique, par pages de 50, indépendamment du filtre des statistiques.
+
+### Textes 1.0
+
+Les libellés de référence figurent dans les fichiers du commit mobile `5489423` aux emplacements suivants.
+
+- Inscription, `src/components/onboarding/OnboardingPermissionsStep.tsx` · « En déplacement », « Actualités de Moments Locaux » et « Quand je passe à côté ».
+- Paramètres, `app/(tabs)/settings/notifications.tsx` · « Adapter mes suggestions en déplacement », « Actualités et offres de Moments Locaux » et « Moments en cours / bientôt près de moi ».
+
+L’origine, la version du texte et la version de l’application sont déclarées par le client. Les anciennes versions peuvent laisser ces informations inconnues. À chaque changement des textes, conserver la référence des nouveaux libellés ici et incrémenter la version dans `PreferencesService.updateMine`. Pour la recette sur appareil, contrôler successivement un accord à l’inscription, un retrait dans les réglages et une modification sans rapport. Seules les deux premières actions doivent apparaître pour la finalité testée.
