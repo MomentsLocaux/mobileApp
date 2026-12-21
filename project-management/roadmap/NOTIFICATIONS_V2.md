@@ -79,7 +79,7 @@ Les références NOTIF ci-dessous sont des identifiants de travail locaux. Aucun
 - Le serveur peut demander une observation via `nv2_observe` uniquement pour le titulaire connecté. Les deux autorisations de séjour et de proximité restent indépendantes. Le téléphone transmet la zone de séjour arrondie au centième de degré.
 - La console appelle `nv2_console` avec les actions `overview`, `simulate`, `tester` et `mode`. La simulation ne crée ni récapitulatif ni push. Les mutations requièrent un administrateur. Une autorisation de mise en service distincte est nécessaire pour passer en diffusion générale.
 - L'Edge Function requiert les fonctions `nv2_claim`, `nv2_finish`, `nv2_pending_receipts` et `nv2_receipts`. Ne pas déployer cette version isolément. L'ouverture est mesurée par `nv2_open` en respectant le refus de mesure.
-- Les sept scripts sont hors du répertoire des migrations. Ils sont proposés pour revue. Les appliquer nécessiterait une validation explicite, y compris pour un test sur base isolée. Le septième change les tâches planifiées et doit rester séparé.
+- Les scripts 01 à 06 ont été appliqués ensemble sous la version `20261221142708`. Le script 07 a été appliqué séparément sous la version `20261221142859`. Les sources restent dans le dossier de revue. Ne pas les rejouer sur la production.
 
 ### Hypothèses d'implémentation à contrôler pendant la recette
 
@@ -91,6 +91,8 @@ Les références NOTIF ci-dessous sont des identifiants de travail locaux. Aucun
 
 ### État et validations restantes
 
-Les changements sont développés localement. Aucun envoi réel, changement de tâche planifiée ou déploiement n'a été exécuté. La vérification syntaxique ne remplace pas l'essai des scripts dans une base de recette isolée. Les tests de données en lecture seule substituent les nouvelles tables de séjour et d'historique par des ensembles vides. Ils vérifient la sélection à domicile, sans simuler une livraison.
+Le 21 décembre 2026, le serveur a été déployé sur `moments-locaux-prd`. Les 17 préférences instantanées sont passées à la fréquence hebdomadaire. Les deux anciennes tâches de récap sont désactivées. Le premier passage de `nv2-tick` à 15 h 30 de Paris a réussi sans générer de récap ni de livraison. Les cinq catégories V2 sont en pause et la diffusion générale reste verrouillée. La publication par lot ne déclenche aucun envoi instantané.
+
+La fonction `push-dispatch` v20 a répondu HTTP 200 avec le résultat `skipped: missing` à une requête signée sans notification associée. Ce contrôle valide la liaison avec Postgres. La réception sur appareil reste à vérifier. Voir la [recette SQL](../../audits/notifications-v2/README.md).
 
 Avant toute diffusion, contrôler les permissions des RPC, la concurrence et les relances réseau, la durée de conservation des données dérivées, les changements de compte, la réception native, la remontée des annulations depuis le backoffice et la charge sur un volume d'import représentatif. Vérifier également l'arrêt des versions mobiles qui écrivent automatiquement le domicile. Les anciennes versions peuvent encore appeler la fonction historique.

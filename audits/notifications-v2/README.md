@@ -1,6 +1,6 @@
 # NOTIF-012 · Recette SQL de Notifications V2
 
-Le 21 décembre 2026, les sept scripts de [revue SQL](../../supabase/review/notifications-v2/) ont été exécutés dans deux bases indépendantes en mémoire. Les 83 contrôles sont passés sur PostgreSQL 17.5 et sur PostgreSQL 19.0 avec PostGIS. Le projet partagé de développement, sous PostgreSQL 17.6, a été consulté en lecture seule. Aucun envoi réel.
+Le 21 décembre 2026, les sept scripts de [revue SQL](../../supabase/review/notifications-v2/) ont été exécutés dans deux bases indépendantes en mémoire. Les 83 contrôles sont passés sur PostgreSQL 17.5 et sur PostgreSQL 19.0 avec PostGIS. Pendant cette recette isolée, le projet de production sous PostgreSQL 17.6 a été consulté en lecture seule. Le [journal de déploiement](../../project-management/roadmap/NOTIFICATIONS_V2.md#état-et-validations-restantes) décrit la mise en production ultérieure. Aucun envoi réel.
 
 ## Reproduire la recette
 
@@ -16,7 +16,7 @@ Pour la seconde passe, utiliser un autre dossier temporaire avec PGlite 0.6.3 et
 
 ## Résultats et corrections
 
-- **Proximité**. La première version renvoyait zéro pour tous les comptes pendant la pause du pilote. Le script 05 conserve désormais la fonction historique dans le schéma privé. Les comptes hors pilote gardent leur fonctionnement initial jusqu'à la validation générale. La fonction est reprise de la migration 20260801, dont le corps a été comparé à la fonction de développement. Une sortie à 155 minutes donne une alerte avant et après migration pour un compte hors pilote, aucune pour le volontaire V2. Une deuxième détection ne crée pas de doublon.
+- **Proximité**. La première version renvoyait zéro pour tous les comptes pendant la pause du pilote. Le script 05 conserve désormais la fonction historique dans le schéma privé. Les comptes hors pilote gardent leur fonctionnement initial jusqu'à la validation générale. La fonction est reprise de la migration 20260801, dont le corps a été comparé à la fonction de production. Une sortie à 155 minutes donne une alerte avant et après migration pour un compte hors pilote, aucune pour le volontaire V2. Une deuxième détection ne crée pas de doublon.
 - **Planification**. Le script 07 refuse la bascule si la file précédente contient encore des éléments. L'arrêt des anciens compteurs et la création du nouveau traitement forment une seule opération. Les tâches des rappels et des campagnes restent en place.
 - **Consentement et diffusion**. Le contrôle de diffusion vérifie l'accord de mise en service au moment du traitement. Une campagne terminée ne repart pas. Les tests vérifient les refus des push et du marketing, les comptes autorisés, les droits de la console et le refus d'une lecture pour un autre destinataire.
 - **Événements**. Une modification de lieu après annulation ne déclenche plus une seconde alerte de changement. Une sortie annulée est retirée de la liste et son rappel est écarté.
