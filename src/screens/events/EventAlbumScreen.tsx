@@ -6,14 +6,17 @@ import {
   Alert,
   FlatList,
   Pressable,
-  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Motion } from '@/constants/motion';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { screenHeaderStyles } from '@/components/ui/ScreenHeader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MessageCircle, Star, Users } from 'lucide-react-native';
+import { MessageCircle, RefreshCw, Star, Users } from 'lucide-react-native';
 import { AppBackground, Card, ScreenHeader, UserAvatar } from '@/components/ui';
 import { EventAlbumHero } from '@/components/events/album/EventAlbumHero';
 import {
@@ -87,7 +90,12 @@ function errorDetail(error: unknown, fallback: string): string {
 }
 
 export default function EventAlbumScreen() {
-  const { id, postId, commentId } = useLocalSearchParams<{ id: string; postId?: string; commentId?: string }>();
+  const { id, postId, commentId, fromDetail } = useLocalSearchParams<{
+    id: string;
+    postId?: string;
+    commentId?: string;
+    fromDetail?: string;
+  }>();
   const focusedPostId = Array.isArray(postId) ? postId[0] : postId;
   const router = useRouter();
   const { profile, session } = useAuth();
@@ -489,27 +497,86 @@ export default function EventAlbumScreen() {
     submittingDiscussion,
   ]);
 
-  if (loading && !event) {
-    return (
-      <View style={styles.container}>
+  const closeAlbum = useCallback(() => router.back(), [router]);
+  const showEventDetails = () => {
+    // Both /map-event/[id] and /events/[id] can present this album.
+    if (fromDetail === '1' && router.canGoBack()) {
+      closeAlbum();
+      return;
+    }
+    // A mention or a home card can open the album without a detail screen underneath.
+    router.replace(`/events/${id}` as never);
+  };
+  const reduceMotion = useReduceMotion();
+  const scrollY = useSharedValue(0);
+  const headerHeight = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const nativeScroll = useMemo(() => Gesture.Native(), []);
+  const canDismiss = !commentsPost && !contributionOpen && !guestGate;
+  const dismiss = useMemo(
+    () => Gesture.Pan()
+      .enabled(canDismiss)
+      .simultaneousWithExternalGesture(nativeScroll)
+      .activeOffsetY(12)
+      .failOffsetY(-8)
+      .failOffsetX([-18, 18])
+      .maxPointers(1)
+      .onTouchesDown((touches, manager) => {
+        // A drag returning to the top must never dismiss the album in the same stroke.
+        const y = touches.allTouches[0]?.y ?? Infinity;
+        if (y > headerHeight.value && scrollY.value > 1) manager.fail();
+      })
+      .onUpdate(({ translationY }) => {
+        if (!reduceMotion) dragY.value = Math.max(0, translationY);
+      })
+      .onFinalize(({ translationY, translationX, velocityY }, success) => {
+        const vertical = translationY > Math.abs(translationX);
+        const flick = translationY >= 36 && velocityY >= 750;
+        if (success && vertical && (translationY >= 100 || flick)) {
+          runOnJS(closeAlbum)();
+        } else if (dragY.value > 0) {
+          dragY.value = withSpring(0, Motion.spring.sheet);
+        }
+      }),
+    [canDismiss, closeAlbum, dragY, headerHeight, nativeScroll, reduceMotion, scrollY],
+  );
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.value }] }));
+
+  const renderAlbum = (content: React.ReactNode) => (
+    <GestureDetector gesture={dismiss}>
+      <Animated.View style={[styles.container, dragStyle]}>
         <AppBackground />
-        <ScreenHeader title="L’album du moment" onBack={() => router.back()} />
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.brand.secondary} />
+        <View onLayout={({ nativeEvent }) => { headerHeight.value = nativeEvent.layout.height; }}>
+          <ScreenHeader
+            title="L’album du moment"
+            onBack={closeAlbum}
+            right={event ? (
+              <Pressable
+                style={screenHeaderStyles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel="Actualiser l’album"
+                disabled={refreshing || commentsLoading}
+                onPress={() => { void Promise.all([loadData(true), reloadComments()]); }}
+              >
+                {refreshing || commentsLoading
+                  ? <ActivityIndicator color={colors.brand.secondary} />
+                  : <RefreshCw size={20} color={colors.brand.text} />}
+              </Pressable>
+            ) : undefined}
+          />
         </View>
-      </View>
-    );
-  }
+        {content}
+      </Animated.View>
+    </GestureDetector>
+  );
 
   if (!event) {
-    return (
-      <View style={styles.container}>
-        <AppBackground />
-        <ScreenHeader title="L’album du moment" onBack={() => router.back()} />
-        <View style={styles.center}>
-          <Text style={styles.emptyText}>Cet événement est indisponible.</Text>
-        </View>
-      </View>
+    return renderAlbum(
+      <View style={styles.center}>
+        {loading
+          ? <ActivityIndicator color={colors.brand.secondary} />
+          : <Text style={styles.emptyText}>Cet événement est indisponible.</Text>}
+      </View>,
     );
   }
 
@@ -602,7 +669,7 @@ export default function EventAlbumScreen() {
             <Text style={styles.body}>{event.description}</Text>
             <Pressable
               style={styles.linkButton}
-              onPress={() => router.push(`/events/${event.id}` as never)}
+              onPress={showEventDetails}
             >
               <Text style={styles.linkText}>Voir tous les détails de l’événement</Text>
             </Pressable>
@@ -681,10 +748,8 @@ export default function EventAlbumScreen() {
     );
   };
 
-  return (
-    <View style={styles.container}>
-      <AppBackground />
-      <ScreenHeader title="L’album du moment" onBack={() => router.back()} />
+  const list = (
+    <GestureDetector gesture={nativeScroll}>
       <AnimatedFlatList
         ref={listRef}
         data={items}
@@ -718,23 +783,21 @@ export default function EventAlbumScreen() {
           />
         }
         onScroll={(event) => {
+          scrollY.value = event.nativeEvent.contentOffset.y;
           offsets.current[activeTabRef.current] = event.nativeEvent.contentOffset.y;
         }}
         scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing || commentsLoading}
-            onRefresh={() => {
-              void Promise.all([loadData(true), reloadComments()]);
-            }}
-            tintColor={colors.brand.secondary}
-          />
-        }
+        bounces={false}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
+    </GestureDetector>
+  );
 
+  return (
+    <>
+      {renderAlbum(list)}
       {profile?.id ? (
         <EventPhotoContributionModal
           visible={contributionOpen}
@@ -795,7 +858,7 @@ export default function EventAlbumScreen() {
           setActiveAlbumPostId(null);
         }}
       />
-    </View>
+    </>
   );
 }
 

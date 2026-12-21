@@ -949,7 +949,7 @@ export default function EventDetailScreen() {
 
   const handleGoToAlbum = () => {
     if (!event) return;
-    router.push(`/events/${event.id}/album` as any);
+    router.push(`/events/${event.id}/album?fromDetail=1` as any);
   };
 
   const calendarPayload = () => {
