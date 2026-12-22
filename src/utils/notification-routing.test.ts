@@ -83,3 +83,13 @@ test('server recap, deferred single, cancellation and changed venue open their i
   assert.equal(resolveNotificationRoute('system', { kind: 'event_cancelled', route: 'agenda' }).href, '/agenda');
   assert.equal(resolveNotificationRoute('system', { kind: 'event_changed', eventId: id }).href, event);
 });
+
+test('album reactions accept only scoped official targets and valid submission keys', () => {
+  const eventId = 'c0dd0902-d85c-41d7-b320-f323e6269a09';
+  const reaction = (viewKey: string) => resolveNotificationRoute('album_post_reaction', { eventId, viewKey }).href;
+  if (process.env.EXPO_PUBLIC_FEATURE_EVENT_ALBUM === 'true') {
+    assert.equal(reaction('official:' + eventId), '/events/' + eventId + '/album?postId=official%3A' + eventId);
+    assert.equal(reaction('official:fc9303c9-8e93-456c-990c-7c5ad27170d2'), '/notifications');
+    assert.equal(reaction('submission:bad'), '/notifications');
+  } else assert.equal(reaction('official:' + eventId), '/map-event/' + eventId + '?origin=notification');
+});

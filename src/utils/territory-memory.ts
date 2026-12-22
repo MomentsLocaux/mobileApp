@@ -107,3 +107,10 @@ export function mergeMemoryPage(items: TerritoryMemory[], page: TerritoryMemory[
   }
   return next;
 }
+
+// Only rotate the preview. Keep the full feed in server order for cursor pagination.
+export function rotatePreview<T>(rows: T[], visits: number) {
+  if (rows.length < 2) return rows;
+  const offset = visits % rows.length;
+  return [...rows.slice(offset), ...rows.slice(0, offset)];
+}

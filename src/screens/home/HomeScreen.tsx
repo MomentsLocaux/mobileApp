@@ -2,6 +2,7 @@ import { useHomeTiming } from '@/hooks/useHomeTiming';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandIcon } from '@/components/ui/BrandIcon';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GuestGateModal } from '@/components/auth/GuestGateModal';
@@ -35,6 +36,7 @@ import { useTerritoryGem } from '@/hooks/useTerritoryGem';
 import { useTerritoryWeather } from '@/hooks/useTerritoryWeather';
 import { useTerritoryOverview } from '@/hooks/useTerritoryOverview';
 import { useTerritorySignals } from '@/hooks/useTerritorySignals';
+import { rotatePreview } from '@/utils/territory-memory';
 import type { TerritoryMemory } from '@/services/territory-signals.service';
 import { AnalyticsService } from '@/services/analytics.service';
 import { homeFriendContent } from '@/utils/home-friends';
@@ -107,6 +109,10 @@ export default function HomeScreen() {
     .filter((id): id is string => !!id);
   const friends = useHomeFriends(previewDay ? undefined : feed.profile?.id,
     [...featured, ...feed.poolEvents.map(e => e.id)], signals.memories.map(m => m.authorId).filter(Boolean));
+  const [previewOffset, setPreviewOffset] = useState(0);
+  useFocusEffect(React.useCallback(() => {
+    return () => setPreviewOffset(n => n + 1);
+  }, []));
   const { rows, preview } = homeFriendContent(friends.activity, signals.memories, feed.poolEvents, featured, territory.now.getTime());
   const seenTerritory = useRef('');
   const seenIndex = useRef('');
@@ -406,7 +412,7 @@ export default function HomeScreen() {
               loadMore={signals.nextMemories}
               onChanged={() => { void signals.refresh(); }}
               rows={rows}
-              preview={preview}
+              preview={rotatePreview(preview, previewOffset)}
               friendIds={friends.activity.authors}
               onOpenMemory={openMemory}
               onOpenSocial={id => {

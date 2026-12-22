@@ -81,7 +81,7 @@ export function TerritoryLifeSection({
       {viewing && <MemoryFeed memories={viewing.items} initialIndex={viewing.index} userId={userId}
         loadMore={loadMore} onChanged={onChanged} onClose={() => setViewing(null)}
         onOpen={memory => { setViewing(null); onOpenMemory(memory); }} />}
-      {memories.length > 0 ? (
+      {preview.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.header}>
             <Images size={25} color={colors.primary[800]} />

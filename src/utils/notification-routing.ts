@@ -92,6 +92,23 @@ export function resolveNotificationRoute(
   }
 
   const eventId = pickString(d, 'eventId', 'event_id');
+  if (type === 'album_post_reaction' || type === 'album_post_comment') {
+    if (!eventId || !EVENT_ID.test(eventId)) return inbox();
+    if (!features.eventAlbum) return eventSheet(eventId);
+    const target = pickString(d, 'viewKey', 'postId');
+    const comment = pickString(d, 'commentId');
+    const [source, id, extra] = target?.split(':') ?? [];
+    const valid = id && EVENT_ID.test(id) && extra == null &&
+      (source === 'submission' || (source === 'official' && id === eventId));
+    if (valid) {
+      const suffix = comment && EVENT_ID.test(comment) ? '&commentId=' + comment : '';
+      return { href: `/events/${eventId}/album?postId=${encodeURIComponent(target!)}${suffix}` };
+    }
+    if (!target && comment && EVENT_ID.test(comment)) {
+      return { href: `/events/${eventId}/album?commentId=${comment}` };
+    }
+    return inbox();
+  }
   if (type === 'social_mention') {
     const commentId = pickString(d, 'commentId');
     const postId = pickString(d, 'postId');

@@ -56,7 +56,7 @@ async function readSignals(
       trimCache();
       return next;
     } catch {
-      return { key, memoryError: true, memories: hit?.memories ?? [], memoriesAt: 0 };
+      return { key, memoryError: true, memories: [], memoriesAt: 0 };
     }
   })();
   inflight.set(key, promise);
@@ -103,11 +103,12 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
       void load(false);
     };
     const cached = key ? cache.get(key) : null;
-    if (cached && key) setSnapshot(cached);
+    if (cached && key && isCacheFresh(cached.memoriesAt, Date.now(), TERRITORY_CACHE_TTL.memoriesMs)) setSnapshot(cached);
+    else setSnapshot(null);
     const interaction = InteractionManager.runAfterInteractions(start);
     const fallback = setTimeout(start, 400);
     const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void load(false);
+      if (state === 'active') void load(true);
     });
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') void load(false);

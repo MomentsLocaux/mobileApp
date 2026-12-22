@@ -1,3 +1,4 @@
+import { AnalyticsService } from '@/services/analytics.service';
 import type { Mention } from '@/utils/comment-mentions';
 import { MentionText } from '@/components/events/CommentMentions';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -152,8 +153,11 @@ export default function EventAlbumScreen() {
     hasCheckedIn,
   });
 
+  const viewedId = useRef('');
+  const loadGeneration = useRef(0);
   const loadData = useCallback(async (refresh = false) => {
     if (!id) return;
+    const generation = ++loadGeneration.current;
     if (refresh) setRefreshing(true);
     else setLoading(true);
     try {
@@ -162,11 +166,17 @@ export default function EventAlbumScreen() {
         EventMediaSubmissionsService.listApprovedWithAuthors(id),
         CommunityService.listEventLikers(id, { limit: 100 }),
       ]);
+      if (generation !== loadGeneration.current) return;
+      if (nextEvent && viewedId.current !== id) {
+        viewedId.current = id;
+        AnalyticsService.track('album_opened');
+      }
       setEvent(nextEvent);
       setSubmissions(nextSubmissions);
       setLikers(nextLikers);
       try {
         const reactions = await AlbumReactionsService.loadForEvent(id, profile?.id ?? null);
+        if (generation !== loadGeneration.current) return;
         reactionStateRef.current = reactions;
         setReactionByPost(reactions);
       } catch {
@@ -182,15 +192,25 @@ export default function EventAlbumScreen() {
       } else {
         setHasCheckedIn(false);
       }
+    } catch {
+      if (generation === loadGeneration.current) {
+        setEvent(null);
+        setSubmissions([]);
+        setLikers([]);
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (generation === loadGeneration.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [id, profile?.id]);
 
+  const invalidateLoad = useCallback(() => { loadGeneration.current++; }, []);
   useEffect(() => {
     void loadData();
-  }, [loadData]);
+    return invalidateLoad;
+  }, [loadData, invalidateLoad]);
 
   const officialUrls = useMemo(() => {
     if (!event) return [];
@@ -298,7 +318,7 @@ export default function EventAlbumScreen() {
       next.push({ kind: 'photo-controls' });
       next.push(...filteredPosts.map((post) => ({ kind: 'post' as const, post })));
       if (filteredPosts.length === 0) {
-        next.push({ kind: 'empty', message: 'Aucune publication pour ce filtre.' });
+        next.push({ kind: 'empty', message: allPosts.length ? 'Aucune publication pour ce filtre.' : 'Aucune photo publiée pour le moment.' });
       }
       next.push({ kind: 'prompt' });
       return next;
@@ -320,7 +340,7 @@ export default function EventAlbumScreen() {
     }
     return [...next, { kind: 'people' }];
   }, [
-    discussionComments, commentId,
+    allPosts, discussionComments, commentId,
     filteredPosts,
     lifecycleConfig.ratingsEnabled,
     reviewComments,
@@ -497,7 +517,10 @@ export default function EventAlbumScreen() {
     submittingDiscussion,
   ]);
 
-  const closeAlbum = useCallback(() => router.back(), [router]);
+  const closeAlbum = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/notifications' as never);
+  }, [router]);
   const showEventDetails = () => {
     // Both /map-event/[id] and /events/[id] can present this album.
     if (fromDetail === '1' && router.canGoBack()) {
@@ -565,6 +588,9 @@ export default function EventAlbumScreen() {
             ) : undefined}
           />
         </View>
+        {event && !loading && focusedPostId && !allPosts.some(post => post.id === focusedPostId) ? (
+          <Text style={styles.emptyText}>Cette publication n’est plus disponible. Voici l’album.</Text>
+        ) : null}
         {content}
       </Animated.View>
     </GestureDetector>
@@ -575,7 +601,9 @@ export default function EventAlbumScreen() {
       <View style={styles.center}>
         {loading
           ? <ActivityIndicator color={colors.brand.secondary} />
-          : <Text style={styles.emptyText}>Cet événement est indisponible.</Text>}
+          : <Pressable accessibilityRole="button" onPress={() => void loadData()}>
+              <Text style={styles.emptyText}>Cet événement est indisponible. Réessayer</Text>
+            </Pressable>}
       </View>,
     );
   }
@@ -616,6 +644,7 @@ export default function EventAlbumScreen() {
       );
     }
     if (item.kind === 'prompt') {
+      if (!photoEligibility.allowed || !session || event.cancelled_at) return null;
       return (
         <AlbumContributionPrompt
           title={lifecycleConfig.contributionTitle}
