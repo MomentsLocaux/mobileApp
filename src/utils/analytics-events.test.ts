@@ -19,7 +19,8 @@ const queued = (id: string): QueuedAnalyticsEvent => ({
 });
 
 test('the engagement events are the only names', () => {
-  assert.equal(ANALYTICS_EVENT_NAMES.length, 22);
+  assert.equal(new Set(ANALYTICS_EVENT_NAMES).size, 27);
+  assert.equal(ANALYTICS_EVENT_NAMES.length, 27);
   assert.equal(sanitizeAnalyticsProps('app_opened', { platform: 'ios', version: '1.0.0', email: 'a@b.c' })?.email, undefined);
 });
 
