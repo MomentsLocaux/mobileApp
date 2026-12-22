@@ -1,3 +1,4 @@
+import { AnalyticsService } from '@/services/analytics.service';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import {
@@ -74,11 +75,14 @@ export function AdCardNative({ slotId, inset = false }: { slotId: string; inset?
           return;
         }
         loaded = nativeAd;
+        const slot = slotId === 'home' ? 'home' : slotId.startsWith('list-') ? 'list' : 'detail';
+        AnalyticsService.track('ad_loaded', { slot });
         // A ScrollView lays out off-screen cards too. Only the SDK confirms exposure.
         nativeAd.addAdEventListener(NativeAdEventType.IMPRESSION, () => {
           if (cancelled || displayed.current) return;
           displayed.current = true;
           commitAdImpression(slotId);
+          AnalyticsService.track('ad_impression', { slot });
         });
         setAd(nativeAd);
       } catch (error) {
