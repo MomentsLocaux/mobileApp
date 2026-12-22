@@ -41,7 +41,7 @@ import type { TerritoryMemory } from '@/services/territory-signals.service';
 import { AnalyticsService } from '@/services/analytics.service';
 import { homeFriendContent } from '@/utils/home-friends';
 import { haptics } from '@/utils/haptics';
-import { buildTerritoryGreeting, nearestTerritoryRadius, nextTerritoryRadius, type Notebook } from '@/utils/territory-activity';
+import { buildTerritoryGreeting, nearestTerritoryRadius, type Notebook } from '@/utils/territory-activity';
 import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
 
 const LocationGlyph = ({ size = 32 }: { size?: number }) => <BrandIcon name="pin" size={size} />;
@@ -58,11 +58,16 @@ export default function HomeScreen() {
   const [publications, setPublications] = useState<PublicationSelection | null>(null);
   const { previewDay } = feed;
   const selectBook = (next: Notebook | null) => {
+    feed.restoreRadius();
     setBook(next);
     setMenu(null);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
-  const setRadius = (radiusKm: number) => book ? setBook({ ...book, radiusKm }) : feed.setBrowseRadius(radiusKm);
+  const setRadius = (radiusKm: number) => {
+    feed.restoreRadius();
+    if (book) setBook({ ...book, radiusKm });
+    else feed.setBrowseRadius(radiusKm);
+  };
   const dateLabel = previewDay
     ? new Date(previewDay + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     : 'Aujourd’hui';
@@ -187,7 +192,7 @@ export default function HomeScreen() {
     const target = memory.kind === 'photo' ? 'postId=' + encodeURIComponent(memory.viewKey) : 'commentId=' + memory.postId;
     router.push(`/events/${memory.eventId}/album?${target}` as never);
   };
-  const widerRadius = territoryEnabled ? nextTerritoryRadius(feed.browseRadiusKm) : null;
+  const widerRadius = feed.wider?.radius;
   const territoryLabel = !territoryEnabled || !feed.browseCenter
     ? null
     : feed.territorySource === 'manual'
@@ -362,15 +367,16 @@ export default function HomeScreen() {
             onRetry={previewDay ? territory.error ? territory.refresh : dated.retry : feed.retry}
             distanceLabelFor={feed.distanceLabelFor}
             isHearted={feed.isHearted}
-            canWiden={territoryEnabled ? widerRadius != null : feed.canWiden}
+            canWiden={widerRadius != null}
+            widerCount={feed.wider?.count}
             alternative={feed.alternative}
             widerRadius={widerRadius}
-            showNextDays={!previewDay && !feed.complete}
+            showNextDays={false}
             onSlotChange={feed.setSlot}
             onPressEvent={feed.openEvent}
             onToggleHeart={(event) => void feed.toggleHeart(event)}
             onOpenMap={feed.openMapForSlot}
-            onWiden={widerRadius != null ? () => book ? setRadius(widerRadius) : feed.expand(widerRadius) : feed.widen}
+            onWiden={() => { if (widerRadius != null) feed.expand(widerRadius); }}
             onNextDays={feed.showNextDays}
           />}
           {!previewDay && gem.gem && (gem.gem.status === 'sealed' || gem.event) ? (

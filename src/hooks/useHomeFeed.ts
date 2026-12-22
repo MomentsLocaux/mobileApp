@@ -34,7 +34,7 @@ import {
 import { eventMatchesDatePreset } from '@/utils/event-date-windows';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
 import { getBoundsFromRadiusKm } from '@/utils/search-helpers';
-import { resolveTerritoryContext, type Notebook } from '@/utils/territory-activity';
+import { nextTerritoryRadius, resolveTerritoryContext, type Notebook } from '@/utils/territory-activity';
 import type { DatePreset } from '@/constants/filters';
 
 const HOME_POOL_LIMIT = 120;
@@ -95,9 +95,25 @@ export function useHomeFeed(notebook?: Notebook | null) {
   }), [gpsLatitude, gpsLongitude, place.center, place.radiusKm, snapshot?.center]);
   const browseCenter = territory.center;
   const baseRadius = Math.min(HOME_NEARBY_MAX_RADIUS_KM, territory.radiusKm);
-  const baseKey = zoneKey(browseCenter, baseRadius);
+  const baseKey = [userId, notebook ? 'book' : 'home', zoneKey(browseCenter, baseRadius)].join('|');
   const [expansion, setExpansion] = useState<{ key: string; radius: number }>();
-  const expanded = !notebook && expansion?.key === baseKey;
+  const expanded = expansion?.key === baseKey;
+  const returnPlace = useRef<{ original: typeof storedPlace; transferred: typeof storedPlace; revision: number } | null>(null);
+  useFocusEffect(useCallback(() => {
+    const pending = returnPlace.current;
+    returnPlace.current = null;
+    if (!pending) return;
+    const filters = useDiscoveryFiltersStore.getState();
+    if (filters.searchRevision === pending.revision && filters.place === pending.transferred) {
+      filters.setPlace(pending.original);
+    }
+    setExpansion(undefined);
+  }, []));
+  const rememberTransfer = useCallback(() => {
+    if (!expanded) return;
+    const filters = useDiscoveryFiltersStore.getState();
+    returnPlace.current = { original: storedPlace, transferred: filters.place, revision: filters.searchRevision };
+  }, [expanded, storedPlace]);
   const browseRadiusKm = expanded ? expansion.radius : baseRadius;
   useEffect(() => { setExpansion(undefined); }, [baseKey, notebook]);
   const key = zoneKey(browseCenter, browseRadiusKm);
@@ -131,7 +147,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
           centerLat: browseCenter.latitude, centerLon: browseCenter.longitude, radiusKm: browseRadiusKm, includePast: false,
         })).filter(event => isHomeEventEligible(event, new Date()));
         useEventPreviewStore.getState().rememberEvents(events);
-        if (!notebook) useDiscoverySnapshotStore.getState().setHomeSnapshot({ queryKey: `contextual:${key}`, center: browseCenter, radiusKm: browseRadiusKm, eventIds: events.map(event => event.id), storedAt: Date.now() });
+        if (!expanded && !notebook) useDiscoverySnapshotStore.getState().setHomeSnapshot({ queryKey: `contextual:${key}`, center: browseCenter, radiusKm: browseRadiusKm, eventIds: events.map(event => event.id), storedAt: Date.now() });
         setPool({ key, events, complete: viewport.events.length < HOME_POOL_LIMIT, fetchedAt: Date.now() });
       } catch {
         if (mounted.current && request === requestRef.current && currentKey.current === key) setPoolError('La mise à jour est indisponible. Tu peux réessayer.');
@@ -144,7 +160,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
     })();
     inFlight.current = { key, promise };
     return promise;
-  }, [browseCenter, browseRadiusKm, hydrated, key, notebook, previewDay]);
+  }, [browseCenter, browseRadiusKm, expanded, hydrated, key, notebook, previewDay]);
 
   useEffect(() => { void loadPool(); }, [loadPool, dayKey]);
 
@@ -199,6 +215,32 @@ export function useHomeFeed(notebook?: Notebook | null) {
   const rankContext = useMemo(() => ({ now, slot, center: browseCenter, preferredCategorySlugs: privateData.userId === userId && userId ? privateData.themes : [], categorySlugs }), [now, slot, browseCenter, privateData, userId, categorySlugs]);
   const rankedEvents = useMemo(() => rankHomeEvents(poolEvents, { ...rankContext, excludeIds: nextEvent ? [nextEvent.id] : [] }), [poolEvents, rankContext, nextEvent]);
   const slotCount = useMemo(() => countHomeSlotEvents(poolEvents, slot, now), [poolEvents, slot, now]);
+  const alternative = !previewDay && !slotCount ? alternativeHomeSlot(poolEvents, slot, now, nextEvent?.id) : null;
+  const [wider, setWider] = useState<{ key: string; radius: number; count: string }>();
+  const probeRadius = nextTerritoryRadius(browseRadiusKm);
+  const probeKey = !alternative && !slotCount && !previewDay && !poolError && !poolLoading &&
+    pool.key === key && pool.fetchedAt && probeRadius && probeRadius <= HOME_NEARBY_MAX_RADIUS_KM
+    ? [key, pool.fetchedAt, slot, nextEvent?.id, userId].join('|') : '';
+  const lat = browseCenter?.latitude;
+  const lon = browseCenter?.longitude;
+  useEffect(() => {
+    if (!probeKey || !probeRadius || lat == null || lon == null) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const bounds = getBoundsFromRadiusKm(lat, lon, probeRadius);
+      void listMapViewportForMap({ ...bounds, limit: HOME_POOL_LIMIT }, 'current').then(viewport => {
+        if (cancelled) return;
+        const at = new Date();
+        const candidates = filterEvents(viewport.events, {
+          centerLat: lat, centerLon: lon, radiusKm: probeRadius, includePast: false,
+        }).filter(event => event.id !== nextEvent?.id && isHomeEventEligible(event, at));
+        const count = countHomeSlotEvents(candidates, slot, at);
+        setWider(count ? { key: probeKey, radius: probeRadius,
+          count: String(count) + (viewport.events.length >= HOME_POOL_LIMIT ? '+' : '') } : undefined);
+      }).catch(() => { if (!cancelled) setWider(undefined); });
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [lat, lon, nextEvent?.id, probeKey, probeRadius, slot]);
   const pulse = useMemo(() => selectLocalPulse(poolEvents, rankContext), [poolEvents, rankContext]);
 
   useEffect(() => {
@@ -257,11 +299,12 @@ export function useHomeFeed(notebook?: Notebook | null) {
       when: temporal.when, content: { ...EMPTY_CONTENT, duration },
       place: { center, radiusKm: browseRadiusKm, label: options?.label || place.label || 'Autour de moi' },
     }, { status: temporal.status, applied: true });
+    rememberTransfer();
     // A Home search without explicit IDs is scoped to the requested circle.
     useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
     useMapTransferStore.getState().setHomeTransfer();
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
-  }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, router]);
+  }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, rememberTransfer, router]);
   const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
     if (!ids.length || !browseCenter) return;
     void EventsService.getEventsByIds(ids).then((events) => {
@@ -277,6 +320,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
         content: { ...EMPTY_CONTENT, duration },
         place: { center: browseCenter, radiusKm: browseRadiusKm, label: place.label || 'Autour de moi' },
       }, { status: 'all', applied: true });
+      rememberTransfer();
       const revision = useDiscoveryFiltersStore.getState().searchRevision;
       useTerritoryPinStore.getState().arm(ordered.map((event) => event.id), revision);
       useMapTransferStore.getState().setHomeTransfer();
@@ -284,7 +328,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
     }).catch(() => {
       Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
     });
-  }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, router]);
+  }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, rememberTransfer, router]);
   const showSearchResults = useCallback(() => {
     // SearchBar has committed the filters. Discard any previous selection of pinned events.
     useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
@@ -347,7 +391,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
     showSearchResults, openProfile: () => protectedNavigate('/(tabs)/profile'), openNotifications: () => protectedNavigate('/notifications'),
     openProposals,
     slot, setSlot: (value: HomeTimeSlot) => { manualSlot.current = true; setSlot(value); },
-    alternative: !previewDay && !slotCount ? alternativeHomeSlot(poolEvents, slot, now, nextEvent?.id) : null,
+    alternative, wider: wider?.key === probeKey ? wider : undefined,
     expanded, expand: (radius: number) => setExpansion({ key: baseKey, radius }),
     restoreRadius: () => setExpansion(undefined),
     rankedEvents, slotCount, complete, hero, pulse, nextEvent, reasonFor, pendingHearts,
