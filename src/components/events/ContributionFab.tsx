@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -73,6 +74,7 @@ export function ContributionFab({
   const startX = useSharedValue(initial.x);
   const startY = useSharedValue(initial.y);
   const scale = useSharedValue(1);
+  const dragging = useSharedValue(false);
   const minX = useSharedValue(bounds.minX);
   const maxX = useSharedValue(bounds.maxX);
   const minY = useSharedValue(bounds.minY);
@@ -186,6 +188,7 @@ export function ContributionFab({
       startSideSV.value = translateX.value + CONTRIBUTION_FAB_SIZE / 2 < screenWidth.value / 2 ? 0 : 1;
     })
     .onStart(() => {
+      dragging.value = true;
       if (!reduceMotionSV.value) {
         scale.value = withTiming(1.08, { duration: Motion.duration.micro });
       }
@@ -233,7 +236,6 @@ export function ContributionFab({
       if (reduceMotionSV.value) {
         translateX.value = next.x;
         translateY.value = next.y;
-        scale.value = 1;
       } else {
         translateX.value = withSpring(next.x, {
           damping: Motion.spring.inertial.damping,
@@ -249,9 +251,13 @@ export function ContributionFab({
           overshootClamping: true,
           velocity: contributionFabInertiaVelocity(event.velocityY),
         });
-        scale.value = withSpring(1, Motion.spring.soft);
       }
       runOnJS(persistPosition)(next.x, next.y, next.peeked);
+    })
+    .onFinalize(() => {
+      if (!dragging.value) return;
+      dragging.value = false;
+      scale.value = reduceMotionSV.value ? 1 : withSpring(1, Motion.spring.soft);
     });
 
   const tap = Gesture.Tap()
@@ -263,7 +269,8 @@ export function ContributionFab({
       }
     })
     .onFinalize(() => {
-      scale.value = reduceMotionSV.value ? 1 : withSpring(1, Motion.spring.soft);
+      // The tap also finalizes when the pan wins the gesture.
+      if (!dragging.value) scale.value = reduceMotionSV.value ? 1 : withSpring(1, Motion.spring.snappy);
     })
     .onEnd(() => {
       if (peekedSV.value) {
@@ -296,6 +303,11 @@ export function ContributionFab({
     ],
   }));
 
+  // Only the artwork moves vertically. Keep the gesture bounds and edge snap stable.
+  const faceStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.min(3, (1 - scale.value) * 50) }],
+  }));
+
   return (
     <GestureDetector gesture={composed}>
       <Animated.View
@@ -311,7 +323,25 @@ export function ContributionFab({
         }
         style={[styles.fab, { backgroundColor: color }, animatedStyle]}
       >
-        <BrandIcon name="plus" size={22} color={colors.brand.onAccent} fillColor={colors.brand.page} />
+        <View pointerEvents="none" style={styles.base} />
+        <Animated.View pointerEvents="none" style={[styles.face, faceStyle]}>
+          <Svg width="100%" height="100%" viewBox="0 0 56 56" style={StyleSheet.absoluteFill} accessible={false}>
+            <Defs>
+              <LinearGradient id="fabLight" x1="35%" y1="0%" x2="65%" y2="100%">
+                <Stop offset="0%" stopColor={colors.brand.page} stopOpacity={0.48} />
+                <Stop offset="46%" stopColor={colors.brand.page} stopOpacity={0} />
+                <Stop offset="56%" stopColor={colors.brand.ink} stopOpacity={0} />
+                <Stop offset="100%" stopColor={colors.brand.ink} stopOpacity={0.19} />
+              </LinearGradient>
+            </Defs>
+            <Circle cx={28} cy={28} r={28} fill={colors.brand.page} />
+            <Circle cx={28} cy={28} r={26} fill={color} />
+            <Circle cx={28} cy={28} r={26} fill="url(#fabLight)" />
+            <Path d="M 9 15 A 23 23 0 0 1 36 6.5" stroke={colors.brand.page} strokeOpacity={0.65}
+              strokeWidth={1.6} strokeLinecap="round" fill="none" />
+          </Svg>
+          <BrandIcon name="plus" size={34} color={colors.brand.onAccent} fillColor={colors.brand.page} />
+        </Animated.View>
       </Animated.View>
     </GestureDetector>
   );
@@ -325,15 +355,23 @@ const styles = StyleSheet.create({
     width: CONTRIBUTION_FAB_SIZE,
     height: CONTRIBUTION_FAB_SIZE,
     borderRadius: CONTRIBUTION_FAB_SIZE / 2,
+    shadowColor: colors.brand.ink,
+    shadowOpacity: 0.36,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 8,
+    elevation: 12,
+  },
+  base: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: CONTRIBUTION_FAB_SIZE / 2,
+    backgroundColor: colors.brand.ink,
+    opacity: 0.45,
+  },
+  face: {
+    ...StyleSheet.absoluteFillObject,
+    top: -4,
+    bottom: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: colors.brand.page,
-    overflow: 'visible',
-    shadowColor: colors.neutral[900],
-    shadowOpacity: 0.22,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 6,
   },
 });
