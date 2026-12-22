@@ -119,6 +119,7 @@ const inferBugAttachmentContentType = (ext: string, mimeType?: string) => {
 };
 
 const EVENT_FULL_SELECT = `
+  cancelled_at,
   id,
   creator_id,
   title,
@@ -179,6 +180,7 @@ const EVENT_LIGHT_SELECT = `
 // Card / list feed: enough for EventResultCard without media[] / geography embeds
 // (EVENT_FULL_SELECT + media on hundreds of rows times out → empty Home).
 const EVENT_CARD_SELECT = `
+  cancelled_at,
   id,
   creator_id,
   title,

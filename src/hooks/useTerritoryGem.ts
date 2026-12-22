@@ -66,7 +66,7 @@ export function useTerritoryGem({ enabled, userKey, center, radiusKm, now }: Opt
       const [event] = await EventsService.getEventsByIds([next.eventId]);
       if (request !== requestRef.current) return null;
       // Commit the gem and its visible event together so the opening never loses its host.
-      if (!event || event.id !== next.eventId) {
+      if (!event || event.cancelled_at || event.status !== 'published' || event.visibility !== 'public' || event.id !== next.eventId) {
         remember(key, null, null);
         return null;
       }
@@ -88,7 +88,7 @@ export function useTerritoryGem({ enabled, userKey, center, radiusKm, now }: Opt
     setRevealing(false);
     void load();
     const listener = AppState.addEventListener('change', state => {
-      if (state === 'active') void load();
+      if (state === 'active') void load(false, true);
     });
     return () => {
       invalidate();

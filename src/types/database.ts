@@ -281,6 +281,7 @@ export interface Profile {
 }
 
 export interface Event {
+  cancelled_at?: string | null;
   id: string;
   creator_id: string;
   /** organizer_create | community_suggest — see migration 20260825_events_submission_source.sql */
