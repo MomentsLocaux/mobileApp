@@ -2,11 +2,13 @@ import { Share } from 'react-native';
 import { WEBSITE_CANONICAL_ORIGIN } from '../constants/website';
 import { openInAppEventShare } from './event-share-host';
 import {
+  getAppInviteUrl,
   getEventShareMessage,
   type ShareableEvent,
 } from './event-share-message';
 
 export {
+  getAppInviteUrl,
   getAppShareMessage,
   getEventAppLink,
   getEventShareMessage,
@@ -22,6 +24,10 @@ const DEFAULT_SHARE_ORIGIN = WEBSITE_CANONICAL_ORIGIN;
 export function getPublicShareOrigin(): string {
   const raw = process.env.EXPO_PUBLIC_APP_SHARE_URL || DEFAULT_SHARE_ORIGIN;
   return raw.replace(/\/+$/, '');
+}
+
+export function getPublicInviteUrl(): string {
+  return getAppInviteUrl(getPublicShareOrigin());
 }
 
 export async function shareEventExternally(event: ShareableEvent): Promise<void> {

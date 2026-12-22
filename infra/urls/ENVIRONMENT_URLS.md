@@ -73,7 +73,8 @@ See `infra/runbooks/PUSH_NOTIFICATIONS.md`.
 | Value | Purpose |
 | --- | --- |
 | `moments-locaux://auth/callback` | Site URL + OAuth / email confirm |
-| `moments-locaux://auth/reset-password` | Password recovery deep link |
+| `https://www.moments-locaux.com/fr/reset-password` | Password recovery email landing |
+| `moments-locaux://auth/reset-password` | Password recovery deep link, opened from the website fallback |
 | `moments-locaux://**` | Wildcard deep links |
 | `exp://**` | Expo Go / local Metro |
 

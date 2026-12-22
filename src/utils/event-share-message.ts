@@ -1,4 +1,8 @@
-import { WEBSITE_FR_ORIGIN } from '../constants/website';
+import {
+  WEBSITE_CANONICAL_ORIGIN,
+  WEBSITE_DOWNLOAD_PATH,
+  WEBSITE_FR_ORIGIN,
+} from '../constants/website';
 
 /** App deeplink handled by Expo Router (`app/events/[id].tsx`). */
 export function getEventAppLink(eventId: string): string {
@@ -19,6 +23,19 @@ export function getEventShareMessage(title: string, eventId: string): string {
 /** Invite to the app. The url stays on its own line so it becomes the hyperlink. */
 export function getAppShareMessage(shareUrl: string): string {
   return `Viens découvrir Moments Locaux avec moi.\n${shareUrl}`;
+}
+
+/** Public invite URL: waitlist / download page, not the coming-soon root. */
+export function getAppInviteUrl(origin = WEBSITE_CANONICAL_ORIGIN): string {
+  try {
+    const url = new URL(origin);
+    if (url.hostname === "moments-locaux.com") {
+      url.hostname = "www.moments-locaux.com";
+    }
+    return `${url.origin}${WEBSITE_DOWNLOAD_PATH}`;
+  } catch {
+    return `${WEBSITE_CANONICAL_ORIGIN}${WEBSITE_DOWNLOAD_PATH}`;
+  }
 }
 
 /** Opening line sent with an internal event share. */
