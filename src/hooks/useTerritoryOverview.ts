@@ -18,6 +18,8 @@ const CACHE_MS = TERRITORY_CACHE_TTL.overviewMs;
 
 const sessionThresholds = new Map<string, string | null>();
 const sessionVisitWritten = new Set<string>();
+let visitWrites = Promise.resolve();
+let visitNumber = 0;
 const overviewCache = new Map<string, { at: number; data: TerritoryOverview }>();
 
 type VisitMap = Record<string, string>;
@@ -46,6 +48,7 @@ export function useTerritoryOverview(input: {
   const [overview, setOverview] = useState<TerritoryOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [visit, setVisit] = useState(visitNumber);
   const [since, setSince] = useState<string | null>(null);
   const [readyKey, setReadyKey] = useState('');
   const [now, setNow] = useState(() => new Date());
@@ -63,28 +66,39 @@ export function useTerritoryOverview(input: {
     if (!enabled || !territoryKey) return;
     if (previewDay) { setReadyKey(territoryKey); return; }
     let cancelled = false;
-    void persistStorage.getItem(VISIT_KEY).then((raw) => {
+    void visitWrites.then(() => persistStorage.getItem(VISIT_KEY)).then((raw) => {
       if (cancelled) return;
       const stored = readVisits(raw)[territoryKey] ?? null;
       setSince(freezeVisitThreshold(sessionThresholds, territoryKey, stored));
-    }).finally(() => {
+    }).catch(() => { if (!cancelled) setSince(null); }).finally(() => {
       if (!cancelled) setReadyKey(territoryKey);
     });
     return () => {
       cancelled = true;
     };
-  }, [enabled, territoryKey, previewDay]);
+  }, [enabled, territoryKey, previewDay, visit]);
 
   const load = useCallback((force = false) => {
     if (!enabled || !visitReady || !snapped || !cellKey) return Promise.resolve();
     const currentNow = previewDay ? new Date(previewDay + 'T12:00:00') : new Date();
     setNow(currentNow);
     const dayStart = localDayStartIso(currentNow);
-    const cacheKey = `${cellKey}:${radiusKm}:${dayStart}:${since ?? ''}`;
+    const cacheKey = `${userKey}:${cellKey}:${radiusKm}:${dayStart}:${since ?? ''}`;
     const request = ++requestRef.current;
+    const rememberVisit = () => {
+      const visitKey = `${userKey}:${cellKey}:${radiusKm}`;
+      if (previewDay || sessionVisitWritten.has(visitKey)) return;
+      sessionVisitWritten.add(visitKey);
+      visitWrites = visitWrites.then(async () => {
+        const visits = readVisits(await persistStorage.getItem(VISIT_KEY));
+        visits[visitKey] = currentNow.toISOString();
+        await persistStorage.setItem(VISIT_KEY, JSON.stringify(visits));
+      }).catch(() => { sessionVisitWritten.delete(visitKey); });
+    };
     const cached = overviewCache.get(cacheKey);
     if (!force && cached && Date.now() - cached.at < CACHE_MS) {
       setOverview(cached.data);
+      rememberVisit();
       setError(null);
       setLoading(false);
       return Promise.resolve();
@@ -105,14 +119,7 @@ export function useTerritoryOverview(input: {
         overviewCache.set(cacheKey, { at: Date.now(), data });
         if (overviewCache.size > 32) overviewCache.delete([...overviewCache.keys()][0]);
         setOverview(data);
-        const visitKey = `${userKey}:${cellKey}:${radiusKm}`;
-        if (!previewDay && !sessionVisitWritten.has(visitKey)) {
-          sessionVisitWritten.add(visitKey);
-          const raw = await persistStorage.getItem(VISIT_KEY);
-          const visits = readVisits(raw);
-          visits[visitKey] = new Date().toISOString();
-          await persistStorage.setItem(VISIT_KEY, JSON.stringify(visits));
-        }
+        rememberVisit();
       })
       .catch((reason: unknown) => {
         if (request !== requestRef.current) return;
@@ -130,8 +137,17 @@ export function useTerritoryOverview(input: {
   useEffect(() => {
     if (!enabled || previewDay) return;
     const timer = setInterval(() => setNow(new Date()), 60_000);
+    let background = false;
     const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void load();
+      if (state === 'background') background = true;
+      if (state === 'active' && background) {
+        background = false;
+        sessionThresholds.clear();
+        sessionVisitWritten.clear();
+        requestRef.current++;
+        setReadyKey('');
+        setVisit(++visitNumber);
+      }
     });
     return () => {
       clearInterval(timer);

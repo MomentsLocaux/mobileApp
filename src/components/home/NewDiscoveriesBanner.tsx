@@ -14,7 +14,7 @@ export function NewDiscoveriesBanner({ count, truncated, onPress }: Props) {
   if (count <= 0) return null;
   const label = formatTerritoryCount(count, truncated);
   const ideas = count === 1 ? '1 nouveauté' : `${label} nouveautés`;
-  const title = `${ideas} depuis ta dernière visite`;
+  const title = truncated ? 'Les 80 dernières nouveautés depuis ta visite' : `${ideas} depuis ta dernière visite`;
   return (
     <View style={styles.banner}>
       <HomeMapAction variant="wide" label={title} accessibilityLabel={title + '. Voir sur la carte.'} onPress={onPress} />
