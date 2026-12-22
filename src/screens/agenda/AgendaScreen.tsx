@@ -52,6 +52,7 @@ import {
   countAgendaDayActivities,
   eventOverlapsLocalRange,
   filterAgendaBucketEvents,
+  resolveAgendaBucket,
   filterAgendaContentEvents,
   groupAgendaEventsByDay,
   isSameLocalDay,
@@ -196,7 +197,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
       const favoriteSet = new Set(favoriteIds);
       replaceFavorites(interested.filter((event) => favoriteSet.has(event.id)));
       replaceLikes(likedIds);
-      setMapPreviewEvent((current) => current ? interested.find((event) => event.id === current.id) ?? null : null);
+      setMapPreviewEvent((current) => current ? interested.find((event) => event.id === current.id && !event.cancelled_at) ?? null : null);
       setFollowedMembers(
         follows.map((row) => ({
           user_id: row.user_id,
@@ -239,9 +240,17 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   const filteredInterestedEvents = useMemo(() => filterAgendaContentEvents(interestedEvents, agendaFilters), [interestedEvents, agendaFilters]);
 
   useEffect(() => {
-    setMapPreviewEvent(current => current && filteredEvents.some(event => event.id === current.id) ? current : null);
+    setMapPreviewEvent(current => current && filteredEvents.some(event => event.id === current.id && !event.cancelled_at) ? current : null);
   }, [filteredEvents]);
 
+  const nextCancellation = filteredEvents
+    .filter(event => event.cancelled_at && Date.parse(event.starts_at) >= now.getTime() &&
+      !eventOverlapsLocalRange(event, selectedDay, selectedDay))
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+    .find(event => {
+      const bucket = resolveAgendaBucket(event, membership, now);
+      return bucket && buckets.includes(bucket);
+    });
   const dayCount = useMemo(
     () => countAgendaDayActivities(filteredEvents, selectedDay, membership, flags, now),
     [filteredEvents, flags, membership, now, selectedDay],
@@ -599,6 +608,19 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
                 />
               }
             >
+            {nextCancellation && (
+              <TouchableOpacity accessibilityRole="button" style={styles.albumLink} onPress={() => {
+                const day = new Date(nextCancellation.starts_at);
+                setSelectedDay(day);
+                setAnchor(day);
+                setSelectedBucket(resolveAgendaBucket(nextCancellation, membership, now));
+                setShowMap(false);
+              }}>
+                <Text style={styles.albumText}>
+                  Annulé le {new Date(nextCancellation.starts_at).toLocaleDateString('fr-FR')} · {nextCancellation.title} · Voir les alternatives
+                </Text>
+              </TouchableOpacity>
+            )}
             <AgendaCountLabel count={dayCount} />
 
             {buckets.map((bucket) => (
