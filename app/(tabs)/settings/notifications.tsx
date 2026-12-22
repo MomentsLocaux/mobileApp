@@ -2,13 +2,12 @@ import {
   Bell,
   CalendarClock,
   Gift,
-  Heart,
   Info,
-  MapPin,
   Navigation,
   Sparkles,
   Users,
 } from 'lucide-react-native';
+import { HeartIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
@@ -261,11 +260,11 @@ export default function NotificationsSettingsScreen() {
       <SettingsSectionCard
         title="Près de moi"
         description="Nouveaux moments dans votre rayon, ou quand vous vous en approchez."
-        icon={MapPin}
+        icon={LocationIcon}
       >
         <SettingsRow
           label="Nouveaux moments près de moi"
-          icon={MapPin}
+          icon={LocationIcon}
           noBorder
           right={
             <Switch value={prefs.notify_event_nearby} onValueChange={(value) => persist({ notify_event_nearby: value })} />
@@ -332,7 +331,7 @@ export default function NotificationsSettingsScreen() {
       <SettingsSectionCard
         title="Social & rappels"
         description="Activité autour de vous et rappels avant un moment."
-        icon={Heart}
+        icon={HeartIcon}
       >
         {prefs.notify_marketing !== undefined && <SettingsRow label="Actualités et offres de Moments Locaux" icon={Sparkles}
           right={<Switch value={Boolean(prefs.notify_marketing)} onValueChange={(value) => persist({ notify_marketing: value })} />} />}
@@ -350,7 +349,7 @@ export default function NotificationsSettingsScreen() {
         {showSocial ? (
           <SettingsRow
             label="Activité sociale (likes, nouveaux abonnés)"
-            icon={Heart}
+            icon={HeartIcon}
             noBorder={!showFollowedCreator && !showRewards}
             right={
               <Switch

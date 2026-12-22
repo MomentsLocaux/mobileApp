@@ -2,7 +2,7 @@ import React, { useRef, forwardRef, useImperativeHandle, useCallback, useMemo, u
 import { Motion } from '@/constants/motion';
 import { StyleSheet, View, Text, Platform } from 'react-native';
 import Mapbox, { type MapState } from '@rnmapbox/maps';
-import { MapPin } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { colors } from '../../constants/theme';
 import Constants from 'expo-constants';
 import type { FeatureCollection } from 'geojson';
@@ -397,7 +397,7 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
   if (Platform.OS === 'web' || !isMapboxAvailable) {
     return (
       <View style={styles.unavailableContainer}>
-        <MapPin size={36} color={colors.neutral[400]} />
+        <LocationIcon size={36} color={colors.neutral[400]} />
         <Text style={styles.unavailableTitle}>Carte non disponible sur le web</Text>
         <Text style={styles.unavailableText}>
           Ouvre l&apos;app avec un client Expo Dev (iOS/Android) pour voir la carte Mapbox.

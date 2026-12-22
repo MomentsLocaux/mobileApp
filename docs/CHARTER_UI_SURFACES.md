@@ -1,5 +1,7 @@
 # Charter UI surfaces checklist
 
+**UI-ICONS-002** · Les actions de partage, cœur, retour, fermeture, agenda, date, lieu et réglages utilisent les tracés de `actionPaths` (24 unités, trait arrondi de 1,85 par défaut) via `BrandIcon` et `ActionIcons`. Le cœur actif garde son remplissage. Les autres symboles de marque conservent le Duo végétal. Voir la [planche](../audits/ui-icons/comparatif.html).
+
 Living checklist of mobile surfaces that must stay aligned with the light brand charter
 (`src/constants/theme.ts`, website `docs/charte-graphique.md`).
 

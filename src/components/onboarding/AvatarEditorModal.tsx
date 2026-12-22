@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, RotateCcw, Shuffle, X } from 'lucide-react-native';
+import { Check, RotateCcw, Shuffle } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { AVATAR_PRESETS, getEditableAvatarConfig, type AvatarPreset } from '@/constants/avatar-presets';
 import {
   AVATAR_COLOR_OPTIONS,
@@ -110,7 +111,7 @@ export function AvatarEditorModal({ initialUrl, onApply, onClose }: Props) {
               {!compact && <Text style={styles.subtitle}>Un portrait qui te ressemble.</Text>}
             </View>
             <TouchableOpacity onPress={onClose} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Fermer sans appliquer">
-              <X size={22} color={colors.brand.text} />
+              <CloseIcon size={22} color={colors.brand.text} />
             </TouchableOpacity>
           </View>
 

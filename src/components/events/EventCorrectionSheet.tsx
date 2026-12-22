@@ -23,7 +23,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronRight, Copy, MapPin, Pencil, X } from 'lucide-react-native';
+import { Check, ChevronRight, Copy, Pencil } from 'lucide-react-native';
+import { LocationIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import { CategorySelector } from '@/components/events/CategorySelector';
 import { EventScheduleEditor } from '@/components/events/EventScheduleEditor';
 import { LocationPickerModal } from '@/components/events/LocationPickerModal';
@@ -427,7 +428,7 @@ export function EventCorrectionSheet({ visible, event, onClose }: Props) {
               accessibilityLabel="Fermer"
               style={styles.closeBtn}
             >
-              <X size={18} color={colors.brand.textSecondary} />
+              <CloseIcon size={18} color={colors.brand.textSecondary} />
             </FloatingPressable>
           </View>
 
@@ -491,7 +492,7 @@ export function EventCorrectionSheet({ visible, event, onClose }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel="Choisir un lieu"
                   >
-                    <MapPin size={16} color={colors.brand.secondary} />
+                    <LocationIcon size={16} color={colors.brand.secondary} />
                     <Text style={styles.placePillText}>
                       {location?.addressLabel || 'Rechercher une adresse'}
                     </Text>

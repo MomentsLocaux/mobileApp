@@ -208,7 +208,7 @@ export function AgendaWeekStrip({ days, selected, today, markedKeys, onSelect, o
 export function AgendaCountLabel({ count }: { count: number }) {
   return (
     <View style={styles.countRow}>
-      <BrandIcon name="calendar" size={16} color={colors.brand.textSecondary} />
+      <BrandIcon name="date" size={16} color={colors.brand.textSecondary} />
       <Text style={styles.countText}>{formatActivityCount(count)}</Text>
     </View>
   );

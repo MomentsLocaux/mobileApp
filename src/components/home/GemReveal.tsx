@@ -2,7 +2,8 @@ import { homeAction } from './home-action-styles';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from 'react-native-svg';
-import { CalendarDays, MapPin, Sparkles } from 'lucide-react-native';
+import { Sparkles } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { colors, typography } from '@/constants/theme';
 import type { EventWithCreator } from '@/types/database';
@@ -79,8 +80,8 @@ function Prize({ event, distanceLabel, onOpen }: Omit<Props, 'event' | 'onClose'
         {cover && !failed ? <EventCoverImage uri={cover} variant="list" recyclingKey={event.id} style={styles.cover} onError={() => setFailed(true)} />
           : <View style={[styles.cover, styles.fallback]}><Sparkles size={56} color={colors.primary[800]} /></View>}
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{event.title}</Text>
-        {when ? <View style={styles.row}><CalendarDays size={18} color={colors.brand.text} /><Text style={styles.meta}>{when}</Text></View> : null}
-        {place ? <View style={styles.row}><MapPin size={18} color={colors.brand.text} /><Text style={styles.meta}>{place}</Text></View> : null}
+        {when ? <View style={styles.row}><DateIcon size={18} color={colors.brand.text} /><Text style={styles.meta}>{when}</Text></View> : null}
+        {place ? <View style={styles.row}><LocationIcon size={18} color={colors.brand.text} /><Text style={styles.meta}>{place}</Text></View> : null}
       </ScrollView>
       <Pressable style={({ pressed }) => [styles.cta, homeAction.raised, pressed && homeAction.pressed]} accessibilityRole="button" onPress={() => onOpen(event)}>
         <Text style={styles.action}>Découvrir ma pépite</Text>

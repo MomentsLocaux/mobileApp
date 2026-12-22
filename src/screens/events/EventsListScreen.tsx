@@ -11,7 +11,8 @@ import {
   TextInput,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Search, Flame, Clock, MapPin } from 'lucide-react-native';
+import { Search, Flame, Clock } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { EventFilters } from '../../components/events';
 import { MapDiscoveryEventCard } from '@/components/search/MapDiscoveryEventCard';
 import { sharePublishedEvent } from '@/utils/event-share';
@@ -149,7 +150,7 @@ export default function EventsListScreen() {
         <QuickChip
           label="À proximité"
           active={quickFilter === 'nearby'}
-          icon={<MapPin size={14} color={quickFilter === 'nearby' ? colors.brand.primary : colors.brand.textSecondary} />}
+          icon={<LocationIcon size={14} color={quickFilter === 'nearby' ? colors.brand.primary : colors.brand.textSecondary} />}
           onPress={() => setQuickFilter(quickFilter === 'nearby' ? null : 'nearby')}
         />
         <QuickChip

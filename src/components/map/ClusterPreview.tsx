@@ -7,7 +7,8 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { X, List } from 'lucide-react-native';
+import { List } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import type { EventWithCreator } from '../../types/database';
 
@@ -33,7 +34,7 @@ export function ClusterPreview({
           {events.length} événement{events.length > 1 ? 's' : ''} dans cette zone
         </Text>
         <TouchableOpacity onPress={onClose}>
-          <X size={20} color={colors.neutral[600]} />
+          <CloseIcon size={20} color={colors.neutral[600]} />
         </TouchableOpacity>
       </View>
 

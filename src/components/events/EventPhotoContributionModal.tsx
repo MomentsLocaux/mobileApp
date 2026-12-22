@@ -19,7 +19,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image as ImageIcon, Camera, ChevronRight, X } from 'lucide-react-native';
+import { Image as ImageIcon, Camera, ChevronRight } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { useImagePicker } from '@/hooks/useImagePicker';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -203,7 +204,7 @@ export function EventPhotoContributionModal({
               accessibilityLabel="Fermer"
               animateEntrance={false}
             >
-              <X size={18} color={colors.brand.text} />
+              <CloseIcon size={18} color={colors.brand.text} />
             </FloatingPressable>
           </View>
 

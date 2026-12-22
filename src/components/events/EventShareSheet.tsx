@@ -15,7 +15,7 @@ import {
 import { FullWindowOverlay } from 'react-native-screens';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/hooks';
@@ -192,7 +192,7 @@ function EventShareSheet({
               {event ? <Text style={styles.subtitle} numberOfLines={1}>{event.title}</Text> : null}
             </View>
             <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={8}>
-              <X size={20} color={colors.brand.textSecondary} />
+              <CloseIcon size={20} color={colors.brand.textSecondary} />
             </TouchableOpacity>
           </View>
 

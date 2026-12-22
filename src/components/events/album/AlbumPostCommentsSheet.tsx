@@ -25,7 +25,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, MessageCircle, X } from 'lucide-react-native';
+import { ChevronRight, MessageCircle } from 'lucide-react-native';
+import { BackIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Motion } from '@/constants/motion';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
@@ -265,7 +266,7 @@ export function AlbumPostCommentsSheet({
             <Text style={styles.sheetTitle}>{threadTitle ?? 'Commentaires'} · {commentCount}</Text>
             {inline && <Pressable style={styles.closeInline} onPress={lowerSheet}
               accessibilityLabel="Fermer les commentaires" accessibilityRole="button">
-              <X size={21} color={colors.brand.ink} />
+              <CloseIcon size={21} color={colors.brand.ink} />
             </Pressable>}
           </Animated.View>
         </GestureDetector>
@@ -389,7 +390,7 @@ export function AlbumPostCommentsSheet({
             accessibilityRole="button"
             accessibilityLabel="Fermer"
           >
-            <X size={20} color={colors.brand.ink} />
+            <CloseIcon size={20} color={colors.brand.ink} />
           </Pressable>
           {imageUris.length > 1 ? (
             <View style={styles.navRow} pointerEvents="box-none">
@@ -400,7 +401,7 @@ export function AlbumPostCommentsSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Photo précédente"
               >
-                <ChevronLeft size={22} color={colors.brand.ink} />
+                <BackIcon size={22} color={colors.brand.ink} />
               </Pressable>
               <Pressable
                 style={[styles.nav, index >= imageUris.length - 1 && styles.navDisabled]}

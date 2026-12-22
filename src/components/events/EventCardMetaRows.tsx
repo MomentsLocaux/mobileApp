@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
-import { MapPin } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { EventWithCreator } from '@/types/database';
 import {
@@ -68,7 +68,7 @@ export const EventCardMetaRows: React.FC<Props> = ({
       </Text>
       {showCity ? (
         <View style={[styles.cityRow, alignRight && styles.cityRowRight]}>
-          {showCityIcon ? <MapPin size={12} color={palette.cityIcon} /> : null}
+          {showCityIcon ? <LocationIcon size={12} color={palette.cityIcon} /> : null}
           <Text style={[styles.city, palette.city, alignRight && styles.lineRight]} numberOfLines={1}>
             {schedule.city}
           </Text>

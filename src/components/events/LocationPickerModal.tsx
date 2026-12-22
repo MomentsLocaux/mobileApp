@@ -14,7 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapboxGL from '@rnmapbox/maps';
 import * as Location from 'expo-location';
-import { LocateFixed, MapPin, SearchX, X } from 'lucide-react-native';
+import { LocateFixed, SearchX } from 'lucide-react-native';
+import { LocationIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography, minimumTouchTarget } from '@/constants/theme';
 import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
 import { useCreateEventStore, type EventLocation } from '@/hooks/useCreateEventStore';
@@ -254,7 +255,7 @@ export const LocationPickerModal = ({
           accessibilityLabel="Fermer"
           hitSlop={8}
         >
-          <X size={20} color={colors.brand.text} />
+          <CloseIcon size={20} color={colors.brand.text} />
         </TouchableOpacity>
       </View>
 
@@ -266,7 +267,7 @@ export const LocationPickerModal = ({
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Adresse ou lieu</Text>
           <View style={styles.searchField}>
-            <MapPin size={18} color={colors.brand.textSecondary} />
+            <LocationIcon size={18} color={colors.brand.textSecondary} />
             <TextInput
               style={styles.searchInput}
               placeholder="Ex. 10 rue de Rivoli, Paris"
@@ -308,7 +309,7 @@ export const LocationPickerModal = ({
                 accessibilityRole="button"
                 accessibilityLabel={`Choisir ${item.label}`}
               >
-                <MapPin size={16} color={colors.brand.secondary} />
+                <LocationIcon size={16} color={colors.brand.secondary} />
                 <Text style={styles.resultText}>{item.label}</Text>
               </TouchableOpacity>
             ))}
@@ -324,7 +325,7 @@ export const LocationPickerModal = ({
 
         {selected ? (
           <View style={styles.selection}>
-            <MapPin size={16} color={colors.brand.secondary} />
+            <LocationIcon size={16} color={colors.brand.secondary} />
             <View style={styles.selectionCopy}>
               <Text style={styles.meta}>Lieu sélectionné</Text>
               <Text style={styles.info}>{selected.label}</Text>

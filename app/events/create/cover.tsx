@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { BackIcon } from '@/components/ui/ActionIcons';
 import { colors, typography, spacing, borderRadius } from '@/constants/theme';
 import { CoverGenerateStep } from '@/components/events/CoverGenerateStep';
 import { useCreateEventStore } from '@/hooks/useCreateEventStore';
@@ -41,7 +41,7 @@ function CreateEventCoverInner() {
       >
         <View style={styles.header}>
           <TouchableOpacity style={styles.headerBtn} onPress={() => router.back()}>
-            <ChevronLeft size={20} color={colors.brand.text} />
+            <BackIcon size={20} color={colors.brand.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Couverture</Text>

@@ -9,13 +9,11 @@ import {
   View,
 } from 'react-native';
 import {
-  ArrowLeft,
-  CalendarDays,
-  Heart,
   Play,
   ThumbsDown,
   Trash2,
 } from 'lucide-react-native';
+import { BackIcon, DateIcon, HeartIcon } from '@/components/ui/ActionIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 import { getEventImageUrls, getHumanizedDate } from '@/utils/event-card-display';
@@ -62,7 +60,7 @@ export function ProposalHistory({
           accessibilityRole="button"
           accessibilityLabel="Retour"
         >
-          <ArrowLeft size={22} color={colors.brand.text} />
+          <BackIcon size={22} color={colors.brand.text} />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>PROPOSITIONS</Text>
@@ -202,7 +200,7 @@ function SessionDetails({
                   <Image source={{ uri: image }} style={styles.eventImage} />
                 ) : (
                   <View style={[styles.eventImage, styles.eventImageFallback]}>
-                    <CalendarDays size={22} color={colors.brand.secondary} />
+                    <DateIcon size={22} color={colors.brand.secondary} />
                   </View>
                 )}
                 <View style={styles.eventCopy}>
@@ -234,7 +232,7 @@ function SessionDetails({
                     {busy ? (
                       <ActivityIndicator size="small" color={colors.brand.secondary} />
                     ) : (
-                      <Heart size={18} color={colors.brand.error} fill={decision === 'like' ? colors.brand.error : 'transparent'} />
+                      <HeartIcon size={18} color={colors.brand.error} fill={decision === 'like' ? colors.brand.error : 'transparent'} />
                     )}
                     <Text style={[styles.decisionText, decision === 'like' && styles.likeTextActive]}>Coup de cœur</Text>
                   </TouchableOpacity>

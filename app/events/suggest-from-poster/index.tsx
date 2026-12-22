@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRouter, useLocalSearchParams } from 'expo-router';
-import { Camera, ImageIcon, Sparkles, X } from 'lucide-react-native';
+import { Camera, ImageIcon, Sparkles } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
 import { RequireEventSuggestAccess } from '@/components/identity/RequireEventSuggestAccess';
 import { PosterAnalysisProgress } from '@/components/events/PosterAnalysisProgress';
@@ -112,7 +113,7 @@ function SuggestFromPosterContent() {
           accessibilityLabel="Fermer"
           hitSlop={12}
         >
-          <X size={22} color={colors.brand.text} />
+          <CloseIcon size={22} color={colors.brand.text} />
         </TouchableOpacity>
       ),
     });

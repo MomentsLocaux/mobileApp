@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { CalendarDays, MapPin } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { EventCoverPlaceholder } from '@/components/events/EventCoverPlaceholder';
@@ -102,7 +102,7 @@ export function EventAlbumHero({
               </Text>
               {place ? (
                 <View style={styles.metaRow}>
-                  <MapPin size={15} color={colors.neutral[0]} />
+                  <LocationIcon size={15} color={colors.neutral[0]} />
                   <Text style={styles.metaText} numberOfLines={1}>
                     {place}
                   </Text>
@@ -110,7 +110,7 @@ export function EventAlbumHero({
               ) : null}
               {dateLabel ? (
                 <View style={styles.metaRow}>
-                  <CalendarDays size={15} color={colors.neutral[0]} />
+                  <DateIcon size={15} color={colors.neutral[0]} />
                   <Text style={styles.metaText} numberOfLines={1}>
                     {dateLabel}
                   </Text>

@@ -20,14 +20,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {
-  CalendarDays,
-  Heart,
-  MapPin,
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
   WandSparkles,
 } from 'lucide-react-native';
+import { DateIcon, HeartIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { AppBackground } from '@/components/ui';
 import { GuestGateModal } from '@/components/auth/GuestGateModal';
 import { useAuth, useLocation } from '@/hooks';
@@ -533,7 +531,7 @@ function ProposalEmptyState({
   return (
     <View style={[styles.centeredState, { paddingTop: insets.top }]}> 
       <View style={styles.emptyIcon}>
-        {error ? <RefreshCw size={42} color={colors.brand.secondary} /> : <MapPin size={42} color={colors.brand.secondary} />}
+        {error ? <RefreshCw size={42} color={colors.brand.secondary} /> : <LocationIcon size={42} color={colors.brand.secondary} />}
       </View>
       <Text style={styles.stateTitle}>{error ? 'La recherche a été interrompue' : 'Pas encore de match ici'}</Text>
       <Text style={styles.stateSubtitle}>
@@ -640,7 +638,7 @@ function ProposalSummary({
                   />
                 ) : (
                   <View style={[styles.summaryImage, styles.summaryImageFallback]}>
-                    <CalendarDays size={24} color={colors.brand.secondary} />
+                    <DateIcon size={24} color={colors.brand.secondary} />
                   </View>
                 )}
                 <View style={styles.summaryCardCopy}>
@@ -660,7 +658,7 @@ function ProposalSummary({
                   {heartBusyId === event.id ? (
                     <ActivityIndicator size="small" color={colors.brand.secondary} />
                   ) : (
-                    <Heart size={20} color={colors.brand.error} fill={hearted ? colors.brand.error : 'transparent'} />
+                    <HeartIcon size={20} color={colors.brand.error} fill={hearted ? colors.brand.error : 'transparent'} />
                   )}
                 </TouchableOpacity>
               </TouchableOpacity>
@@ -682,11 +680,11 @@ function ProposalSummary({
           <Text style={styles.secondaryActionText}>Modifier mes envies</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.textAction} onPress={onFavorites}>
-          <Heart size={17} color={colors.brand.error} />
+          <HeartIcon size={17} color={colors.brand.error} />
           <Text style={styles.textActionText}>Voir mes favoris</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.textAction} onPress={onHistory}>
-          <CalendarDays size={17} color={colors.brand.secondary} />
+          <DateIcon size={17} color={colors.brand.secondary} />
           <Text style={styles.textActionText}>Voir mon historique</Text>
         </TouchableOpacity>
       </ScrollView>

@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { Button, FloatingPressable } from '@/components/ui';
 import { Motion } from '@/constants/motion';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
@@ -122,7 +122,7 @@ export function EventPlatformOrganizerSheet({
               accessibilityLabel="Fermer"
               style={styles.closeBtn}
             >
-              <X size={18} color={colors.brand.textSecondary} />
+              <CloseIcon size={18} color={colors.brand.textSecondary} />
             </FloatingPressable>
           </View>
 

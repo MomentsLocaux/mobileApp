@@ -9,7 +9,8 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { BackIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Button, Input } from '../../components/ui';
 import {
@@ -402,13 +403,13 @@ export default function EventCreateScreen() {
         <View style={styles.headerTop}>
           <View style={styles.headerLeft}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-              <ChevronLeft size={20} color={colors.neutral[700]} />
+              <BackIcon size={20} color={colors.neutral[700]} />
               <Text style={styles.backText}>Retour</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Créer un événement</Text>
           </View>
           <TouchableOpacity onPress={handleReset} style={styles.cancelButton}>
-            <X size={20} color={colors.neutral[600]} />
+            <CloseIcon size={20} color={colors.neutral[600]} />
           </TouchableOpacity>
         </View>
 
@@ -730,7 +731,7 @@ export default function EventCreateScreen() {
         <View style={styles.footerButtons}>
           {currentStep > 0 && (
             <TouchableOpacity style={styles.navButton} onPress={handlePrevious}>
-              <ChevronLeft size={20} color={colors.primary[600]} />
+              <BackIcon size={20} color={colors.primary[600]} />
               <Text style={styles.navButtonText}>Précédent</Text>
             </TouchableOpacity>
           )}

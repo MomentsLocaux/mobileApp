@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Flag, Images, MessageCircle, Share2 } from 'lucide-react-native';
+import { Flag, Images, MessageCircle } from 'lucide-react-native';
+import { ShareIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { EventShareOverlay } from '@/components/events/EventShareSheet';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -180,7 +181,7 @@ export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged
           <Text style={styles.number}>{photo ? item.commentCount : `${item.commentCount === 1 ? 'Réponse' : 'Réponses'} · ${item.commentCount}`}</Text>
         </Pressable>
         <Pressable style={styles.icon} onPress={() => setOverlay('share')} accessibilityRole="button" accessibilityLabel="Partager l’événement">
-          <Share2 size={21} color={white} />
+          <ShareIcon size={21} color={white} />
         </Pressable>
       </View>
     </StoryPager>

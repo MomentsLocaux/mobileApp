@@ -24,8 +24,8 @@ import {
   Map,
   MapPinned,
   Navigation,
-  X,
 } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import type { EventWithCreator } from '../../types/database';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { getEventLocationLabel } from '@/utils/event-card-display';
@@ -282,7 +282,7 @@ export const NavigationOptionsSheet: React.FC<Props> = ({
               accessibilityLabel="Fermer"
               animateEntrance={false}
             >
-              <X size={18} color={colors.brand.text} />
+              <CloseIcon size={18} color={colors.brand.text} />
             </FloatingPressable>
           </View>
 

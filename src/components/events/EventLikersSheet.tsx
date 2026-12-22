@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { CommunityService, type EventLikerProfile } from '@/services/community.service';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -82,8 +82,8 @@ export function EventLikersSheet({ visible, eventId, onClose, onPressProfile }: 
               <BrandIcon name="heart" size={18} active />
               <Text style={styles.title}>Ont aimé</Text>
             </View>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer">
-              <X size={20} color={colors.brand.textSecondary} />
+            <TouchableOpacity style={styles.closeButton} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer">
+              <CloseIcon size={20} color={colors.brand.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -122,6 +122,7 @@ export function EventLikersSheet({ visible, eventId, onClose, onPressProfile }: 
 }
 
 const styles = StyleSheet.create({
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

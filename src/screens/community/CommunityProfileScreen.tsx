@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, ActivityIndicator, Image, ScrollView, Touchable
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Flag, Lock, MapPin, MessageCircle, Users } from 'lucide-react-native';
+import { Flag, Lock, MessageCircle, Users } from 'lucide-react-native';
+import { BackIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { AppBackground } from '@/components/ui';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -327,7 +328,7 @@ export default function CommunityProfileScreen() {
       <AppBackground />
       <View style={styles.header}>
         <TouchableOpacity style={[styles.backButton, { paddingTop: insets.top + spacing.xs }]} onPress={() => router.back()}>
-          <ArrowLeft size={20} color={colors.brand.text} />
+          <BackIcon size={20} color={colors.brand.text} />
           <Text style={styles.backText}>Retour</Text>
         </TouchableOpacity>
         {galleryUrls.length > 1 ? (
@@ -482,7 +483,7 @@ export default function CommunityProfileScreen() {
           </View>
           {cityLabel ? (
             <View style={styles.presenceCityRow}>
-              <MapPin size={14} color={colors.brand.secondary} />
+              <LocationIcon size={14} color={colors.brand.secondary} />
               <Text style={styles.presenceCity}>{cityLabel}</Text>
             </View>
           ) : null}

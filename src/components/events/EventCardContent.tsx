@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, type ViewStyle } from 'react-native';
-import { Eye, MapPin } from 'lucide-react-native';
+import { Eye } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import type { EventWithCreator } from '@/types/database';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import type { EventCardContentDensity, EventCardContentTone } from '@/constants/event-card-layout';
@@ -75,7 +76,7 @@ export const EventCardContent: React.FC<EventCardContentProps> = ({
       </View>
 
       <View style={styles.cityRow}>
-        <MapPin size={12} color={cityStyle.iconColor} />
+        <LocationIcon size={12} color={cityStyle.iconColor} />
         <Text style={[styles.cityText, cityStyle.text]} numberOfLines={1}>
           {cityLabel}
         </Text>
@@ -119,7 +120,7 @@ export const EventCardContent: React.FC<EventCardContentProps> = ({
               activeOpacity={0.8}
               disabled={!onNavigate}
             >
-              <MapPin size={12} color={colors.brand.textSecondary} />
+              <LocationIcon size={12} color={colors.brand.textSecondary} />
               <Text style={[styles.statsText, useLightStats ? styles.statsTextOverlay : styles.statsTextSurface]}>
                 {distanceLabel}
               </Text>

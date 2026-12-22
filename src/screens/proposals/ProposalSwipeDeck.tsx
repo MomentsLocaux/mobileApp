@@ -8,7 +8,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Heart, MapPin, PauseCircle, ThumbsDown } from 'lucide-react-native';
+import { PauseCircle, ThumbsDown } from 'lucide-react-native';
+import { HeartIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -184,7 +185,7 @@ export function ProposalSwipeDeck({
               <ProposalCardContent event={event} anchor={anchor} categoryMap={categoryMap} />
             </Pressable>
             <Animated.View pointerEvents="none" style={[styles.decisionStamp, styles.likeStamp, likeStyle]}>
-              <Heart size={22} color={colors.brand.error} fill={colors.brand.error} />
+              <HeartIcon size={22} color={colors.brand.error} fill={colors.brand.error} />
               <Text style={styles.likeStampText}>J’AIME</Text>
             </Animated.View>
             <Animated.View pointerEvents="none" style={[styles.decisionStamp, styles.passStamp, passStyle]}>
@@ -215,7 +216,7 @@ export function ProposalSwipeDeck({
           accessibilityLabel="J’aime cet événement"
           accessibilityHint="Même action qu’un glissement vers la droite"
         >
-          <Heart size={30} color={colors.brand.error} fill={colors.brand.error} />
+          <HeartIcon size={30} color={colors.brand.error} fill={colors.brand.error} />
         </TouchableOpacity>
       </View>
     </View>
@@ -266,7 +267,7 @@ function ProposalCardContent({
             </View>
           ) : null}
           <View style={styles.distanceBadge}>
-            <MapPin size={13} color={colors.brand.textSecondary} />
+            <LocationIcon size={13} color={colors.brand.textSecondary} />
             <Text style={styles.distanceBadgeText}>{distance < 1 ? `${Math.round(distance * 1000)} m` : `${distance.toFixed(1)} km`}</Text>
           </View>
         </View>

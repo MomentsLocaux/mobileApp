@@ -16,17 +16,15 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ChevronLeft,
   Building2,
   Compass,
   ImagePlus,
   Briefcase,
-  MapPin,
   PlusCircle,
   SearchX,
   User,
-  X,
 } from 'lucide-react-native';
+import { BackIcon, LocationIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
 import { DemographicFields } from '@/components/profile/DemographicFields';
 import { EMPTY_DEMOGRAPHICS, getDemographics, saveDemographics, type Demographics } from '@/services/demographics.service';
@@ -831,7 +829,7 @@ export default function OnboardingScreen() {
               accessibilityLabel="Quitter l'onboarding"
               hitSlop={12}
             >
-              <X size={20} color={colors.brand.text} />
+              <CloseIcon size={20} color={colors.brand.text} />
               <Text style={styles.closeText}>Fermer</Text>
             </TouchableOpacity>
           </View>
@@ -850,7 +848,7 @@ export default function OnboardingScreen() {
               accessibilityRole="button"
               accessibilityLabel="Revenir à l'étape précédente"
             >
-              <ChevronLeft size={20} color={colors.brand.text} />
+              <BackIcon size={20} color={colors.brand.text} />
               <Text style={styles.backText}>Retour</Text>
             </TouchableOpacity>
           </View>
@@ -863,7 +861,7 @@ export default function OnboardingScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Revenir à l'étape précédente"
               >
-                <ChevronLeft size={20} color={colors.brand.text} />
+                <BackIcon size={20} color={colors.brand.text} />
                 <Text style={styles.backText}>Retour</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -873,7 +871,7 @@ export default function OnboardingScreen() {
                 accessibilityLabel="Rester sur l'offre gratuite"
                 hitSlop={12}
               >
-                <X size={20} color={colors.brand.text} />
+                <CloseIcon size={20} color={colors.brand.text} />
               </TouchableOpacity>
             </View>
           </View>
@@ -886,7 +884,7 @@ export default function OnboardingScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Revenir à l'étape précédente"
               >
-                <ChevronLeft size={20} color={colors.brand.text} />
+                <BackIcon size={20} color={colors.brand.text} />
                 <Text style={styles.backText}>Retour</Text>
               </TouchableOpacity>
               <Text style={styles.progressLabel}>
@@ -1223,7 +1221,7 @@ export default function OnboardingScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Choisir ${item.label}`}
                   >
-                    <MapPin size={16} color={colors.brand.secondary} />
+                    <LocationIcon size={16} color={colors.brand.secondary} />
                     <Text style={styles.resultText}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}

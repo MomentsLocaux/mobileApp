@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { CalendarDays } from 'lucide-react-native';
+import { AgendaIcon } from '@/components/ui/ActionIcons';
 import { HomeMapAction } from './HomeMapAction';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { EventWithCreator } from '@/types/database';
@@ -21,7 +21,7 @@ export function NextMomentCard({ event, distanceLabel, hearted, pending, onPress
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.kicker}>Ton prochain moment</Text>
-        <HomeMapAction icon={CalendarDays} label="Agenda"
+        <HomeMapAction icon={AgendaIcon} label="Agenda"
           accessibilityLabel="Ouvrir l’agenda à la date de ce moment" onPress={onOpenAgenda} />
       </View>
       <HomeEventCard

@@ -16,7 +16,6 @@ import {
   Bell,
   CalendarCheck2,
   Image as ImageIcon,
-  MapPin,
   MessageCircle,
   MessageSquareWarning,
   ShieldAlert,
@@ -24,6 +23,7 @@ import {
   UserPlus,
   type LucideIcon,
 } from 'lucide-react-native';
+import { HeartIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { GuestGateModal } from '@/components/auth/GuestGateModal';
 import { useAuth } from '@/hooks';
@@ -148,12 +148,13 @@ const formatRelative = (value: string) => {
 
 const typeIcon = (type: AppNotificationType): LucideIcon => {
   if (type === 'direct_message' || type === 'social_mention') return MessageCircle;
-  if (type === 'social_follow' || type === 'social_like') return UserPlus;
+  if (type === 'social_follow') return UserPlus;
+  if (type === 'social_like') return HeartIcon;
   if (type === 'event_published' || type === 'event_refused' || type === 'event_request_changes') {
     return CalendarCheck2;
   }
   if (type === 'event_nearby_new' || type === 'event_nearby_live' || type === 'event_soon') {
-    return MapPin;
+    return LocationIcon;
   }
   if (type === 'media_approved' || type === 'media_rejected') {
     return ImageIcon;
@@ -198,7 +199,8 @@ function NotificationAvatar({
 }) {
   const [failed, setFailed] = useState(false);
   const showUserAvatar = hasRenderableAvatar(uri) && !isLegacyPlatformBrandAvatar(uri) && !failed;
-  const BadgeIcon = categorySlug ? getCategoryLucideIcon(categorySlug) : typeIcon(type);
+  const social = type === 'social_follow' || type === 'social_like';
+  const BadgeIcon = categorySlug && !social ? getCategoryLucideIcon(categorySlug) : typeIcon(type);
   const badgeColor = categorySlug ? getCategoryColor(categorySlug) : colors.brand.secondary;
   const badgeIconColor = categorySlug ? getCategoryTextColor(categorySlug) : colors.brand.onAccent;
 

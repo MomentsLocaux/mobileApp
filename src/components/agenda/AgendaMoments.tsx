@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CalendarDays, Check, Images, MapPin, Sparkles } from 'lucide-react-native';
+import { Check, Images, Sparkles } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { CancelledMoment } from './CancelledMoment';
 import { features } from '@/config/features';
@@ -91,11 +92,11 @@ function NextMoment({ event, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'no
       </Pressable>
       <View style={styles.heroFooter}>
         <View style={styles.line}>
-          <CalendarDays size={16} color={colors.brand.ink} />
+          <DateIcon size={16} color={colors.brand.ink} />
           <Text style={styles.date}>{dateLabel(event)}</Text>
         </View>
         {!!place && <View style={styles.line}>
-          <MapPin size={16} color={colors.brand.textSecondary} />
+          <LocationIcon size={16} color={colors.brand.textSecondary} />
           <Text style={styles.meta} numberOfLines={2}>{place}</Text>
         </View>}
         <View style={styles.actions}>

@@ -42,7 +42,8 @@ import {
   useMapFilterActions,
 } from '@/hooks/map';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Layers, Navigation, SlidersHorizontal } from 'lucide-react-native';
+import { Layers, Navigation, SlidersHorizontal } from 'lucide-react-native';
+import { BackIcon } from '@/components/ui/ActionIcons';
 import Mapbox from '@rnmapbox/maps';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1344,7 +1345,7 @@ export default function MapScreen() {
               accessibilityHint="Affiche l’écran d’accueil"
               animateEntrance={false}
             >
-              <ArrowLeft size={24} color={colors.brand.text} />
+              <BackIcon size={24} color={colors.brand.text} />
             </FloatingPressable>
             <View style={styles.searchBarWrap}>
               <SearchBar

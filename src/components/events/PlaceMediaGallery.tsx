@@ -19,7 +19,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image as ImageIcon, X } from 'lucide-react-native';
+import { Image as ImageIcon } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { Motion } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -277,7 +278,7 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
                 accessibilityRole="button"
                 accessibilityLabel="Fermer"
               >
-                <X size={18} color={colors.brand.text} />
+                <CloseIcon size={18} color={colors.brand.text} />
               </Pressable>
             </View>
           </View>

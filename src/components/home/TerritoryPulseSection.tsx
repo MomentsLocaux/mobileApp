@@ -2,7 +2,8 @@ import { homeAction } from './home-action-styles';
 // Conservé pour référence. Le fil « La vie d'ici » compose ces signaux dans TerritoryLifeSection.
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Activity, CalendarPlus, Clock, Heart, Image as ImageIcon } from 'lucide-react-native';
+import { Activity, CalendarPlus, Clock, Image as ImageIcon } from 'lucide-react-native';
+import { HeartIcon } from '@/components/ui/ActionIcons';
 import { colors, shadows, spacing, typography } from '@/constants/theme';
 import type { TerritoryPulseItem } from '@/services/territory-signals.service';
 import { formatTerritoryPulse } from '@/utils/territory-pulse';
@@ -19,7 +20,7 @@ const icons = {
   starting_soon: { Icon: Clock, color: '#086CA6', backgroundColor: '#E5F4FF' },
   new_event: { Icon: CalendarPlus, color: '#40780B', backgroundColor: '#EFF7E2' },
   memory: { Icon: ImageIcon, color: '#7B38BD', backgroundColor: '#F3EBFF' },
-  interest: { Icon: Heart, color: colors.brand.error, backgroundColor: '#FFECEF' },
+  interest: { Icon: HeartIcon, color: colors.brand.error, backgroundColor: '#FFECEF' },
 };
 
 export function TerritoryPulseSection({ items, now, onOpen, onSeeMore }: Props) {

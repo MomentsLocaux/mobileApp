@@ -6,7 +6,8 @@ import { Animated as Motion, Pressable, StyleSheet, Text, View, useWindowDimensi
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { GemGift } from './GemGift';
 import { GemReveal } from './GemReveal';
-import { CalendarDays, Info, MapPin, Sparkles } from 'lucide-react-native';
+import { Info, Sparkles } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -85,11 +86,11 @@ function RevealedGem({ hint, event, distanceLabel, onOpen }: Pick<Props, 'hint' 
           <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
           <FriendHintLine hint={hint} />
           {place ? <View style={styles.line}>
-            <MapPin size={14} color={colors.brand.textSecondary} />
+            <LocationIcon size={14} color={colors.brand.textSecondary} />
             <Text style={styles.meta} numberOfLines={1}>{place}</Text>
           </View> : null}
           {when ? <View style={styles.line}>
-            <CalendarDays size={14} color={colors.brand.textSecondary} />
+            <DateIcon size={14} color={colors.brand.textSecondary} />
             <Text style={styles.meta} numberOfLines={2}>{when}</Text>
           </View> : null}
           <Text style={styles.link}>Voir la sortie</Text>

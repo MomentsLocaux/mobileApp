@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
-import { X } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { REPORT_REASONS, type ReportReasonCode } from '@/constants/report-reasons';
 
@@ -17,8 +17,8 @@ export default function ReportReasonModal({ visible, onSelect, onClose }: Props)
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>Motif du signalement</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <X size={16} color={colors.neutral[600]} />
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fermer le signalement" onPress={onClose} style={styles.closeButton}>
+              <CloseIcon size={20} color={colors.neutral[600]} />
             </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.list}>
@@ -64,8 +64,8 @@ const styles = StyleSheet.create({
     color: colors.neutral[900],
   },
   closeButton: {
-    width: 28,
-    height: 28,
+    width: 44,
+    height: 44,
     borderRadius: borderRadius.full,
     alignItems: 'center',
     justifyContent: 'center',

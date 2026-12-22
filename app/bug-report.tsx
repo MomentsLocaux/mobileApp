@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, ImagePlus, Trash2, X } from 'lucide-react-native';
+import { Check, ChevronDown, ImagePlus, Trash2 } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { AppBackground, Button } from '@/components/ui';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import {
@@ -189,7 +190,7 @@ export default function BugReportScreen() {
       >
         <View style={styles.header}>
           <TouchableOpacity style={styles.closeButton} onPress={() => router.replace('/(tabs)/map')}>
-            <X size={20} color={colors.brand.text} />
+            <CloseIcon size={20} color={colors.brand.text} />
           </TouchableOpacity>
         </View>
         <Text style={styles.title}>Reporter un bug</Text>
@@ -296,7 +297,7 @@ export default function BugReportScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Page / écran concerné</Text>
               <TouchableOpacity style={styles.closeButton} onPress={() => setPagePickerOpen(false)}>
-                <X size={18} color={colors.brand.text} />
+                <CloseIcon size={18} color={colors.brand.text} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalList}>

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CalendarDays, Star, Heart } from 'lucide-react-native';
+import { Star } from 'lucide-react-native';
+import { DateIcon, HeartIcon } from '@/components/ui/ActionIcons';
 import { AppBackground, Card, ScreenHeader } from '@/components/ui';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useAuth } from '@/hooks';
@@ -79,7 +80,7 @@ export default function JourneyScreen() {
         <View style={styles.cards}>
           <Card style={styles.card}>
             <View style={styles.cardRow}>
-              <CalendarDays size={18} color={colors.brand.secondary} />
+              <DateIcon size={18} color={colors.brand.secondary} />
               <Text style={styles.cardLabel}>Événements créés</Text>
             </View>
             <Text style={styles.cardValue}>{stats.eventsCreated}</Text>
@@ -93,7 +94,7 @@ export default function JourneyScreen() {
           </Card>
           <Card style={styles.card}>
             <View style={styles.cardRow}>
-              <Heart size={18} color={colors.error[500]} />
+              <HeartIcon size={18} color={colors.error[500]} />
               <Text style={styles.cardLabel}>Likes donnés</Text>
             </View>
             <Text style={styles.cardValue}>{stats.likesGiven}</Text>

@@ -16,10 +16,10 @@ import {
   Sparkles,
   ShieldCheck,
   Download,
-  MapPin,
   Activity,
   Megaphone,
 } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
 import { features } from '@/config/features';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
@@ -217,7 +217,7 @@ export default function SettingsScreen() {
         />
         <SettingsRow
           label="Visibilité de ma position"
-          icon={MapPin}
+          icon={LocationIcon}
           onPress={() => router.push('/settings/privacy/location' as any)}
         />
         <SettingsRow

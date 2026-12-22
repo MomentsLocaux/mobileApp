@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ChevronDown, ChevronUp, LocateFixed, MapPin, Search } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, LocateFixed, Search } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography } from '@/constants/theme';
 import { TERRITORY_RADII_KM, type TerritoryRadiusKm } from '@/utils/territory-activity';
 
@@ -23,7 +24,7 @@ export function TerritoryIntro({ greeting, label, radiusKm, onRadius, onSearch, 
         <Pressable style={styles.place} accessibilityRole="button" accessibilityState={{ expanded }}
           accessibilityLabel={label ? `${label}, ${radiusKm} kilomètres. Modifier le territoire.` : 'Choisir un lieu'}
           onPress={() => (label ? setExpanded(!expanded) : onSearch())}>
-          <MapPin color={colors.brand.secondary} size={18} />
+          <LocationIcon color={colors.brand.secondary} size={18} />
           <Text numberOfLines={1} style={styles.placeLabel}>
             {label ? `${label} · ${radiusKm} km` : 'Choisir un lieu'}
           </Text>

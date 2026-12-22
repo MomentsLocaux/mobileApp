@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, TextInput, ScrollView } from 'react-native';
-import { Search, Plus, X } from 'lucide-react-native';
+import { Search, Plus } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { useTaxonomy } from '@/hooks/useTaxonomy';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
@@ -105,7 +106,7 @@ export const TagsSelector = ({ selected, onChange }: Props) => {
             <View key={tag} style={styles.selectedChip}>
               <Text style={styles.selectedText}>#{toDisplay(tag)}</Text>
               <TouchableOpacity onPress={() => toggle(tag)}>
-                <X size={12} color={colors.brand.secondary} />
+                <CloseIcon size={12} color={colors.brand.secondary} />
               </TouchableOpacity>
             </View>
           ))}

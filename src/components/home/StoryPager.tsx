@@ -10,7 +10,8 @@ import Reanimated, {
 import { Motion } from '@/constants/motion';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, typography } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 
@@ -123,7 +124,7 @@ export function StoryPager<T>({
                     <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication suivante"
                       disabled={index === items.length - 1} onPress={() => go(index + 1)}><ChevronRight size={21} color={index < items.length - 1 ? white : colors.brand.textSecondary} /></Pressable>
                   </>}
-                  <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel={`Fermer les ${title.toLowerCase()}`} onPress={onClose}><X color={white} size={25} /></Pressable>
+                  <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel={`Fermer les ${title.toLowerCase()}`} onPress={onClose}><CloseIcon color={white} size={25} /></Pressable>
                 </View>
               </View>
             </GestureDetector>

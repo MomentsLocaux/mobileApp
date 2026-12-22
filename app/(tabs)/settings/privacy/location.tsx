@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Text, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { MapPin } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import { SettingsRow, SettingsSectionCard } from '@/components/settings/SettingsSectionCard';
 import { colors, spacing, typography } from '@/constants/theme';
@@ -73,7 +73,7 @@ export default function LocationVisibilityScreen() {
     <SettingsLayout title="Visibilité de ma position">
       <SettingsSectionCard
         title="Qui peut voir ma position"
-        icon={MapPin}
+        icon={LocationIcon}
         description="Cela concerne uniquement le partage social de votre position. Les alertes d’événements près de chez vous restent un réglage séparé, dans Notifications et préférences."
       >
         <View style={styles.stack}>
@@ -81,7 +81,7 @@ export default function LocationVisibilityScreen() {
             <SettingsRow
               key={option.value}
               label={option.label}
-              icon={MapPin}
+              icon={LocationIcon}
               onPress={() => void select(option.value)}
               disabled={saving}
               showChevron={false}

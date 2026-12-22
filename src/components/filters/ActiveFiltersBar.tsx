@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
-import { X } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { filterColors, filterSpacing, filterTypography } from '@/constants/filter-tokens';
 import { borderRadius, spacing } from '@/constants/theme';
 
@@ -46,7 +46,7 @@ export function ActiveFiltersBar({
             <Text style={styles.chipText} numberOfLines={1}>
               {chip.label}
             </Text>
-            <X size={14} color={filterColors.chipActiveText} />
+            <CloseIcon size={14} color={filterColors.chipActiveText} />
           </TouchableOpacity>
         ))}
         {onClearAll ? (

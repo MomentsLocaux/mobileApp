@@ -10,11 +10,10 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  Calendar,
   Clock,
   Eye,
-  MapPin,
 } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import type { EventWithCreator } from '@/types/database';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { getCategoryColor, getCategoryLabel, getCategoryTextColor } from '@/constants/categories';
@@ -262,7 +261,7 @@ const EventCardComponent: React.FC<EventCardProps> = ({
 
   const locationContent = (
     <>
-      <MapPin size={13} color={CARD_THEME.accent} />
+      <LocationIcon size={13} color={CARD_THEME.accent} />
       <Text
         style={[styles.locationText, canNavigate && styles.locationTextTappable]}
         numberOfLines={1}
@@ -337,7 +336,7 @@ const EventCardComponent: React.FC<EventCardProps> = ({
 
               {showCleanDateRow ? (
                 <View style={styles.mapPreviewDateRow}>
-                  <Calendar size={14} color={CARD_THEME.accent} />
+                  <DateIcon size={14} color={CARD_THEME.accent} />
                   <View style={styles.mapPreviewDateCopy}>
                     {humanDate.headline ? (
                       <Text style={styles.mapPreviewHeadline}>
@@ -408,7 +407,7 @@ const EventCardComponent: React.FC<EventCardProps> = ({
             <View style={styles.metaBadgesRow}>
               {showAccessBadge ? (
                 <View style={styles.metaBadge}>
-                  <Calendar size={12} color={CARD_THEME.accent} />
+                  <DateIcon size={12} color={CARD_THEME.accent} />
                   <Text style={styles.metaBadgeText}>{accessLabel}</Text>
                 </View>
               ) : null}

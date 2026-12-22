@@ -10,7 +10,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { CalendarDays, Check, CheckCheck, LocateFixed, MapPin, Search, Sparkles } from 'lucide-react-native';
+import { Check, CheckCheck, LocateFixed, Search, Sparkles } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateRangePicker } from '@/components/DateRangePicker';
@@ -307,14 +308,14 @@ export function ProposalWizard({
                   setResults([]);
                 }}
               >
-                <MapPin size={17} color={colors.brand.secondary} />
+                <LocationIcon size={17} color={colors.brand.secondary} />
                 <Text style={styles.searchResultText} numberOfLines={2}>{result.label}</Text>
               </TouchableOpacity>
             ))}
 
             {preferences.anchor ? (
               <View style={styles.anchorCard}>
-                <MapPin size={18} color={colors.brand.secondary} />
+                <LocationIcon size={18} color={colors.brand.secondary} />
                 <View style={styles.anchorCopy}>
                   <Text style={styles.anchorLabel}>Point de départ</Text>
                   <Text style={styles.anchorValue} numberOfLines={1}>{preferences.anchor.label}</Text>
@@ -376,7 +377,7 @@ export function ProposalWizard({
                   }
                 >
                   <View style={[styles.dateIcon, active && styles.dateIconActive]}>
-                    <CalendarDays size={20} color={active ? colors.brand.primary : colors.brand.secondary} />
+                    <DateIcon size={20} color={active ? colors.brand.primary : colors.brand.secondary} />
                   </View>
                   <View style={styles.dateCopy}>
                     <Text style={[styles.dateLabel, active && styles.dateLabelActive]}>{option.label}</Text>

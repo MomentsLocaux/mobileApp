@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname, useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { BackIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography } from '@/constants/theme';
 import { IdentityAppBackground } from '@/components/identity/IdentityAppBackground';
 import { TAB_BAR_ICONS_HEIGHT } from '@/components/navigation/MapAwareTabBar';
@@ -35,7 +35,7 @@ export const SettingsLayout: React.FC<Props> = ({ title, children }) => {
             else router.replace('/(tabs)' as any);
           }}
         >
-          <ChevronLeft size={22} color={colors.brand.text} />
+          <BackIcon size={22} color={colors.brand.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{title}</Text>
         <View style={styles.headerSpacer} />

@@ -12,7 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Toast from 'react-native-toast-message';
-import { ChevronLeft, Calendar, MapPin, Euro, Rocket, Pencil } from 'lucide-react-native';
+import { Euro, Rocket, Pencil } from 'lucide-react-native';
+import { BackIcon, DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, typography, spacing, borderRadius } from '@/constants/theme';
 import { haptics } from '@/utils/haptics';
 import { useCreateEventStore } from '@/hooks/useCreateEventStore';
@@ -348,7 +349,7 @@ function CreateEventPreviewInner() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.headerBtn} onPress={() => router.back()}>
-          <ChevronLeft size={20} color={colors.brand.text} />
+          <BackIcon size={20} color={colors.brand.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Prévisualisation</Text>
         <View style={styles.headerBtn} />
@@ -374,7 +375,7 @@ function CreateEventPreviewInner() {
             <Text style={styles.sectionTitle}>Détails de l'événement</Text>
 
             <View style={styles.infoRow}>
-              <Calendar size={16} color={colors.brand.secondary} />
+              <DateIcon size={16} color={colors.brand.secondary} />
               <View style={styles.infoTextWrap}>
                 <Text style={styles.infoTextStrong}>{calendarStartLabel || dateLabel}</Text>
                 <Text style={styles.infoTextSecondary}>
@@ -384,7 +385,7 @@ function CreateEventPreviewInner() {
             </View>
 
             <View style={styles.infoRow}>
-              <MapPin size={16} color={colors.brand.secondary} />
+              <LocationIcon size={16} color={colors.brand.secondary} />
               <View style={styles.infoTextWrap}>
                 <Text style={styles.infoTextStrong}>{location?.addressLabel || location?.city || 'Adresse non renseignée'}</Text>
                 <Text style={styles.infoTextSecondary}>{location?.postalCode || ''} {location?.city || ''}</Text>

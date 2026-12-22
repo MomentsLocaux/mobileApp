@@ -1,6 +1,6 @@
 import React from 'react';
 import Svg, { Path } from 'react-native-svg';
-import { brandIconArtwork, type BrandIconName } from '@/constants/brand-icon-artwork';
+import { actionPaths, brandIconArtwork, type BrandIconName } from '@/constants/brand-icon-artwork';
 import { colors } from '@/constants/theme';
 import { BrandMark } from './BrandMark';
 
@@ -31,18 +31,18 @@ export const BrandIcon = React.memo(function BrandIcon({
   const glyph = brandIconArtwork[name];
   const isHeart = name === 'heart';
   const stroke = color || (isHeart ? HEART : INK);
-  const fill =
-    fillColor ??
-    (isHeart ? (active ? HEART : 'transparent') : active ? LEAF : MINT);
+  const outline = name in actionPaths;
+  const strokeWidth = outline ? 1.85 : 1.6;
+  const fill = fillColor ?? (isHeart ? (active ? HEART : 'transparent') : outline ? 'none' : active ? LEAF : MINT);
 
   return (
-    <Svg width={size} height={size} viewBox="-1 -1 26 26" accessible={false}>
+    <Svg width={size} height={size} viewBox={outline ? '0 0 24 24' : '-1 -1 26 26'} accessible={false}>
       {glyph.body ? (
         <Path
           d={glyph.body}
           fill={fill}
           stroke={stroke}
-          strokeWidth={1.6}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -52,7 +52,7 @@ export const BrandIcon = React.memo(function BrandIcon({
           d={glyph.detail}
           fill="none"
           stroke={stroke}
-          strokeWidth={1.6}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

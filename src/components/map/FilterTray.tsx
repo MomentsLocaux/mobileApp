@@ -8,7 +8,8 @@ import {
   Platform,
   TextInput,
 } from 'react-native';
-import { X, Filter, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Filter, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import type { MapFilters, TimeFilter, PopularityFilter, SortOption } from '../../types/filters';
 import type { EventCategory } from '../../types/database';
@@ -367,7 +368,7 @@ export function FilterTray({
 
           {activeFiltersCount > 0 && (
             <TouchableOpacity style={styles.resetButton} onPress={onReset}>
-              <X size={16} color={colors.error[500]} />
+              <CloseIcon size={16} color={colors.error[500]} />
               <Text style={styles.resetText}>Réinitialiser les filtres</Text>
             </TouchableOpacity>
           )}

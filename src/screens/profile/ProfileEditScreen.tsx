@@ -15,7 +15,8 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useNavigation } from '@react-navigation/native';
-import { MapPin, Upload } from 'lucide-react-native';
+import { Upload } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { AppBackground, Button, Input, ScreenHeader, UserAvatar } from '../../components/ui';
 import { AvatarPresetPicker } from '@/components/onboarding/AvatarPresetPicker';
 import { LocationPickerModal } from '@/components/events/LocationPickerModal';
@@ -494,7 +495,7 @@ export default function ProfileEditScreen() {
           accessibilityRole="button"
           accessibilityLabel="Modifier le lieu de référence"
         >
-          <MapPin size={18} color={colors.brand.secondary} />
+          <LocationIcon size={18} color={colors.brand.secondary} />
           <Text
             style={[styles.locationValue, !homeLocation && !profile.city && styles.locationPlaceholder]}
             numberOfLines={2}

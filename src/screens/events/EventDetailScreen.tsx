@@ -1538,7 +1538,7 @@ export default function EventDetailScreen() {
                     calendarExpanded ? 'Masquer le détail des horaires' : 'Afficher le détail des horaires'
                   }
                 >
-                  <BrandIcon name="calendar" size={16} />
+                  <BrandIcon name="date" size={16} />
                   <Text style={styles.factChipText}>{startDateLabel}</Text>
                 </TouchableOpacity>
               ) : null}

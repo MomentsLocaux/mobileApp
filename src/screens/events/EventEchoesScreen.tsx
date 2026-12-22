@@ -3,7 +3,8 @@ import { MentionInput } from '@/components/events/CommentMentions';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Star, Heart, Flag, Pencil, Trash2 } from 'lucide-react-native';
+import { Star, Flag, Pencil, Trash2 } from 'lucide-react-native';
+import { HeartIcon } from '@/components/ui/ActionIcons';
 import { AppBackground, Button, Card, ScreenHeader } from '@/components/ui';
 import { EchoCommentCard } from '@/components/events/EchoCommentCard';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
@@ -329,7 +330,7 @@ export default function EventEchoesScreen() {
                         onPress={() => handleToggleCommentLike(comment.id)}
                         disabled={likingCommentId === comment.id}
                       >
-                        <Heart
+                        <HeartIcon
                           size={14}
                           color={colors.brand.error}
                           fill={likedCommentIds.has(comment.id) ? colors.brand.error : 'transparent'}
@@ -401,7 +402,7 @@ export default function EventEchoesScreen() {
                                 onPress={() => handleToggleCommentLike(reply.id)}
                                 disabled={likingCommentId === reply.id}
                               >
-                                <Heart
+                                <HeartIcon
                                   size={13}
                                   color={colors.brand.error}
                                   fill={likedCommentIds.has(reply.id) ? colors.brand.error : 'transparent'}

@@ -19,7 +19,8 @@ import Animated, {
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Briefcase, Sparkles, Camera, Pencil, X, ChevronRight, Bug } from 'lucide-react-native';
+import { Briefcase, Sparkles, Camera, Pencil, ChevronRight, Bug } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { Motion } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -239,7 +240,7 @@ export function EventContributeSheet({
               accessibilityLabel="Fermer"
               style={styles.closeBtn}
             >
-              <X size={18} color={colors.brand.textSecondary} />
+              <CloseIcon size={18} color={colors.brand.textSecondary} />
             </FloatingPressable>
           </View>
 

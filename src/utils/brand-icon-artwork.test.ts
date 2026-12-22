@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  actionPaths,
   BRAND_ICON_STUDY_NAMES,
   brandIconArtwork,
 } from '../constants/brand-icon-artwork';
 
 describe('brand icon artwork (Duo végétal)', () => {
+  it('shares all action paths and distinguishes agenda access from a date', () => {
+    for (const [name, path] of Object.entries(actionPaths)) {
+      const glyph = brandIconArtwork[name as keyof typeof actionPaths];
+      assert.equal(glyph.body || glyph.detail, path);
+    }
+    assert.equal(new Set(Object.values(actionPaths)).size, 8);
+    assert.notEqual(actionPaths.calendar, actionPaths.date);
+  });
+
   it('keeps the twelve study glyphs', () => {
     assert.equal(BRAND_ICON_STUDY_NAMES.length, 12);
     for (const name of BRAND_ICON_STUDY_NAMES) {

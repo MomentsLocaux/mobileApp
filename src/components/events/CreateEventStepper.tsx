@@ -16,7 +16,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useNavigation } from '@react-navigation/native';
 import PagerView from 'react-native-pager-view';
-import { ChevronLeft, Rocket, Pencil, X } from 'lucide-react-native';
+import { Rocket, Pencil } from 'lucide-react-native';
+import { BackIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, typography, spacing, borderRadius } from '@/constants/theme';
 import { Motion, createStandardTiming } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -497,7 +498,7 @@ export const CreateEventStepper = () => {
                         accessibilityRole="button"
                         accessibilityLabel={currentStep > 0 ? 'Étape précédente' : 'Retour'}
                     >
-                        <ChevronLeft size={20} color={colors.brand.text} />
+                        <BackIcon size={20} color={colors.brand.text} />
                     </TouchableOpacity>
                     <View style={styles.headerTitleContainer}>
                         <Text style={styles.headerTitle}>{getTitle()}</Text>
@@ -509,7 +510,7 @@ export const CreateEventStepper = () => {
                         accessibilityRole="button"
                         accessibilityLabel="Fermer"
                     >
-                        <X size={20} color={colors.brand.text} />
+                        <CloseIcon size={20} color={colors.brand.text} />
                     </TouchableOpacity>
                 </View>
 

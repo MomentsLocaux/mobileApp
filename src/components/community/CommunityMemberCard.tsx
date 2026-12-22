@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { MapPin, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 
@@ -52,7 +53,7 @@ export function CommunityMemberCard({
           {displayName}
         </Text>
         <View style={styles.metaRow}>
-          <MapPin size={12} color={colors.brand.textSecondary} />
+          <LocationIcon size={12} color={colors.brand.textSecondary} />
           <Text style={styles.meta} numberOfLines={1}>
             {meta}
           </Text>

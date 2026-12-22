@@ -17,9 +17,9 @@ import {
   Camera as CameraIcon,
   ExternalLink,
   Images,
-  MapPin,
   ShieldCheck,
 } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
 import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import { SettingsRow, SettingsSectionCard } from '@/components/settings/SettingsSectionCard';
@@ -188,7 +188,7 @@ export default function PermissionsSettingsScreen() {
           <>
             <SettingsRow
               label="Localisation"
-              icon={MapPin}
+              icon={LocationIcon}
               right={<PermissionBadge {...permissions.location} />}
               showChevron={false}
               noBorder

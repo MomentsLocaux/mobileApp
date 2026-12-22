@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapboxGL from '@rnmapbox/maps';
 import { useSharedValue } from 'react-native-reanimated';
-import { MapPin } from 'lucide-react-native';
+import { LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { Motion } from '@/constants/motion';
 import type { EventWithCreator } from '@/types/database';
@@ -121,7 +121,7 @@ export function FavoritesMapView({
   if (Platform.OS === 'web' || !isMapboxAvailable) {
     return (
       <View style={styles.fallback}>
-        <MapPin size={28} color={colors.brand.secondary} />
+        <LocationIcon size={28} color={colors.brand.secondary} />
         <Text style={styles.fallbackTitle}>Carte indisponible ici</Text>
         <Text style={styles.fallbackText}>
           Ouvre l’app iOS ou Android pour voir tes favoris sur la carte.
@@ -133,7 +133,7 @@ export function FavoritesMapView({
   if (!pins.length) {
     return (
       <View style={styles.fallback}>
-        <MapPin size={28} color={colors.brand.secondary} />
+        <LocationIcon size={28} color={colors.brand.secondary} />
         <Text style={styles.fallbackTitle}>Aucune position à afficher</Text>
         <Text style={styles.fallbackText}>
           Tes favoris filtrés n’ont pas de coordonnées utilisables.

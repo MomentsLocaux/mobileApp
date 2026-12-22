@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
-import { Calendar, MapPin, Euro } from 'lucide-react-native';
+import { Euro } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, typography, spacing } from '@/constants/theme';
 import { EventPreviewMiniMap } from '@/components/events/EventPreviewMiniMap';
 import { useCreateEventStore } from '@/hooks/useCreateEventStore';
@@ -48,12 +49,12 @@ export const Step3Content = () => {
                     <Text style={styles.cardTitle}>{title}</Text>
 
                     <View style={styles.infoRow}>
-                        <Calendar size={16} color={colors.brand.secondary} />
+                        <DateIcon size={16} color={colors.brand.secondary} />
                         <Text style={styles.infoText}>{dateLabel}</Text>
                     </View>
 
                     <View style={styles.infoRow}>
-                        <MapPin size={16} color={colors.brand.secondary} />
+                        <LocationIcon size={16} color={colors.brand.secondary} />
                         <Text style={styles.infoText}>{location?.addressLabel || location?.city}</Text>
                     </View>
 

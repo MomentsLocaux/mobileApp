@@ -8,7 +8,8 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { Upload, X, Image as ImageIcon } from 'lucide-react-native';
+import { Upload, Image as ImageIcon } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Input } from '../ui';
@@ -90,7 +91,7 @@ export function MediaUploader({
               style={styles.removeButton}
               onPress={() => onCoverChange('')}
             >
-              <X size={16} color={colors.neutral[0]} />
+              <CloseIcon size={16} color={colors.neutral[0]} />
             </TouchableOpacity>
           </View>
         ) : (
@@ -147,7 +148,7 @@ export function MediaUploader({
                   style={styles.removeButtonSmall}
                   onPress={() => handleRemoveFromGallery(index)}
                 >
-                  <X size={12} color={colors.neutral[0]} />
+                  <CloseIcon size={12} color={colors.neutral[0]} />
                 </TouchableOpacity>
               </View>
             ))}

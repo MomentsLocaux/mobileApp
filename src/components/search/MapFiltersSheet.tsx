@@ -21,7 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { dismissFilterPull, filterPullDistance } from '@/utils/filter-sheet-pull';
-import { Calendar, X } from 'lucide-react-native';
+import { DateIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { Motion, createEnterTiming, createExitTiming } from '@/constants/motion';
@@ -307,7 +307,7 @@ export function MapFiltersSheet({
               onPress={onClose}
               style={styles.closeButton}
             >
-              <X size={18} color={colors.brand.text} />
+              <CloseIcon size={18} color={colors.brand.text} />
             </TouchableOpacity>
             <Text accessibilityRole="header" style={styles.title}>
               {context === 'agenda' ? 'Filtrer ton agenda' : 'Filtrer les événements'}
@@ -351,7 +351,7 @@ export function MapFiltersSheet({
                   accessibilityLabel="Choisir une date précise"
                   active={hasCustomDate}
                   icon={
-                    <Calendar
+                    <DateIcon
                       color={
                         hasCustomDate
                           ? defaultFilterChipTone.activeTextColor

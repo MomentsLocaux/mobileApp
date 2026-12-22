@@ -4,9 +4,13 @@
 
 [Comparer les icônes à taille égale](comparatif.html) · [Inventaire par fichier et ligne](inventaire.csv) · [Charte des écrans](../../docs/CHARTER_UI_SURFACES.md#L87)
 
+## UI-ICONS-002 · Actions intégrées
+
+Les neuf usages validés partagent huit tracés dans `src/constants/brand-icon-artwork.ts`. Le cœur sert aussi aux notifications de J’aime. Les notifications d’abonnement conservent le personnage avec un signe plus. Ces deux symboles restent prioritaires quand une catégorie est renseignée. Les accès à l’agenda affichent une coche et les dates une barre horizontale. Les chevrons restent réservés au parcours des semaines, mois et publications.
+
 ## Mise à jour UI-CATEGORIES-003
 
-La [planche](comparatif.html) distingue désormais les dix catégories intégrées et les neuf propositions d’actions au trait arrondi. Le registre mobile et les épingles partagent les mêmes tracés. Les constats et comptages ci-dessous décrivent la version auditée avant cette évolution.
+La [planche](comparatif.html) distingue désormais les dix catégories intégrées et les neuf usages d’actions au trait arrondi. Le registre mobile et les épingles partagent les mêmes tracés. Les constats et comptages ci-dessous décrivent la version auditée avant cette évolution.
 
 ## Décision proposée
 

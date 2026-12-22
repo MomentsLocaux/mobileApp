@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CalendarDays } from 'lucide-react-native';
+import { DateIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { colors, spacing, typography } from '@/constants/theme';
 import { EventsService } from '@/services/events.service';
@@ -30,7 +30,7 @@ function Thumbnail({ event, onOpen, single }: { onOpen: (event: EventWithCreator
           <EventCoverImage uri={uri} recyclingKey={event.id} variant="list" style={styles.photo}
             onError={() => setFailed(uri)} />
         ) : (
-          <View style={styles.photo}><CalendarDays size={23} color={colors.brand.text} /></View>
+          <View style={styles.photo}><DateIcon size={23} color={colors.brand.text} /></View>
         )}
       </View>
       {single ? (

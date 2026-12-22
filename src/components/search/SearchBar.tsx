@@ -26,7 +26,8 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { X, MapPin, Calendar, Tag, ChevronDown, ChevronRight, Search, Bookmark, Clock } from 'lucide-react-native';
+import { Tag, ChevronDown, ChevronRight, Search, Bookmark, Clock } from 'lucide-react-native';
+import { CloseIcon, LocationIcon, DateIcon } from '@/components/ui/ActionIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { colors, spacing, borderRadius, typography, shadows } from '@/constants/theme';
@@ -802,7 +803,7 @@ export function SearchBar({
                 )}
               </View>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fermer la recherche" style={styles.closeBtn} onPress={closeExpanded}>
-                <X size={20} color={colors.brand.textSecondary} />
+                <CloseIcon size={20} color={colors.brand.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -869,7 +870,7 @@ export function SearchBar({
                       title="Où"
                       summary={sectionSummary.whereLabel}
                       active={activeSection === 'where'}
-                      icon={<MapPin size={18} color={colors.brand.textSecondary} />}
+                      icon={<LocationIcon size={18} color={colors.brand.textSecondary} />}
                       onPress={() => activate('where')}
                     >
                       <Text style={styles.sectionLabel}>Ville, adresse ou lieu</Text>
@@ -947,7 +948,7 @@ export function SearchBar({
                           style={styles.result}
                           onPress={() => handleSelectLocation(item)}
                         >
-                          <MapPin size={16} color={colors.brand.secondary} />
+                          <LocationIcon size={16} color={colors.brand.secondary} />
                           <Text style={styles.resultText}>{item.label}</Text>
                         </TouchableOpacity>
                       ))}
@@ -991,7 +992,7 @@ export function SearchBar({
                                         accessibilityRole="button"
                                         accessibilityLabel={`Supprimer ${item.title}`}
                                       >
-                                        <X size={16} color={colors.brand.textSecondary} />
+                                        <CloseIcon size={16} color={colors.brand.textSecondary} />
                                       </TouchableOpacity>
                                     </View>
                                   ))}
@@ -1021,7 +1022,7 @@ export function SearchBar({
                                         accessibilityRole="button"
                                         accessibilityLabel={`Supprimer ${item.title}`}
                                       >
-                                        <X size={16} color={colors.brand.textSecondary} />
+                                        <CloseIcon size={16} color={colors.brand.textSecondary} />
                                       </TouchableOpacity>
                                     </View>
                                   ))}
@@ -1052,7 +1053,7 @@ export function SearchBar({
                                         accessibilityRole="button"
                                         accessibilityLabel={`Supprimer ${h}`}
                                       >
-                                        <X size={16} color={colors.brand.textSecondary} />
+                                        <CloseIcon size={16} color={colors.brand.textSecondary} />
                                       </TouchableOpacity>
                                     </View>
                                   ))}
@@ -1070,7 +1071,7 @@ export function SearchBar({
                       title="Quand"
                       summary={sectionSummary.whenLabel}
                       active={activeSection === 'when'}
-                      icon={<Calendar size={18} color={colors.brand.textSecondary} />}
+                      icon={<DateIcon size={18} color={colors.brand.textSecondary} />}
                       onPress={() => activate('when')}
                     >
                       <SlidingSegmentedControl

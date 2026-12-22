@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { BackIcon } from '@/components/ui/ActionIcons';
 import { colors, typography, spacing, borderRadius } from '@/constants/theme';
 import { CategorySelector } from '@/components/events/CategorySelector';
 import { VisibilitySelector } from '@/components/events/VisibilitySelector';
@@ -98,7 +98,7 @@ function CreateEventStep2Inner() {
       >
         <View style={styles.header}>
           <TouchableOpacity style={styles.headerBtn} onPress={() => router.back()}>
-            <ChevronLeft size={20} color={colors.brand.text} />
+            <BackIcon size={20} color={colors.brand.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Détails de l'événement</Text>

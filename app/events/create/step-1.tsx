@@ -13,7 +13,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { BackIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { EventSuggestEntryButton } from '@/components/events/EventSuggestEntryButton';
 import { CoverImageUploader } from '@/components/events/CoverImageUploader';
@@ -385,7 +385,7 @@ function CreateEventStep1Inner() {
       >
         <View style={styles.header}>
           <TouchableOpacity style={styles.headerBtn} onPress={handleAttemptExit}>
-            <ChevronLeft size={20} color={colors.brand.text} />
+            <BackIcon size={20} color={colors.brand.text} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Créer un événement</Text>

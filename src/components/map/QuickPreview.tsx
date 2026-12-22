@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { X } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import type { EventWithCreator } from '../../types/database';
 import { EventCard } from '../events/EventCard';
@@ -15,7 +15,7 @@ export function QuickPreview({ event, onClose, onViewDetails }: QuickPreviewProp
   return (
     <View style={styles.container}>
       <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-        <X size={20} color={colors.neutral[600]} />
+        <CloseIcon size={20} color={colors.neutral[600]} />
       </TouchableOpacity>
 
       <EventCard

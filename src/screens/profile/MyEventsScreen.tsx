@@ -11,7 +11,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import { Calendar, MapPin, Trash2 } from 'lucide-react-native';
+import { Trash2 } from 'lucide-react-native';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { useAuth } from '@/hooks';
 import { EventsService } from '@/services/events.service';
@@ -215,13 +216,13 @@ export default function MyEventsScreen() {
                   </View>
 
                   <View style={styles.metaRow}>
-                    <MapPin size={14} color={colors.brand.textSecondary} />
+                    <LocationIcon size={14} color={colors.brand.textSecondary} />
                     <Text style={styles.metaText} numberOfLines={1}>
                       {item.city || item.address || 'Lieu inconnu'}
                     </Text>
                   </View>
                   <View style={styles.metaRow}>
-                    <Calendar size={14} color={colors.brand.textSecondary} />
+                    <DateIcon size={14} color={colors.brand.textSecondary} />
                     <Text style={styles.metaText}>
                       {formatDate(item.starts_at)}
                       {temporalLabel ? ` · ${temporalLabel}` : ''}

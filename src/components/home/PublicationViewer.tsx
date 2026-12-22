@@ -9,7 +9,8 @@ import { StoryPager } from './StoryPager';
 import { StoryComments } from './StoryComments';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CalendarDays, Heart, MapPin, MessageCircle, Send, Share2 } from 'lucide-react-native';
+import { MessageCircle, Send } from 'lucide-react-native';
+import { DateIcon, HeartIcon, LocationIcon, ShareIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { EventShareOverlay } from '@/components/events/EventShareSheet';
 import { features } from '@/config/features';
@@ -43,7 +44,7 @@ function StoryImage({ event }: { event: EventWithCreator }) {
       onError={() => setFailed(true)} />
   ) : (
     <LinearGradient style={styles.fallback} colors={[colors.primary[700], colors.brand.ink]}>
-      <CalendarDays size={68} color={white} strokeWidth={1.3} />
+      <DateIcon size={68} color={white} strokeWidth={1.3} />
     </LinearGradient>
   );
 }
@@ -60,8 +61,8 @@ function StoryCaption({ event, onOpen, hint }: {
     <View pointerEvents={expanded ? 'auto' : 'box-none'} style={[styles.caption, expanded && styles.expanded]}>
       <ScrollView pointerEvents={expanded ? 'auto' : 'none'} nestedScrollEnabled scrollEnabled={expanded} showsVerticalScrollIndicator={expanded}>
         <Text style={styles.title} numberOfLines={expanded ? undefined : 2}>{event.title}</Text>
-        <View style={styles.meta}><CalendarDays size={16} color={white} /><Text style={styles.text}>{formatEventCardRangeLine(event)}</Text></View>
-        {!!location && <View style={styles.meta}><MapPin size={16} color={white} /><Text numberOfLines={2} style={styles.text}>{location}</Text></View>}
+        <View style={styles.meta}><DateIcon size={16} color={white} /><Text style={styles.text}>{formatEventCardRangeLine(event)}</Text></View>
+        {!!location && <View style={styles.meta}><LocationIcon size={16} color={white} /><Text numberOfLines={2} style={styles.text}>{location}</Text></View>}
         <FriendHintLine hint={hint} dark />
         {!!description && <Text style={styles.description} numberOfLines={expanded ? undefined : 2}>{description}</Text>}
       </ScrollView>
@@ -176,10 +177,10 @@ export function PublicationViewer({ selection, hints, isHearted, pendingHearts, 
             onPress={() => { Keyboard.dismiss(); setComments(true); }}><MessageCircle color={white} size={22} /></Pressable>}
           <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel={liked ? 'Retirer des favoris' : 'Aimer cet événement'}
             accessibilityState={{ selected: liked }} disabled={pendingHearts.has(event.id)} onPress={() => userId ? onToggleHeart(event) : signIn()}>
-            <Heart color={liked ? colors.brand.error : white} fill={liked ? colors.brand.error : 'transparent'} size={25} />
+            <HeartIcon color={liked ? colors.brand.error : white} fill={liked ? colors.brand.error : 'transparent'} size={25} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Partager cet événement" style={styles.icon}
-            onPress={() => { Keyboard.dismiss(); setSharing(event); }}><Share2 color={white} size={23} /></Pressable>
+            onPress={() => { Keyboard.dismiss(); setSharing(event); }}><ShareIcon color={white} size={23} /></Pressable>
         </>}
       </View>
     </StoryPager>

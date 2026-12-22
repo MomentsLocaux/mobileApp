@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Calendar } from 'lucide-react-native';
+import { DateIcon } from '@/components/ui/ActionIcons';
 import { FilterChip, FilterChipRow, type FilterChipRowOption } from '@/components/filters';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import {
@@ -131,7 +131,7 @@ export function MapViewportRefinePanel({
           active={hasCustomDate}
           size="xs"
           icon={
-            <Calendar
+            <DateIcon
               size={11}
               color={
                 hasCustomDate

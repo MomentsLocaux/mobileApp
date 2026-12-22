@@ -15,7 +15,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UserPlus, X } from 'lucide-react-native';
+import { UserPlus } from 'lucide-react-native';
+import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { Motion } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -96,7 +97,7 @@ export const GuestGateModal = ({ visible, title, onClose, onSignUp, onSignIn }: 
               accessibilityLabel="Fermer"
               animateEntrance={false}
             >
-              <X size={18} color={colors.brand.textSecondary} />
+              <CloseIcon size={18} color={colors.brand.textSecondary} />
             </FloatingPressable>
           </View>
 

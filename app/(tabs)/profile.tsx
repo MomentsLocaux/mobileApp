@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { Settings, Calendar, MapPin, UserPlus, Sparkles, Lightbulb, Pencil, ChevronRight, CalendarHeart, LogOut, type LucideIcon } from 'lucide-react-native';
+import { UserPlus, Sparkles, Lightbulb, Pencil, ChevronRight, LogOut, type LucideIcon } from 'lucide-react-native';
+import { SettingsIcon, DateIcon, LocationIcon, AgendaIcon } from '@/components/ui/ActionIcons';
 import { features } from '@/config/features';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -155,7 +156,7 @@ export default function ProfileScreen() {
         <ScreenHeader title="Mon profil" onBack={handleBack} right={
           <TouchableOpacity style={styles.settings} accessibilityRole="button"
             accessibilityLabel="Paramètres" onPress={settings}>
-            <Settings size={21} color={colors.brand.ink} />
+            <SettingsIcon size={21} color={colors.brand.ink} />
           </TouchableOpacity>
         } />
         <View style={styles.panel}>
@@ -194,7 +195,7 @@ export default function ProfileScreen() {
             <Text style={styles.name} accessibilityRole="header">{profile.display_name}</Text>
             {profile.city && (
               <View style={styles.city}>
-                <MapPin size={15} color={colors.brand.textSecondary} />
+                <LocationIcon size={15} color={colors.brand.textSecondary} />
                 <Text style={styles.cityText}>{profile.city}</Text>
               </View>
             )}
@@ -223,7 +224,7 @@ export default function ProfileScreen() {
             <Text style={styles.heading} accessibilityRole="header">Mes moments</Text>
             <View style={styles.panel}>
               {!isProfessionnelAccount && (
-                <ProfileLink icon={CalendarHeart} title="Mon agenda" hint="Retrouve les sorties que tu aimes"
+                <ProfileLink icon={AgendaIcon} title="Mon agenda" hint="Retrouve les sorties que tu aimes"
                   onPress={() => router.push('/(tabs)/favorites')} />
               )}
               {showMySuggestions && (
@@ -231,7 +232,7 @@ export default function ProfileScreen() {
                   onPress={handleViewMySuggestions} />
               )}
               {showMyEvents && (
-                <ProfileLink icon={Calendar} title="Mes événements" onPress={handleViewMyEvents} />
+                <ProfileLink icon={DateIcon} title="Mes événements" onPress={handleViewMyEvents} />
               )}
               {canSuggest && (
                 <ProfileLink icon={Sparkles} title="Proposer depuis une affiche"
@@ -243,7 +244,7 @@ export default function ProfileScreen() {
 
         <Text style={styles.heading} accessibilityRole="header">Mon compte</Text>
         <View style={styles.panel}>
-          <ProfileLink icon={Settings} title={accountLabel} hint={profile.email}
+          <ProfileLink icon={SettingsIcon} title={accountLabel} hint={profile.email}
             onPress={settings} />
           <ProfileLink icon={LogOut} title="Se déconnecter" onPress={handleSignOut} />
         </View>
