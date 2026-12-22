@@ -1,4 +1,5 @@
 import { AnalyticsService } from '@/services/analytics.service';
+import { resolveEventAlbumLifecycle } from '@/utils/event-album-lifecycle';
 import { CancelledMoment } from '@/components/agenda/CancelledMoment';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -668,8 +669,8 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
                             <CancelledMoment key={event.id} event={event} onOpen={openEvent}
                               onRemove={() => void handleRemoveHeart(event)} />
                           ) : (
+                            <View key={event.id}>
                             <AgendaEventRow
-                              key={event.id}
                               event={event}
                               stats={statsByEventId[event.id]}
                               liked={likesSet.has(event.id) || favoritesSet.has(event.id)}
@@ -680,6 +681,16 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
                               onToggleHeart={handleToggleHeart}
                               onShare={handleShareEvent}
                             />
+                            {features.eventAlbum && bucket === 'past' && event.status === 'published' &&
+                              resolveEventAlbumLifecycle(event, now) === 'completed' && (
+                              <TouchableOpacity accessibilityRole="button"
+                                accessibilityLabel={'Voir l’album de ' + event.title}
+                                style={styles.albumLink}
+                                onPress={() => router.push(`/events/${event.id}/album` as never)}>
+                                <Text style={styles.albumText}>Voir l’album du moment</Text>
+                              </TouchableOpacity>
+                            )}
+                            </View>
                           ))}
                         </View>
                       ))
@@ -745,6 +756,8 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
 }
 
 const styles = StyleSheet.create({
+  albumLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  albumText: { color: colors.brand.secondary, fontWeight: '600' },
   container: {
     flex: 1,
     backgroundColor: 'transparent',
