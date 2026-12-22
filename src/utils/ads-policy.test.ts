@@ -88,6 +88,7 @@ test('a production build refuses Google sample units', () => {
   assert.equal(canServeUnit(`${TEST_PUBLISHER}/3986624511`, true, TEST_PUBLISHER), false);
   assert.equal(canServeUnit(`${TEST_PUBLISHER}/3986624511`, false, TEST_PUBLISHER), true);
   assert.equal(canServeUnit('ca-app-pub-1/2', true, TEST_PUBLISHER), true);
+  assert.equal(canServeUnit('ca-app-pub-1/2', false, TEST_PUBLISHER), false);
   assert.equal(canServeUnit('  ', false, TEST_PUBLISHER), false);
 });
 

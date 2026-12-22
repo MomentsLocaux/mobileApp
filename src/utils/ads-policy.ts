@@ -60,8 +60,7 @@ export function planAdRequest(consent: AdConsentSnapshot, platform: AdPlatform):
 
 export function canServeUnit(unitId: string, productionBuild: boolean, testPublisher: string): boolean {
   if (!unitId.trim()) return false;
-  if (productionBuild && unitId.includes(testPublisher)) return false;
-  return true;
+  return productionBuild !== unitId.includes(testPublisher);
 }
 
 export function reserveAdSlot(slotId: string, cap = AD_SESSION_CAP): boolean {

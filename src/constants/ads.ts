@@ -8,13 +8,13 @@ const TEST_NATIVE_UNIT = {
   android: `${GOOGLE_TEST_AD_PUBLISHER}/2247696110`,
 } as const;
 
-export function nativeAdUnitId(): string {
+export function nativeAdUnitId(productionBuild: boolean): string {
   const fromEnv =
     Platform.OS === 'ios'
       ? process.env.EXPO_PUBLIC_ADMOB_IOS_NATIVE_UNIT_ID
       : process.env.EXPO_PUBLIC_ADMOB_ANDROID_NATIVE_UNIT_ID;
   const trimmed = fromEnv?.trim();
-  if (trimmed) return trimmed;
+  if (productionBuild && trimmed) return trimmed;
   return Platform.OS === 'ios' ? TEST_NATIVE_UNIT.ios : TEST_NATIVE_UNIT.android;
 }
 

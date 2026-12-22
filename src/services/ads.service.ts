@@ -49,8 +49,8 @@ export async function prepareAdRequest(): Promise<PreparedAdRequest> {
 }
 
 async function runPrepare(): Promise<PreparedAdRequest> {
-  const unitId = nativeAdUnitId();
   const productionBuild = isProductionBuild();
+  const unitId = nativeAdUnitId(productionBuild);
   if (!canServeUnit(unitId, productionBuild, GOOGLE_TEST_AD_PUBLISHER)) {
     if (__DEV__) console.warn('[ads] bloc refusé', { productionBuild });
     return EMPTY_REQUEST;
@@ -115,7 +115,7 @@ export async function loadNativeAd(request: PreparedAdRequest) {
   // already stored in the consent string: Google may use the phone location
   // only when that purpose was accepted and the system permission is granted.
   void request.allowPreciseLocation;
-  return ads.NativeAd.createForAdRequest(nativeAdUnitId(), {
+  return ads.NativeAd.createForAdRequest(nativeAdUnitId(isProductionBuild()), {
     requestNonPersonalizedAdsOnly: !request.personalized,
   });
 }
