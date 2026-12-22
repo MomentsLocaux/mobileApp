@@ -29,3 +29,29 @@ Référence locale, aucun ticket Jira créé dans cette intervention.
 Pas de validation sur appareil iOS/Android ni de parcours complet connecté. Les annonces VoiceOver/TalkBack, Dynamic Type natif et l’application/annulation de la recherche complète restent à contrôler sur appareil. La transaction de la modale agenda est vérifiée dans la fixture. Les boutons cœur sont remplacés dans la fixture ; leur comportement applicatif n’est pas modifié. Aucun nouveau ticket nécessaire identifié.
 
 Des modifications concurrentes de `src/types/database.ts` et de fichiers Supabase sont apparues dans le workspace pendant cette intervention. Elles ne font pas partie de ce travail ; aucune migration n’a été exécutée par cette intervention.
+
+## UI-CATEGORIES-002 · Filtres de carte et pictogrammes
+
+[Les dix lignes de catégories](category-rows.png) · [Aperçu de la modale](map-filters.png)
+
+Le sélecteur partagé affiche une catégorie par ligne dans la carte, l’agenda et la recherche « Quoi ». Les dix dessins de `CategoryGlyph` suivent les clés de la taxonomie et reprennent la couleur de chaque catégorie. Le mode sélectionné ajoute une coche, une bordure et un fond menthe. Les épingles, les notifications et les autres usages des catégories gardent leurs visuels actuels.
+
+Dans les filtres de carte, seule la distance parcourue après le retour en haut compte pour fermer. La fermeture suit le même chemin que la croix. Seul « Enregistrer » applique le brouillon. Une remontée rapide de la liste sans traction supplémentaire, un geste interrompu ou un déplacement trop court conservent la modale.
+
+### Reproduire les contrôles
+
+Depuis la racine du dépôt, avec Chrome installé sur macOS, les outils de revue peuvent être installés hors du projet.
+
+```sh
+npm install --prefix /private/tmp/ml-category-qa --no-package-lock --no-audit --no-fund --ignore-scripts esbuild@0.25.12 playwright-core@1.55.1
+export CATEGORY_TOOLS=/private/tmp/ml-category-qa/node_modules
+export CATEGORY_SHOTS=/private/tmp/ml-category-qa
+node audits/ui-categories/build.cjs
+node audits/ui-categories/verify.cjs
+node audits/ui-categories/build.cjs --agenda
+node audits/ui-categories/verify-agenda.cjs
+```
+
+La vérification web utilise les composants React Native Web avec données fictives et couleurs de repli. Elle couvre les largeurs de 320, 390 et 430 px, un texte agrandi à 200 %, les choix multiples et l’abandon du brouillon. Les mouvements sont simulés par des valeurs de défilement et de déplacement transmises aux fonctions du composant. Les tests de seuil se trouvent dans `src/utils/filter-sheet-pull.test.ts`.
+
+Sur iOS et Android, vérifier encore le passage du défilement natif au geste de fermeture dans un même mouvement, la réduction des animations, le calendrier des dates et le retour à la carte après abandon ou enregistrement.

@@ -7,17 +7,20 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  ScrollView,
+  useWindowDimensions,
   Pressable,
 } from 'react-native';
 import Animated, {
   cancelAnimation,
   interpolate,
   runOnJS,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { dismissFilterPull, filterPullDistance } from '@/utils/filter-sheet-pull';
 import { Calendar, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
@@ -120,6 +123,37 @@ export function MapFiltersSheet({
   const [draft, setDraft] = useState<MapViewportFilterDraft>(() => cloneDraft(value));
   const [showRangePicker, setShowRangePicker] = useState(false);
   const progress = useSharedValue(0);
+  const { height } = useWindowDimensions();
+  const scrollY = useSharedValue(0);
+  const pull = useSharedValue(0);
+  const dragging = useSharedValue(false);
+  const nativeScroll = useMemo(() => Gesture.Native(), []);
+  const trackScroll = useAnimatedScrollHandler(event => {
+    scrollY.value = Math.max(0, event.contentOffset.y);
+  });
+  const swipeEnabled = context === 'map' && visible && !showRangePicker;
+  const dismiss = useMemo(() => Gesture.Pan()
+    .enabled(swipeEnabled)
+    .maxPointers(1)
+    .activeOffsetY(8)
+    .failOffsetX([-18, 18])
+    .simultaneousWithExternalGesture(nativeScroll)
+    .onStart(() => {
+      cancelAnimation(pull);
+      dragging.value = true;
+    })
+    .onChange(event => {
+      pull.value = filterPullDistance(scrollY.value, pull.value, event.changeY);
+    })
+    .onFinalize((event, success) => {
+      if (!dragging.value) return;
+      dragging.value = false;
+      if (success && scrollY.value <= 1 && dismissFilterPull(pull.value, event.velocityY, height)) {
+        runOnJS(onClose)();
+      } else {
+        pull.value = reduceMotion ? 0 : withTiming(0, createEnterTiming(Motion.duration.fast));
+      }
+    }), [dragging, height, nativeScroll, onClose, pull, reduceMotion, scrollY, swipeEnabled]);
   const valueRef = useRef(value);
   valueRef.current = value;
   const mountedRef = useRef(false);
@@ -134,6 +168,10 @@ export function MapFiltersSheet({
 
   useEffect(() => {
     if (visible) {
+      cancelAnimation(pull);
+      pull.value = 0;
+      scrollY.value = 0;
+      dragging.value = false;
       setDraft(cloneDraft(valueRef.current));
       mountedRef.current = true;
       setMounted(true);
@@ -143,10 +181,10 @@ export function MapFiltersSheet({
         return;
       }
       progress.value = 0;
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         progress.value = withTiming(1, createEnterTiming(Motion.duration.slow));
       });
-      return;
+      return () => cancelAnimationFrame(frame);
     }
     if (!mountedRef.current) return;
     cancelAnimation(progress);
@@ -158,7 +196,7 @@ export function MapFiltersSheet({
     progress.value = withTiming(0, createExitTiming(Motion.duration.normal), (finished) => {
       if (finished) runOnJS(unmount)();
     });
-  }, [progress, reduceMotion, unmount, visible]);
+  }, [dragging, progress, pull, reduceMotion, scrollY, unmount, visible]);
 
   const visibleSubcategories = useMemo(
     () => taxonomySubcategories.filter((sub) => draft.categories.includes(sub.category_id)),
@@ -228,7 +266,8 @@ export function MapFiltersSheet({
 
   const sheetStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [0, 0.28, 1], [0, 1, 1]),
-    transform: [{ translateY: interpolate(progress.value, [0, 1], [40, 0]) }],
+    transform: [{ translateY: reduceMotion ? 0 : interpolate(progress.value, [0, 1],
+      pull.value > 0 ? [height, pull.value] : [40, 0]) }],
   }));
 
   if (!mounted) return null;
@@ -243,7 +282,7 @@ export function MapFiltersSheet({
       statusBarTranslucent
       presentationStyle="overFullScreen"
     >
-      <View style={styles.overlayRoot}>
+      <GestureHandlerRootView style={styles.overlayRoot}>
         <Animated.View pointerEvents="none" style={[styles.backdrop, backdropStyle]} />
         <Pressable
           accessibilityLabel="Fermer les filtres"
@@ -251,6 +290,7 @@ export function MapFiltersSheet({
           onPress={onClose}
           style={StyleSheet.absoluteFill}
         />
+        <GestureDetector gesture={dismiss}>
         <Animated.View
           style={[
             styles.sheet,
@@ -258,6 +298,7 @@ export function MapFiltersSheet({
             sheetStyle,
           ]}
         >
+          {context === 'map' && <View pointerEvents="none" style={styles.handle} />}
           <View style={styles.header}>
             <TouchableOpacity
               accessibilityLabel="Fermer"
@@ -282,7 +323,12 @@ export function MapFiltersSheet({
               : 'Ces filtres s’appliquent à la carte et à la liste, sans changer la zone.'}
           </Text>
 
-          <ScrollView
+          <GestureDetector gesture={nativeScroll}>
+          <Animated.ScrollView
+            onScroll={trackScroll}
+            scrollEventThrottle={16}
+            bounces={context !== 'map'}
+            overScrollMode={context === 'map' ? 'never' : 'auto'}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -347,7 +393,8 @@ export function MapFiltersSheet({
                 />
               </View>
             ) : null}
-          </ScrollView>
+          </Animated.ScrollView>
+          </GestureDetector>
 
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
             <TouchableOpacity
@@ -372,7 +419,8 @@ export function MapFiltersSheet({
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </View>
+        </GestureDetector>
+      </GestureHandlerRootView>
     </Modal>
     <DateRangePicker
       context="search"
@@ -407,6 +455,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     overflow: 'hidden',
+  },
+  handle: {
+    width: 40, height: 4, borderRadius: 2, alignSelf: 'center',
+    backgroundColor: colors.brand.textSecondary, opacity: 0.4, marginBottom: 6,
   },
   header: {
     flexDirection: 'row',

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { chromium } = require('/private/tmp/scrum-290-tools/node_modules/playwright-core');
+const { chromium } = require(process.env.CATEGORY_TOOLS ? path.join(process.env.CATEGORY_TOOLS, 'playwright-core') : '/private/tmp/scrum-290-tools/node_modules/playwright-core');
 (async () => {
   const server = http.createServer((req, res) => {
     const bundle = req.url === '/bundle.js';
@@ -28,7 +28,7 @@ const { chromium } = require('/private/tmp/scrum-290-tools/node_modules/playwrig
     await open();
     assert.equal(await page.getByTestId('map-filters-temporal').count(), 0);
     await page.getByRole('button', { name: 'Arts & Culture', exact: true }).click();
-    await page.getByRole('button', { name: '1 à 3 jours', exact: true }).click();
+    await page.getByRole('button', { name: 'Exceptionnel, 1 à 3 jours', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.__agendaFilters.categories), []);
     await close();
     await open();
@@ -37,7 +37,7 @@ const { chromium } = require('/private/tmp/scrum-290-tools/node_modules/playwrig
     await open();
     await page.getByRole('button', { name: 'Arts & Culture', exact: true }).click();
     await page.getByRole('button', { name: 'Théâtre', exact: true }).click();
-    await page.getByRole('button', { name: '1 à 3 jours', exact: true }).click();
+    await page.getByRole('button', { name: 'Exceptionnel, 1 à 3 jours', exact: true }).click();
     await save();
     assert.deepEqual(await page.evaluate(() => window.__agendaFilters.categories), ['category-0']);
     assert.deepEqual(await page.evaluate(() => window.__agendaFilters.subcategories), ['theatre']);
@@ -46,7 +46,7 @@ const { chromium } = require('/private/tmp/scrum-290-tools/node_modules/playwrig
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await page.screenshot({ path: path.join(__dirname, `agenda-filters-${width}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(process.env.CATEGORY_SHOTS || __dirname, `agenda-filters-${width}.png`), fullPage: true });
     }
     await page.getByRole('button', { name: 'Arts & Culture', exact: true }).click();
     await save();
@@ -60,7 +60,20 @@ const { chromium } = require('/private/tmp/scrum-290-tools/node_modules/playwrig
     await save();
     assert.deepEqual(await page.evaluate(() => window.__agendaFilters.duration), []);
     await page.getByRole('button', { name: 'Ouvrir filtres carte', exact: true }).click();
-    assert.equal(await page.getByTestId('map-filters-temporal').count(), 1, 'map retains its dates');
+    await page.getByTestId('map-filters-temporal').waitFor({ state: 'visible' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Arts & Culture', exact: true }).click();
+    await page.screenshot({ path: path.join(process.env.CATEGORY_SHOTS || __dirname, 'map-filters.png') });
+    const pull = (steps, success=true) => page.evaluate(([moves, ok]) => window.__pull(moves, ok), [steps, success]);
+    await pull([[180, 140], [0, 10]]);
+    await pull([[0, 160]], false);
+    assert.equal(await page.getByTestId('map-filters-temporal').count(), 1);
+    await pull([[50, 80], [0, 60], [0, 70]]);
+    await page.getByTestId('map-filters-temporal').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => window.__agendaFilters.categories), []);
+    await page.getByRole('button', { name: 'Ouvrir filtres carte', exact: true }).click();
+    await save();
+    assert.deepEqual(await page.evaluate(() => window.__agendaFilters.categories), []);
     assert.deepEqual(errors, []);
     console.log('PASS: agenda modal apply/cancel/reset, subcategory pruning, 320/390px, map temporal controls retained.');
   } finally {

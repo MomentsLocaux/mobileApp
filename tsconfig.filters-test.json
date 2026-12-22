@@ -21,6 +21,7 @@
     "src/utils/contextual-sort-labels.test.ts",
     "src/utils/favorite-events.test.ts",
     "src/utils/agenda.test.ts",
+    "src/utils/filter-sheet-pull.test.ts",
     "src/utils/messaging-access.test.ts",
     "src/utils/contribution-fab.test.ts",
     "src/utils/event-correction.test.ts",
