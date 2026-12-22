@@ -1,9 +1,11 @@
 import { AnalyticsService } from '@/services/analytics.service';
-import { resolveEventAlbumLifecycle } from '@/utils/event-album-lifecycle';
+import { AgendaMoments } from '@/components/agenda/AgendaMoments';
+import { readLivedIds, setLived } from '@/services/agenda-memories';
 import { CancelledMoment } from '@/components/agenda/CancelledMoment';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -41,6 +43,7 @@ import { useAuthStore } from '@/state/auth';
 import type { CommunityMember } from '@/types/community';
 import type { EventWithCreator } from '@/types/database';
 import { isEventHearted, removeEventHeart, toggleEventHeart } from '@/utils/event-heart';
+import { isEventPast } from '@/utils/event-status';
 import { sharePublishedEvent } from '@/utils/event-share';
 import { withUpdatedLikeCount } from '@/utils/likes-count';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
@@ -48,6 +51,7 @@ import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
 import {
   AGENDA_BUCKET_COPY,
   buildMonthGrid,
+  isAvailableAgendaMoment,
   buildWeekDays,
   countAgendaDayActivities,
   eventOverlapsLocalRange,
@@ -67,14 +71,20 @@ type Props = {
   presentation?: 'tab' | 'modal';
 };
 
-type HubTab = 'agenda' | 'following';
+type HubTab = 'moments' | 'agenda' | 'following';
 
 const HUB_TABS = [
-  { value: 'agenda' as const, label: 'Agenda' },
+  { value: 'moments' as const, label: 'Mes moments' },
+  { value: 'agenda' as const, label: 'Calendrier' },
   { value: 'following' as const, label: 'Suivis' },
 ];
 
-export default function AgendaScreen({ presentation = 'tab' }: Props) {
+export default function AgendaScreen(props: Props) {
+  const account = useAuthStore(state => state.session?.user.id);
+  return <AccountAgenda key={account ?? 'guest'} {...props} />;
+}
+
+function AccountAgenda({ presentation = 'tab' }: Props) {
   const router = useRouter();
   useTaxonomy();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -83,7 +93,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
   const appliedDayRef = useRef<string | null>(null);
   const insets = useSafeAreaInsets();
-  const { profile, user, session, isLoading } = useAuth();
+  const { profile, session, isLoading } = useAuth();
   const publishSurfaces = useEventPublishSurfaces();
   const replaceFavorites = useFavoritesStore((state) => state.replaceFavorites);
   const replaceLikes = useLikesStore((state) => state.replaceLikes);
@@ -91,7 +101,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   const { likedEventIds } = useLikesStore();
   const isModal = presentation === 'modal';
 
-  const [hubTab, setHubTab] = useState<HubTab>('agenda');
+  const [hubTab, setHubTab] = useState<HubTab>(dayParam ? 'agenda' : 'moments');
   const [anchor, setAnchor] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(() => new Date());
   const [calendarExpanded, setCalendarExpanded] = useState(false);
@@ -108,6 +118,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
     if (Number.isNaN(parsed.getTime())) return;
     appliedDayRef.current = dayKey;
     setHubTab('agenda');
+    setCalendarExpanded(false);
     setSelectedBucket('interested');
     setShowMap(false);
     setAnchor(parsed);
@@ -119,6 +130,11 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   const [participatingEvents, setParticipatingEvents] = useState<EventWithCreator[]>([]);
   const [organizingEvents, setOrganizingEvents] = useState<EventWithCreator[]>([]);
   const [followedMembers, setFollowedMembers] = useState<CommunityMember[]>([]);
+  const [livedEvents, setLivedEvents] = useState<EventWithCreator[]>([]);
+  const [savingMemory, setSavingMemory] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const memoryVersion = useRef(0);
+  const savingRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [navEvent, setNavEvent] = useState<EventWithCreator | null>(null);
@@ -134,7 +150,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   }, [selectedDay, hubTab, selectedBucket, showMap, calendarExpanded, likedModalOpen, filtersOpen, rangeStart, rangeEnd, closeSwipe]);
   useFocusEffect(useCallback(() => closeSwipe, [closeSwipe]));
 
-  const ownerId = profile?.id || user?.id || session?.user?.id || null;
+  const ownerId = session?.user.id ?? null;
   const flags = useMemo(
     () => ({ checkin: features.checkin, eventCreate: features.eventCreate }),
     [],
@@ -162,6 +178,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
+    const memoryAtStart = memoryVersion.current;
     const isCurrent = () => version === loadVersion.current && useAuthStore.getState().session?.user.id === ownerId;
     if (!session || !ownerId) {
       replaceFavorites([]);
@@ -175,14 +192,15 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
       return;
     }
     try {
-      const [hearts, participatingIds, organizing, follows] = await Promise.all([
+      const [hearts, participatingIds, organizing, follows, memories] = await Promise.all([
         AgendaService.listHeartMembership(ownerId),
         flags.checkin ? AgendaService.listParticipatingEventIds(ownerId) : Promise.resolve([] as string[]),
         flags.eventCreate ? AgendaService.listOrganizingEvents(ownerId) : Promise.resolve([] as EventWithCreator[]),
         AgendaService.listFollowedMembers(ownerId).catch(() => []),
+        readLivedIds(ownerId).catch(() => null),
       ]);
       const { interestedIds, favoriteIds, likedIds } = hearts;
-      const neededIds = Array.from(new Set([...interestedIds, ...participatingIds, ...organizing.map((event) => event.id)]));
+      const neededIds = Array.from(new Set([...interestedIds, ...participatingIds, ...(memories ?? []), ...organizing.map((event) => event.id)]));
       const fetched = await AgendaService.getEventsByIds(neededIds);
       if (!isCurrent()) return;
       const byId = new Map(fetched.map((event) => [event.id, event]));
@@ -191,6 +209,11 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
       }
       const interested = interestedIds.map((id) => byId.get(id)).filter(Boolean) as EventWithCreator[];
       const participating = participatingIds.map((id) => byId.get(id)).filter(Boolean) as EventWithCreator[];
+      setLoadError(memories === null);
+      if (memories && memoryAtStart === memoryVersion.current && !savingRef.current) {
+        const ids = new Set(memories);
+        setLivedEvents(fetched.filter(event => ids.has(event.id)));
+      }
       setInterestedEvents(interested);
       setParticipatingEvents(participating);
       setOrganizingEvents(organizing);
@@ -209,6 +232,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
         })),
       );
     } catch (error) {
+      if (isCurrent()) setLoadError(true);
       console.warn('load agenda', error);
     } finally {
       if (isCurrent()) {
@@ -221,6 +245,11 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   useFocusEffect(useCallback(() => {
     setNow(new Date());
     if (ownerId) AnalyticsService.track('agenda_viewed');
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setNow(new Date());
+    });
+    return () => { clearInterval(timer); subscription.remove(); };
   }, [ownerId]));
 
   useFocusEffect(
@@ -230,11 +259,28 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
     }, [load]),
   );
 
-  useEffect(() => {
-    if (!isLoading && session && ownerId && loading) {
-      void load();
+  const livedIds = useMemo(() => new Set(livedEvents.map(event => event.id)), [livedEvents]);
+  const personalEvents = useMemo(() => filterAgendaContentEvents(
+    [...allEvents, ...livedEvents.filter(event => isEventPast(event, now))], agendaFilters,
+  ), [allEvents, livedEvents, agendaFilters, now]);
+
+  const toggleMemory = async (event: EventWithCreator) => {
+    if (!ownerId || savingRef.current) return;
+    savingRef.current = true;
+    memoryVersion.current++;
+    setSavingMemory(true);
+    const mark = !livedIds.has(event.id);
+    try {
+      await setLived(ownerId, event.id, mark);
+      setLivedEvents(previous => mark ? [...previous, event] : previous.filter(item => item.id !== event.id));
+    } catch {
+      Alert.alert('Souvenir non enregistré', 'Réessaie sur cet appareil dans un instant.');
+    } finally {
+      memoryVersion.current++;
+      savingRef.current = false;
+      setSavingMemory(false);
     }
-  }, [isLoading, load, loading, ownerId, session]);
+  };
 
   const filteredEvents = useMemo(() => filterAgendaContentEvents(allEvents, agendaFilters), [allEvents, agendaFilters]);
   const filteredInterestedEvents = useMemo(() => filterAgendaContentEvents(interestedEvents, agendaFilters), [interestedEvents, agendaFilters]);
@@ -280,12 +326,12 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   }, [filteredEvents, buckets, membership, now, selectedDay]);
 
   const bucketEvents = useMemo(() => {
-    if (!selectedBucket) return [];
+    if (!selectedBucket || hubTab !== 'agenda') return [];
     return filterAgendaBucketEvents(filteredEvents, selectedBucket, membership, {
       day: selectedBucket === 'past' ? null : selectedDay,
       now,
     });
-  }, [filteredEvents, membership, now, selectedBucket, selectedDay]);
+  }, [filteredEvents, hubTab, membership, now, selectedBucket, selectedDay]);
 
   const groupedBucketEvents = useMemo(() => groupAgendaEventsByDay(bucketEvents), [bucketEvents]);
   const likesSet = useMemo(() => new Set(likedEventIds), [likedEventIds]);
@@ -316,6 +362,20 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
     prefetchEventMedia(event);
     router.push(`/events/${event.id}` as any);
   }, [router]);
+
+  const openAlbum = (event: EventWithCreator) => {
+    if (features.eventAlbum && isAvailableAgendaMoment(event)) router.push(`/events/${event.id}/album` as never);
+  };
+
+  const showInCalendar = (event: EventWithCreator) => {
+    const day = new Date(event.starts_at);
+    setSelectedDay(day);
+    setAnchor(day);
+    setCalendarExpanded(false);
+    setSelectedBucket(resolveAgendaBucket(event, membership, now));
+    setShowMap(false);
+    setHubTab('agenda');
+  };
 
   const handleShareEvent = useCallback(async (event: EventWithCreator) => {
     try {
@@ -445,7 +505,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
     );
   }
 
-  const emptyHub = buckets.every((bucket) => (bucketCounts[bucket] || 0) === 0);
+  const emptyHub = allEvents.length === 0;
 
   return (
     <View style={styles.container}>
@@ -465,7 +525,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
             <View style={styles.iconButtonGhost} />
           )}
           <Text style={styles.title}>Mon agenda</Text>
-          {hubTab === 'agenda' || isModal ? <TouchableOpacity
+          {hubTab !== 'following' ? <TouchableOpacity
             testID="agenda-filters-open"
             style={[styles.filterButton, activeAgendaFilterCount > 0 && styles.filterButtonActive]}
             accessibilityRole="button"
@@ -477,16 +537,27 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
           </TouchableOpacity> : <View style={styles.iconButtonGhost} /> }
         </View>
 
-        {!isModal ? (
-          <SlidingSegmentedControl
-            value={hubTab}
-            options={HUB_TABS}
-            onChange={setHubTab}
-            accessibilityLabel="Agenda ou personnes suivies"
+        <SlidingSegmentedControl<HubTab>
+          value={hubTab}
+          options={isModal ? HUB_TABS.slice(0, 2) : HUB_TABS}
+          compact={!isModal}
+          onChange={setHubTab}
+          accessibilityLabel="Sections de mon agenda"
+        />
+        {loadError && (
+          <TouchableOpacity accessibilityRole="button" style={styles.albumLink} onPress={() => void load()}>
+            <Text style={styles.albumText}>Agenda incomplet · Réessayer</Text>
+          </TouchableOpacity>
+        )}
+        {hubTab === 'moments' ? (
+          <AgendaMoments events={personalEvents} livedIds={livedIds} now={now}
+            filtered={activeAgendaFilterCount > 0} refreshing={refreshing} saving={savingMemory}
+            onRefresh={() => { setRefreshing(true); setNow(new Date()); void load(); }}
+            onOpen={openEvent} onAlbum={openAlbum} onCalendar={showInCalendar}
+            onMark={toggleMemory} onRemove={handleRemoveHeart}
+            onExplore={() => router.push('/(tabs)/map' as never)} onFilters={() => setFiltersOpen(true)}
           />
-        ) : null}
-
-        {hubTab === 'following' && !isModal ? (
+        ) : hubTab === 'following' && !isModal ? (
           <ScrollView
             contentContainerStyle={styles.listContent}
             refreshControl={
@@ -703,12 +774,11 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
                               onToggleHeart={handleToggleHeart}
                               onShare={handleShareEvent}
                             />
-                            {features.eventAlbum && bucket === 'past' && event.status === 'published' &&
-                              resolveEventAlbumLifecycle(event, now) === 'completed' && (
+                            {features.eventAlbum && isAvailableAgendaMoment(event) && (
                               <TouchableOpacity accessibilityRole="button"
                                 accessibilityLabel={'Voir l’album de ' + event.title}
                                 style={styles.albumLink}
-                                onPress={() => router.push(`/events/${event.id}/album` as never)}>
+                                onPress={() => openAlbum(event)}>
                                 <Text style={styles.albumText}>Voir l’album du moment</Text>
                               </TouchableOpacity>
                             )}

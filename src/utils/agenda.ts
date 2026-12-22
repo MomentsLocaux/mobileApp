@@ -279,3 +279,36 @@ export function filterAgendaContentEvents(
     includePast: true,
   });
 }
+
+/** Agenda membership is not proof of attendance. Only explicit marks count as lived. */
+export function isAvailableAgendaMoment(event: EventWithCreator): boolean {
+  return event.status === 'published' && event.visibility === 'public' && !event.cancelled_at;
+}
+
+export function buildPersonalAgenda(events: EventWithCreator[], livedIds: ReadonlySet<string>, now: Date) {
+  const planned: EventWithCreator[] = [];
+  const past: EventWithCreator[] = [];
+  const cancelled: EventWithCreator[] = [];
+  const seen = new Set<string>();
+  for (const event of events) {
+    if (seen.has(event.id) || !Number.isFinite(Date.parse(event.starts_at))) continue;
+    seen.add(event.id);
+    if (event.cancelled_at) {
+      if (!isEventPast(event, now)) cancelled.push(event);
+      continue;
+    }
+    if (!isAvailableAgendaMoment(event)) continue;
+    if (isEventPast(event, now)) past.push(event);
+    else planned.push(event);
+  }
+  const byStart = (a: EventWithCreator, b: EventWithCreator) => Date.parse(a.starts_at) - Date.parse(b.starts_at);
+  planned.sort(byStart);
+  cancelled.sort(byStart);
+  past.sort((a, b) => byStart(b, a));
+  return {
+    next: planned.find(event => Date.parse(event.starts_at) > now.getTime()) ?? null,
+    planned, past, cancelled,
+    lived: past.filter(event => livedIds.has(event.id)),
+    albums: [...planned, ...past],
+  };
+}

@@ -4,6 +4,7 @@ import type { EventWithCreator } from '../types/database';
 import {
   AGENDA_BUCKET_COPY,
   buildMonthGrid,
+  buildPersonalAgenda,
   buildWeekDays,
   countAgendaDayActivities,
   eventOverlapsLocalDay,
@@ -155,4 +156,35 @@ test('agenda refinement keeps calendar counts and date-range list on the same su
   assert.equal(countAgendaDayActivities(filtered, tuesday, membership, { checkin: false, eventCreate: false }, now), 1);
   assert.deepEqual(likedEventsInRange(filtered, tuesday, tuesday).map(item => item.id), ['short']);
   assert.deepEqual(filterAgendaBucketEvents(filtered, 'interested', membership, { now, day: tuesday }).map(item => item.id), ['short']);
+});
+
+test('personal agenda orders all dates and never infers attendance from a heart', () => {
+  const moment = (id: string, start: string, end = start): EventWithCreator => ({
+    ...event(id, start, end), status: 'published', visibility: 'public',
+  });
+  const upcoming = moment('next', '2026-12-01T09:00:00Z');
+  const live = moment('live', '2026-09-22T08:00:00Z', '2026-09-22T12:00:00Z');
+  const past = moment('past', '2026-08-03T08:00:00Z');
+  const cancelled = { ...upcoming, id: 'cancel', cancelled_at: now.toISOString() };
+  const rows = buildPersonalAgenda([
+    moment('later', '2027-01-03T09:00:00Z'), past, upcoming, cancelled, past,
+    { ...upcoming, id: 'draft', status: 'draft' }, { ...past, id: 'private', visibility: 'prive' },
+    live, moment('older', '2025-01-01T10:00:00Z'), moment('invalid', 'bad'),
+  ], new Set(['older', 'next', 'cancel']), now);
+  assert.equal(rows.next?.id, 'next');
+  assert.deepEqual(rows.planned.map(row => row.id), ['live', 'next', 'later']);
+  assert.deepEqual(rows.past.map(row => row.id), ['past', 'older']);
+  assert.deepEqual(rows.lived.map(row => row.id), ['older']);
+  assert.deepEqual(rows.cancelled.map(row => row.id), ['cancel']);
+  assert.deepEqual(rows.albums.map(row => row.id), ['live', 'next', 'later', 'past', 'older']);
+});
+
+test('agenda keeps an event without a stated end until the end of its local day', () => {
+  const item: EventWithCreator = { ...event('a', '2026-09-22T10:00:00', ''), status: 'published', visibility: 'public' };
+  const ids = new Set(['a']);
+  const today = buildPersonalAgenda([item], ids, new Date(2026, 8, 22, 16));
+  assert.equal(today.next, null);
+  assert.equal(today.planned.length, 1);
+  assert.equal(today.lived.length, 0);
+  assert.equal(buildPersonalAgenda([item], ids, new Date(2026, 8, 23)).lived.length, 1);
 });

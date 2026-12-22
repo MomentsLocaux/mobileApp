@@ -6,6 +6,7 @@ import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import { SettingsSectionCard } from '@/components/settings/SettingsSectionCard';
 import { Button } from '@/components/ui/Button';
 import { colors, spacing, typography } from '@/constants/theme';
+import { clearLivedIds } from '@/services/agenda-memories';
 import { AuthService } from '@/services/auth.service';
 import { suspendNotificationRouting } from '@/services/notification-intent';
 import { useAuthStore } from '@/state/auth';
@@ -18,6 +19,7 @@ export default function DeleteAccountScreen() {
   const runDelete = async () => {
     if (deleting) return;
     setDeleting(true);
+    const owner = useAuthStore.getState().session?.user.id;
     const result = await AuthService.requestAccountDeletion();
     setDeleting(false);
 
@@ -29,6 +31,7 @@ export default function DeleteAccountScreen() {
       return;
     }
 
+    if (owner) void clearLivedIds(owner).catch(() => console.warn('Nettoyage des souvenirs locaux indisponible'));
     resetAuth();
     suspendNotificationRouting();
     Alert.alert(
