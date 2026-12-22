@@ -74,3 +74,12 @@ test('digest V2 accepts only a snapshot identifier, never inline destinations', 
   assert.equal(open(digestId), '/notifications/digest?id=' + digestId);
   assert.equal(open('../private'), '/notifications');
 });
+
+test('server recap, deferred single, cancellation and changed venue open their intended destinations', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const event = '/map-event/' + id + '?origin=notification';
+  assert.equal(resolveNotificationRoute('event_nearby_new', { kind: 'digest_single', eventId: id }).href, event);
+  assert.equal(resolveNotificationRoute('event_nearby_new', { kind: 'digest_v2', digestId: id }).href, '/notifications/digest?id=' + id);
+  assert.equal(resolveNotificationRoute('system', { kind: 'event_cancelled', route: 'agenda' }).href, '/agenda');
+  assert.equal(resolveNotificationRoute('system', { kind: 'event_changed', eventId: id }).href, event);
+});

@@ -12,11 +12,11 @@ export type DigestEntry = {
 export type DigestSnapshot = { period: 'daily' | 'weekly'; items: DigestEntry[] };
 
 /** Preserve server rank, remove unavailable events and fill gaps before limiting the deck. */
-export function resolveDigest<T extends { id: string }>(entries: DigestEntry[], events: T[]) {
+export function resolveDigest<T extends { id: string; cancelled_at?: string | null }>(entries: DigestEntry[], events: T[]) {
   const available = new Map(events.map((event) => [event.id, event]));
   return entries.flatMap((row) => {
     const event = available.get(row.id);
-    if (!event) return [];
+    if (!event || event.cancelled_at) return [];
     available.delete(row.id);
     return [{ ...row, event }];
   });

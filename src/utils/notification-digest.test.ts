@@ -23,3 +23,9 @@ test('missing events and duplicates do not consume slots in either territory', (
   assert.deepEqual(digestDeck(results.filter((row) => row.zone === 'travel')), travel.slice(0, 20));
   assert.deepEqual(digestDeck(results.filter((row) => row.zone === 'home')), home.slice(1, 21));
 });
+
+test('a cancellation cannot occupy an available digest slot', () => {
+  const items = entries(21);
+  const rows = resolveDigest(items, items.map((item, index) => ({ ...item, cancelled_at: index ? null : '2026-01-01' })));
+  assert.deepEqual(digestDeck(rows).map(row => row.id), items.slice(1).map(row => row.id));
+});
