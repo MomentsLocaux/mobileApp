@@ -22,6 +22,11 @@ export const ANALYTICS_EVENT_NAMES = [
   'notification_opened',
   'push_permission_result',
   'onboarding_completed',
+  'agenda_viewed',
+  'ad_loaded',
+  'ad_impression',
+  'event_share_opened',
+  'album_opened',
   'session_end',
 ] as const;
 
@@ -126,6 +131,15 @@ export function sanitizeAnalyticsProps(
       const cityPresent = asBool(source.city_present);
       if (cityPresent == null) return null;
       return { city_present: cityPresent };
+    }
+    case 'agenda_viewed':
+    case 'event_share_opened':
+    case 'album_opened':
+      return {};
+    case 'ad_loaded':
+    case 'ad_impression': {
+      const slot = source.slot;
+      return slot === 'home' || slot === 'list' || slot === 'detail' ? { slot } : null;
     }
     case 'session_end': {
       const duration = asInt(source.duration_seconds, 86_400);

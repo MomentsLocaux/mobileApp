@@ -51,3 +51,11 @@ test('a failed flush keeps the queue and does not duplicate a client id', () => 
   assert.equal(batch.length, 1);
   assert.equal(rest.length, 0);
 });
+
+test('engagement events never include ad ids, free text or GPS coordinates', () => {
+  for (const name of ['ad_loaded','ad_impression'] as const) {
+    assert.deepEqual(sanitizeAnalyticsProps(name, { slot: 'home', latitude: 42 }), { slot: 'home' });
+    assert.equal(sanitizeAnalyticsProps(name, { slot: 'detail-42' }), null);
+  }
+  assert.deepEqual(sanitizeAnalyticsProps('agenda_viewed', { email: 'private' }), {});
+});

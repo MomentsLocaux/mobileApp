@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/state/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase/client';
 import {
@@ -17,30 +18,34 @@ const OPT_OUT_KEY = 'analytics_opt_out';
 let sessionId = createAnalyticsId();
 let sessionStartedAt = Date.now();
 let optedOut: boolean | null = null;
-let flushing = false;
+const owner = () => useAuthStore.getState().session?.user.id;
+const sending = new Set<string>();
+let storageTail = Promise.resolve();
+const serial = <T>(work: () => Promise<T>) => {
+  const next = storageTail.then(work);
+  storageTail = next.then(() => undefined, () => undefined);
+  return next;
+};
 
-const readQueue = async (): Promise<QueuedAnalyticsEvent[]> => {
+// A v1 queue has no owner. Never attribute old events to the next login.
+async function readQueue(user: string): Promise<QueuedAnalyticsEvent[]> {
+  const raw = await AsyncStorage.getItem(QUEUE_KEY);
+  if (!raw) return [];
   try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as QueuedAnalyticsEvent[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
+    const parsed = JSON.parse(raw);
+    return parsed?.owner === user && Array.isArray(parsed.events) ? parsed.events : [];
+  } catch { return []; }
+}
 
-const writeQueue = async (queue: QueuedAnalyticsEvent[]) => {
-  if (queue.length === 0) {
-    await AsyncStorage.removeItem(QUEUE_KEY);
-    return;
-  }
-  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
-};
+async function writeQueue(user: string, events: QueuedAnalyticsEvent[]) {
+  if (!events.length) return AsyncStorage.removeItem(QUEUE_KEY);
+  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify({ owner: user, events }));
+}
 
 async function loadOptOut(): Promise<boolean> {
   if (optedOut != null) return optedOut;
-  optedOut = (await AsyncStorage.getItem(OPT_OUT_KEY)) === '1';
+  const stored = await AsyncStorage.getItem(OPT_OUT_KEY);
+  optedOut ??= stored === '1';
   return optedOut;
 }
 
@@ -64,11 +69,14 @@ export const AnalyticsService = {
 
   async setOptOut(value: boolean): Promise<void> {
     optedOut = value;
-    await AsyncStorage.setItem(OPT_OUT_KEY, value ? '1' : '0');
-    if (value) await writeQueue([]);
+    const user = owner();
+    await serial(async () => {
+      await AsyncStorage.setItem(OPT_OUT_KEY, value ? '1' : '0');
+      if (value) await AsyncStorage.removeItem(QUEUE_KEY);
+    });
     try {
       const { data } = await supabase.auth.getUser();
-      if (!data.user) return;
+      if (!data.user || data.user.id !== user || value !== optedOut) return;
       await supabase
         .from('user_preferences')
         .update({ analytics_opt_out: value } as never)
@@ -89,34 +97,41 @@ export const AnalyticsService = {
       props: safe,
       created_at: new Date().toISOString(),
     };
-    void (async () => {
-      if (await loadOptOut()) return;
-      const queue = enqueueAnalyticsEvent(await readQueue(), event);
-      await writeQueue(queue);
-      await AnalyticsService.flush();
-    })().catch(() => undefined);
+    const user = owner();
+    if (!user || optedOut) return;
+    void serial(async () => {
+      if (await loadOptOut() || owner() !== user) return;
+      await writeQueue(user, enqueueAnalyticsEvent(await readQueue(user), event));
+    }).then(() => AnalyticsService.flush()).catch(() => undefined);
   },
 
   async flush(): Promise<void> {
-    if (flushing) return;
-    if (await loadOptOut()) {
-      await writeQueue([]);
-      return;
-    }
-    flushing = true;
+    const user = owner();
+    if (!user || sending.has(user)) return;
+    sending.add(user);
     try {
-      let queue = await readQueue();
-      while (queue.length > 0) {
-        const { batch, rest } = takeAnalyticsBatch(queue);
-        const { error } = await supabase.rpc('track_analytics_events', { p_events: batch });
+      while (user === owner() && !optedOut) {
+        const queue = await serial(() => readQueue(user));
+        if (!queue.length || await loadOptOut() || owner() !== user) return;
+        const { batch } = takeAnalyticsBatch(queue);
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user.id !== user || owner() !== user || optedOut) return;
+        const { error } = await supabase.rpc('track_analytics_events', { p_events: batch })
+          .setHeader('Authorization', 'Bearer ' + data.session.access_token);
         if (error) return;
-        queue = rest;
-        await writeQueue(queue);
+        // Acknowledge only what was sent. Other events can arrive during the request.
+        const sent = new Set(batch.map(row => row.client_event_id));
+        await serial(async () => {
+          const pending = await readQueue(user);
+          if (owner() === user && !optedOut) {
+            await writeQueue(user, pending.filter(row => !sent.has(row.client_event_id)));
+          }
+        });
       }
     } catch {
-      // Offline: the queue stays until the next flush.
+      // The next foreground event retries the same ids.
     } finally {
-      flushing = false;
+      sending.delete(user);
     }
   },
 };
