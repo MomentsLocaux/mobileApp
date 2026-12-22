@@ -142,6 +142,7 @@ export function useTerritoryOverview(input: {
       if (state === 'background') background = true;
       if (state === 'active' && background) {
         background = false;
+        overviewCache.clear();
         sessionThresholds.clear();
         sessionVisitWritten.clear();
         requestRef.current++;
@@ -153,7 +154,7 @@ export function useTerritoryOverview(input: {
       clearInterval(timer);
       listener.remove();
     };
-  }, [enabled, load, previewDay]);
+  }, [enabled, previewDay]);
 
   return {
     overview: visitReady ? overview : null,
