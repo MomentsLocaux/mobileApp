@@ -1,3 +1,4 @@
+import { useHomeTiming } from '@/hooks/useHomeTiming';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandIcon } from '@/components/ui/BrandIcon';
@@ -51,6 +52,7 @@ export default function HomeScreen() {
   const openSearch = () => setMenu('events');
   const [book, setBook] = useState<Notebook | null>(null);
   const feed = useHomeFeed(book);
+  const startTiming = useHomeTiming(!feed.refreshing && Boolean(feed.nextEvent || feed.rankedEvents.length));
   const [publications, setPublications] = useState<PublicationSelection | null>(null);
   const { previewDay } = feed;
   const selectBook = (next: Notebook | null) => {
@@ -224,6 +226,7 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={feed.refreshing}
             onRefresh={() => {
+              startTiming('refresh');
               void feed.refresh();
               void territory.refresh();
               void gem.refresh();
