@@ -1,4 +1,5 @@
 import { AnalyticsService } from '@/services/analytics.service';
+import { CancelledMoment } from '@/components/agenda/CancelledMoment';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -95,7 +96,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   const [rangeStart, setRangeStart] = useState<Date | null>(null);
   const [rangeEnd, setRangeEnd] = useState<Date | null>(null);
   const [likedModalOpen, setLikedModalOpen] = useState(false);
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
   const dayKey = typeof dayParam === 'string' ? dayParam : undefined;
   useEffect(() => {
     if (!dayKey || appliedDayRef.current === dayKey) return;
@@ -104,6 +105,9 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
     const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
     if (Number.isNaN(parsed.getTime())) return;
     appliedDayRef.current = dayKey;
+    setHubTab('agenda');
+    setSelectedBucket('interested');
+    setShowMap(false);
     setAnchor(parsed);
     setSelectedDay(parsed);
   }, [dayKey]);
@@ -213,6 +217,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
   }, [flags.checkin, flags.eventCreate, ownerId, replaceFavorites, replaceLikes, session]);
 
   useFocusEffect(useCallback(() => {
+    setNow(new Date());
     if (ownerId) AnalyticsService.track('agenda_viewed');
   }, [ownerId]));
 
@@ -635,7 +640,7 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
                     ) : showMap && bucket === 'interested' ? (
                       <View style={styles.mapWrap}>
                         <FavoritesMapView
-                          events={bucketEvents}
+                          events={bucketEvents.filter(item => !item.cancelled_at)}
                           selectedEvent={mapPreviewEvent}
                           currentUserId={profile?.id}
                           isHearted={
@@ -659,7 +664,10 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
                           <Text accessibilityRole="header" style={styles.dayLabel}>
                             {group.label}
                           </Text>
-                          {group.events.map((event) => (
+                          {group.events.map((event) => event.cancelled_at ? (
+                            <CancelledMoment key={event.id} event={event} onOpen={openEvent}
+                              onRemove={() => void handleRemoveHeart(event)} />
+                          ) : (
                             <AgendaEventRow
                               key={event.id}
                               event={event}
