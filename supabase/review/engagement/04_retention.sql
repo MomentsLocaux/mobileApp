@@ -18,11 +18,14 @@ begin
           and (p_version is null or e.props->>'version'=p_version)) matches,
         bool_or(e.name='event_favorited') saved, bool_or(e.name='ad_impression') exposed,
         bool_or(e.name='event_viewed') viewed,
+        bool_or(e.name='notification_opened' and e.props->>'source'='push') pushed,
+        min(e.created_at) filter(where e.name='notification_opened' and e.props @> '{"source":"push","digest":true}') recap,
+        max(e.created_at) filter(where e.name='event_favorited') last_save,
         count(*) filter(where e.name='ad_loaded') loads, count(*) filter(where e.name='ad_impression') impressions
       from analytics.events e join eligible p on p.id=e.user_id
       where e.created_at >= ((today-84)::timestamp at time zone 'Europe/Paris')
         and e.created_at < (today::timestamp at time zone 'Europe/Paris')
-        and e.name in ('app_opened','event_favorited','event_viewed','ad_impression','ad_loaded')
+        and e.name in ('app_opened','event_favorited','event_viewed','notification_opened','ad_impression','ad_loaded')
       group by 1,2,3 having bool_or(e.name='app_opened')
     ), visits as (
       select *, (opened at time zone 'Europe/Paris')::date d,
@@ -30,19 +33,24 @@ begin
     ), usage as (
       select count(distinct user_id) mau,count(distinct (user_id,d)) days,
         count(distinct (user_id,d)) filter(where extract(isodow from d)<6) weekdays,
+        case when count(distinct user_id) filter(where recap is not null)>=10
+          then count(*) filter(where recap is not null) end recap_sessions,
+        case when count(distinct user_id) filter(where recap is not null)>=10
+          then count(*) filter(where last_save>recap) end recap_saved,
         sum(loads) loads,sum(impressions) impressions
       from visits where d>=today-30 and matches
     ), cohorts as (
-      select f.user_id,f.saved,f.exposed,f.viewed,f.joined,
+      select f.user_id,f.saved,f.exposed,f.viewed,f.joined,f.pushed,
         bool_or(v.d=f.joined+1) d1,bool_or(v.d=f.joined+7) d7,
         bool_or(v.d=f.joined+30) d30,bool_or(v.d between f.joined+7 and f.joined+13) w2
       from visits f join visits v on v.user_id=f.user_id
       where f.rn=1 and f.matches and f.d=f.joined and f.joined>=today-83
-      group by 1,2,3,4,5
+      group by 1,2,3,4,5,6
     ), groups as (
       select segment,age,count(*) n,count(*) filter(where success) hits from cohorts
       cross join lateral (values ('all'),(case when saved then 'saved' else 'unsaved' end),
-        (case when exposed then 'ad' else 'no_ad' end)) s(segment)
+        (case when exposed then 'ad' else 'no_ad' end),
+        (case when pushed then 'push' else 'no_push' end)) s(segment)
       cross join lateral (values (1,d1),(7,d7),(30,d30),(13,w2),(0,saved),(-1,not viewed and not saved)) a(age,success)
       where joined+greatest(age,0)<today
       group by 1,2 having count(*)>=10

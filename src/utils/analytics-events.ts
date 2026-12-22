@@ -120,6 +120,9 @@ export function sanitizeAnalyticsProps(
     case 'notification_opened': {
       const type = asToken(source.type);
       if (!type) return null;
+      if (name === 'notification_opened' && source.source === 'push') {
+        return { type, source: 'push', digest: source.digest === true };
+      }
       return { type };
     }
     case 'push_permission_result': {

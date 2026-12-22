@@ -342,7 +342,9 @@ export function routeFromNotificationData(data: unknown) {
   }
   const { href } = resolveNotificationRoute(type, data);
   const notificationType = type && /^[a-z0-9_]{1,40}$/.test(type) ? type : 'system';
-  AnalyticsService.track('notification_opened', { type: notificationType });
+  AnalyticsService.track('notification_opened', {
+    type: notificationType, source: 'push', digest: d.kind === 'digest_single' || d.kind === 'digest_v2',
+  });
 
   // Cold start still has the boot redirect in flight. Pushing now is replaced
   // by the login or tabs redirect, so the tap is kept until the shell is ready.
