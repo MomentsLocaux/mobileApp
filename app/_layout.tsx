@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { resumeAgendaIntent } from '@/services/agenda-intent';
 import Toast from 'react-native-toast-message';
 import { AppBackground } from '../src/components/ui/AppBackground';
 import { BrandStartupScreen } from '../src/components/ui/BrandStartupScreen';
@@ -158,6 +159,7 @@ export default function RootLayout() {
       markNotificationRoutingReady();
       const href = consumeNotificationHref();
       if (href) router.push(href as never);
+      else resumeAgendaIntent();
     });
     return () => cancelAnimationFrame(frame);
   }, [coldStart.complete, fontsReady, initialized, onboardingCompleted, userId]);

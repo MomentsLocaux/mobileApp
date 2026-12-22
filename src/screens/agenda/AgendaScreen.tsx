@@ -1,3 +1,4 @@
+import { AnalyticsService } from '@/services/analytics.service';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -210,6 +211,10 @@ export default function AgendaScreen({ presentation = 'tab' }: Props) {
       }
     }
   }, [flags.checkin, flags.eventCreate, ownerId, replaceFavorites, replaceLikes, session]);
+
+  useFocusEffect(useCallback(() => {
+    if (ownerId) AnalyticsService.track('agenda_viewed');
+  }, [ownerId]));
 
   useFocusEffect(
     useCallback(() => {

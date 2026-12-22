@@ -1125,6 +1125,8 @@ export const supabaseProvider: (Pick<
       if (isDuplicateKeyError(insertError)) return true;
       throw formatSupabaseError(insertError, 'toggleFavorite-insert');
     }
+    const { AnalyticsService } = await import('../services/analytics.service.js');
+    AnalyticsService.track('event_favorited', { event_id: eventId });
     return true; // now favorited
   },
 

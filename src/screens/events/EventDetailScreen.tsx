@@ -1,3 +1,4 @@
+import { offerAgenda, rememberAgendaIntent } from '@/services/agenda-intent';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -818,6 +819,7 @@ export default function EventDetailScreen() {
 
     try {
       const after = await toggleEventHeart(profile.id, event, before);
+      if (after.isFavorite && !before.isFavorite) void offerAgenda(profile.id, event.starts_at).catch(() => undefined);
 
       setEvent((prev) =>
         prev
@@ -1964,10 +1966,12 @@ export default function EventDetailScreen() {
         title={guestGate.title}
         onClose={closeGuestGate}
         onSignUp={() => {
+          if (guestGate.title === 'Aimer cet événement') rememberAgendaIntent(event?.id);
           closeGuestGate();
           router.push('/auth/register' as any);
         }}
         onSignIn={() => {
+          if (guestGate.title === 'Aimer cet événement') rememberAgendaIntent(event?.id);
           closeGuestGate();
           router.push('/auth/login' as any);
         }}
