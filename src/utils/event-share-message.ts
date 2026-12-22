@@ -52,7 +52,16 @@ export function sharedEventInboxPreview(body: string | null | undefined): string
   return shared.note || `Moment : ${shared.title}`;
 }
 
+export function mayShareEvent(event: ShareableEvent) {
+  return /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(event.id)
+    && !event.cancelled_at && (!event.visibility || event.visibility === 'public')
+    && (!event.status || event.status === 'published');
+}
+
 export type ShareableEvent = {
+  status?: string | null;
+  visibility?: string | null;
+  cancelled_at?: string | null;
   id: string;
   title: string;
   external_url?: string | null;

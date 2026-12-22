@@ -1,8 +1,9 @@
-import { Share } from 'react-native';
+import { AnalyticsService } from '@/services/analytics.service';
+import { Alert, Share } from 'react-native';
 import { WEBSITE_CANONICAL_ORIGIN } from '../constants/website';
 import { openInAppEventShare } from './event-share-host';
 import {
-  getEventShareMessage,
+  getEventShareMessage, mayShareEvent,
   type ShareableEvent,
 } from './event-share-message';
 
@@ -25,6 +26,11 @@ export function getPublicShareOrigin(): string {
 }
 
 export async function shareEventExternally(event: ShareableEvent): Promise<void> {
+  if (!mayShareEvent(event)) {
+    Alert.alert('Partage indisponible', 'Cette sortie ne peut plus être partagée.');
+    return;
+  }
+  AnalyticsService.track('event_share_opened');
   await Share.share({
     message: getEventShareMessage(event.title, event.id),
     title: event.title.trim() || 'Moments Locaux',
@@ -32,6 +38,10 @@ export async function shareEventExternally(event: ShareableEvent): Promise<void>
 }
 
 export async function sharePublishedEvent(event: ShareableEvent): Promise<void> {
+  if (!mayShareEvent(event)) {
+    Alert.alert('Partage indisponible', 'Cette sortie ne peut plus être partagée.');
+    return;
+  }
   if (openInAppEventShare(event)) return;
   await shareEventExternally(event);
 }

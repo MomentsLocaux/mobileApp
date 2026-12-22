@@ -1,3 +1,4 @@
+import { mayShareEvent } from './event-share-message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -52,4 +53,12 @@ test('an app invite keeps the link on its own line', () => {
 test('a plain message stays text', () => {
   assert.equal(parseSharedEventMessage('On se retrouve là ?'), null);
   assert.equal(sharedEventInboxPreview('On se retrouve là ?'), null);
+});
+
+test('share eligibility rejects hidden, cancelled and malformed links', () => {
+  const event = { id: eventId, title: 'Moment', visibility: 'public', status: 'published' };
+  assert.equal(mayShareEvent(event), true);
+  for (const patch of [{ visibility: 'prive' }, { cancelled_at: 'today' }, { status: 'archived' }, { id: eventId+'?user=42' }]) {
+    assert.equal(mayShareEvent({ ...event, ...patch }), false);
+  }
 });
