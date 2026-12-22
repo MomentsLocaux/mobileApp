@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  getAppInviteUrl,
   getAppShareMessage,
   getEventShareMessage,
   internalEventShareMessage,
@@ -44,8 +45,23 @@ test('an external event share is one sentence and one web link', () => {
 
 test('an app invite keeps the link on its own line', () => {
   assert.equal(
-    getAppShareMessage('https://www.moments-locaux.com'),
-    'Viens découvrir Moments Locaux avec moi.\nhttps://www.moments-locaux.com',
+    getAppShareMessage('https://www.moments-locaux.com/fr/download'),
+    'Viens découvrir Moments Locaux avec moi.\nhttps://www.moments-locaux.com/fr/download',
+  );
+});
+
+test('an app invite lands on the French download page', () => {
+  assert.equal(
+    getAppInviteUrl('https://www.moments-locaux.com'),
+    'https://www.moments-locaux.com/fr/download',
+  );
+  assert.equal(
+    getAppInviteUrl('https://moments-locaux.com'),
+    'https://www.moments-locaux.com/fr/download',
+  );
+  assert.equal(
+    getAppInviteUrl('https://staging.moments-locaux.com'),
+    'https://staging.moments-locaux.com/fr/download',
   );
 });
 
