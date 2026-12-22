@@ -1,7 +1,7 @@
-import { mayShareEvent } from './event-share-message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  mayShareEvent,
   getAppShareMessage,
   getEventShareMessage,
   internalEventShareMessage,
