@@ -1,7 +1,8 @@
+import { homeAction } from './home-action-styles';
 // Conservé pour référence. Le fil « La vie d'ici » compose ces signaux dans TerritoryLifeSection.
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Activity, CalendarPlus, ChevronRight, Clock, Heart, Image as ImageIcon } from 'lucide-react-native';
+import { Activity, CalendarPlus, Clock, Heart, Image as ImageIcon } from 'lucide-react-native';
 import { colors, shadows, spacing, typography } from '@/constants/theme';
 import type { TerritoryPulseItem } from '@/services/territory-signals.service';
 import { formatTerritoryPulse } from '@/utils/territory-pulse';
@@ -47,7 +48,7 @@ export function TerritoryPulseSection({ items, now, onOpen, onSeeMore }: Props) 
               accessibilityRole="button"
               accessibilityLabel={[line.headline, line.detail, line.meta].filter(Boolean).join('. ')}
               onPress={() => onOpen(item)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.row, homeAction.raised, pressed && homeAction.pressed]}
             >
               <View style={[styles.icon, { backgroundColor }]}><Icon size={23} color={color} /></View>
               <View style={styles.copy}>
@@ -56,7 +57,6 @@ export function TerritoryPulseSection({ items, now, onOpen, onSeeMore }: Props) 
                   {line.detail}{meta ? <Text style={styles.meta}>{` ·\u00a0${meta}`}</Text> : null}
                 </Text>
               </View>
-              <ChevronRight size={19} color={colors.brand.textSecondary} />
             </Pressable>
           );
         })}
@@ -73,9 +73,8 @@ const styles = StyleSheet.create({
   list: { marginHorizontal: 12, marginTop: 12, gap: 9 },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 9, padding: 8, borderRadius: 18,
-    backgroundColor: colors.brand.surface, ...shadows.md,
+    backgroundColor: colors.brand.surface,
   },
-  pressed: { backgroundColor: colors.brand.page },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 2 },
   headline: { ...typography.label, color: colors.brand.text },

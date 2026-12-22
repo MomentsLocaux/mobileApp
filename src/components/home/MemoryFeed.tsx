@@ -1,8 +1,9 @@
+import { homeAction } from './home-action-styles';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowUpRight, Flag, Images, MessageCircle, Share2 } from 'lucide-react-native';
+import { Flag, Images, MessageCircle, Share2 } from 'lucide-react-native';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { EventShareOverlay } from '@/components/events/EventShareSheet';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -80,12 +81,11 @@ function Caption({ item, onOpen, onReport }: { item: TerritoryMemory; onOpen: ()
           <Text style={[typography.label, { color }]}>{expanded ? 'Réduire' : 'Lire la suite'}</Text>
         </Pressable>}
       </View>
-      <Pressable style={styles.album} onPress={onOpen} accessibilityRole="button">
+      <Pressable style={({ pressed }) => [styles.album, homeAction.raised, pressed && homeAction.pressed]} onPress={onOpen} accessibilityRole="button">
         <View style={styles.grow}>
           <Text style={styles.title} numberOfLines={2}>{item.eventTitle}</Text>
           <Text style={styles.link}>Voir l’album</Text>
         </View>
-        <ArrowUpRight size={21} color={colors.brand.ink} />
       </Pressable>
     </View>
   );

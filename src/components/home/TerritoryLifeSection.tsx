@@ -1,6 +1,7 @@
+import { homeAction } from './home-action-styles';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ChevronRight, Images, RefreshCw, Users } from 'lucide-react-native';
+import { Images, RefreshCw, Users } from 'lucide-react-native';
 import { MemoryFeed } from './MemoryFeed';
 import { HomeMapAction } from './HomeMapAction';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
@@ -127,13 +128,12 @@ export function TerritoryLifeSection({
             if (row.memory) setViewing({ items: memories, index: memories.indexOf(row.memory) });
             else onOpenSocial(row.eventId);
           }}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.row, homeAction.raised, pressed && homeAction.pressed]}>
           <FriendFaces hint={row} size={36} />
           <View style={styles.copy}>
             <Text style={styles.headline} numberOfLines={2}>{row.label}</Text>
             <Text style={styles.detail} numberOfLines={2}>{row.title}</Text>
           </View>
-          <ChevronRight size={18} color={colors.brand.textSecondary} />
         </Pressable>
       ))}
     </View>

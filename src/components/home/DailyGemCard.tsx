@@ -1,3 +1,4 @@
+import { homeAction } from './home-action-styles';
 import type { FriendHint } from '@/utils/home-friends';
 import { FriendHintLine } from './FriendHintLine';
 import React, { useEffect, useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import { Animated as Motion, Pressable, StyleSheet, Text, View, useWindowDimensi
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { GemGift } from './GemGift';
 import { GemReveal } from './GemReveal';
-import { ArrowRight, CalendarDays, Info, MapPin, Sparkles } from 'lucide-react-native';
+import { CalendarDays, Info, MapPin, Sparkles } from 'lucide-react-native';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -91,10 +92,7 @@ function RevealedGem({ hint, event, distanceLabel, onOpen }: Pick<Props, 'hint' 
             <CalendarDays size={14} color={colors.brand.textSecondary} />
             <Text style={styles.meta} numberOfLines={2}>{when}</Text>
           </View> : null}
-          <View style={styles.line}>
-            <Text style={styles.link}>Voir la sortie</Text>
-            <ArrowRight size={16} color="#476F0E" />
-          </View>
+          <Text style={styles.link}>Voir la sortie</Text>
         </View>
       </Pressable>
     </Animated.View>
@@ -148,7 +146,7 @@ export function DailyGemCard({ hint, event, revealing, onReveal, onOpen, distanc
               accessibilityState={{ disabled: revealing, busy: revealing }}
               disabled={revealing}
               onPress={start}
-              style={({ pressed }) => [styles.button, (pressed || revealing) && styles.pressed]}
+              style={({ pressed }) => [styles.button, homeAction.raised, (pressed || revealing) && homeAction.pressed]}
             >
               <Text style={[styles.buttonLabel, compact && styles.smallLabel]}>{revealing ? 'Révélation…' : 'Révéler la pépite'}</Text>
               <Sparkles size={16} color={colors.brand.onAccent} />
@@ -202,7 +200,7 @@ const styles = StyleSheet.create({
   eventTitle: { ...typography.h5, color: colors.brand.text },
   line: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   meta: { ...typography.caption, color: colors.brand.text, flexShrink: 1 },
-  link: { ...typography.label, color: colors.primary[800], flexShrink: 1 },
+  link: { ...typography.label, textDecorationLine: 'underline', color: colors.primary[800], flexShrink: 1 },
   summary: { backgroundColor: cream, padding: 12, borderRadius: 16 },
   heading: { ...typography.h6, color: colors.brand.text },
   body: { ...typography.bodySmall, color: colors.brand.text },

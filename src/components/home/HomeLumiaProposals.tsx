@@ -1,6 +1,6 @@
+import { homeAction } from './home-action-styles';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ChevronRight } from 'lucide-react-native';
 import { LUMIA_AVATAR_LOCAL, LUMIA_NAME } from '@/constants/lumia';
 import { colors, spacing, typography } from '@/constants/theme';
 
@@ -15,14 +15,11 @@ export function HomeLumiaProposals({ compact = false, onPress }: Props) {
       accessibilityRole="button"
       accessibilityLabel={`${LUMIA_NAME} te propose des idées à explorer`}
       onPress={onPress}
-      style={[styles.card, compact && styles.compact]}
+      style={({ pressed }) => [styles.card, compact && styles.compact, pressed && homeAction.pressed]}
     >
       <Image source={LUMIA_AVATAR_LOCAL} style={styles.avatar} accessibilityIgnoresInvertColors />
       {compact ? (
-        <>
-          <Text style={[styles.copy, styles.title]}>Les idées de {LUMIA_NAME}</Text>
-          <ChevronRight size={19} color={colors.brand.textSecondary} />
-        </>
+        <Text style={[styles.copy, styles.title, styles.link]}>Les idées de {LUMIA_NAME}</Text>
       ) : (
         <View style={styles.copy}>
           <Text style={styles.kicker}>{LUMIA_NAME.toUpperCase()}</Text>
@@ -61,6 +58,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.1,
   },
+  link: { textDecorationLine: 'underline' },
   title: {
     ...typography.body,
     color: colors.brand.text,

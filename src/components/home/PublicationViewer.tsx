@@ -1,3 +1,4 @@
+import { homeAction } from './home-action-styles';
 import type { FriendHint } from '@/utils/home-friends';
 import { FriendHintLine } from './FriendHintLine';
 import type { Mention } from '@/utils/comment-mentions';
@@ -8,7 +9,7 @@ import { StoryPager } from './StoryPager';
 import { StoryComments } from './StoryComments';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowUpRight, CalendarDays, Heart, MapPin, MessageCircle, Send, Share2 } from 'lucide-react-native';
+import { CalendarDays, Heart, MapPin, MessageCircle, Send, Share2 } from 'lucide-react-native';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { EventShareOverlay } from '@/components/events/EventShareSheet';
 import { features } from '@/config/features';
@@ -69,8 +70,8 @@ function StoryCaption({ event, onOpen, hint }: {
           onPress={() => setExpanded(!expanded)}>
           <Text style={styles.label}>{expanded ? 'Réduire' : 'Description'}</Text>
         </Pressable>}
-        <Pressable style={styles.details} accessibilityRole="button" onPress={onOpen}>
-          <Text style={styles.detailsLabel}>Voir la fiche</Text><ArrowUpRight size={17} color={colors.brand.onAccent} />
+        <Pressable style={({ pressed }) => [styles.details, homeAction.raised, pressed && homeAction.pressed]} accessibilityRole="button" onPress={onOpen}>
+          <Text style={styles.detailsLabel}>Voir la fiche</Text>
         </Pressable>
       </View>
     </View>

@@ -1,6 +1,7 @@
+import { homeAction } from './home-action-styles';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ArrowRight, type LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { colors, spacing, typography } from '@/constants/theme';
 
 type Props = {
@@ -24,10 +25,9 @@ export function TerritorySectionHeader({ icon: Icon, title, subtitle, action, ac
           accessibilityRole="button"
           accessibilityLabel={actionLabel ?? `${action} sur la carte. ${title}`}
           onPress={onSeeMore}
-          style={styles.more}
+          style={({ pressed }) => [styles.more, pressed && homeAction.pressed]}
         >
           <Text style={styles.moreLabel}>{action}</Text>
-          <ArrowRight size={17} color="#507D0A" />
         </Pressable>
       </View>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -41,6 +41,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { ...typography.h4, flex: 1, color: colors.brand.text, letterSpacing: -0.5 },
   subtitle: { ...typography.bodySmall, color: colors.brand.text },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 44 },
-  moreLabel: { ...typography.label, color: '#507D0A' },
+  more: { justifyContent: 'center', minHeight: 44 },
+  moreLabel: { ...typography.label, color: colors.primary[800], textDecorationLine: 'underline' },
 });
