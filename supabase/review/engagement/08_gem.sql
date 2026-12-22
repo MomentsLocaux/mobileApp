@@ -1,3 +1,4 @@
+BEGIN;
 SET LOCAL search_path = public, extensions;
 CREATE OR REPLACE FUNCTION public.territory_gem_event_eligible(
   p_event_id uuid,
@@ -119,3 +120,4 @@ AS $$
     )
     AND (p_exclude IS NULL OR e.id <> p_exclude);
 $$;
+COMMIT;
