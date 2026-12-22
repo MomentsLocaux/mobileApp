@@ -33,7 +33,7 @@ export function CategoryFilterSelector({ categories, values, onChange, testID }:
           activeOpacity={0.75}
           style={[styles.row, active && styles.selected]}>
           <View style={[styles.tile, { backgroundColor: `${accent}1C` }]}>
-            <CategoryGlyph slug={cat.slug} accent={accent} />
+            <CategoryGlyph slug={cat.slug} />
           </View>
           <Text style={[styles.label, active && styles.activeLabel]}>{cat.label}</Text>
           <View style={[styles.check, active && styles.checked]}>

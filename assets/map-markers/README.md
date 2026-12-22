@@ -2,7 +2,7 @@
 
 Registre applicatif : `src/constants/map-marker-assets.ts`.
 
-Épingles du pack `moments_locaux_categories_mapbox` (SVG/PNG 256 × 304, ancre sur la pointe). Les clés Mapbox historiques `category-marker-*` ne changent pas. Les pastilles de cluster restent les disques vectoriels de `CategoryEventMarker`.
+Les épingles utilisent les mêmes tracés que les filtres dans `src/constants/category-paths.json`. Les clés Mapbox historiques `category-marker-*` ne changent pas. Les pastilles de cluster restent les disques vectoriels de `CategoryEventMarker`.
 
 ## Palette peinte dans les épingles
 
@@ -27,4 +27,4 @@ Registre applicatif : `src/constants/map-marker-assets.ts`.
 - `slug.png` = 64 × 76, `slug@2x.png` = 128 × 152, `slug@3x.png` = 192 × 228. Canvas logique 64 × 76 pour Metro.
 - Affichage : largeur 48 points (`iconSize: 48 / 64`), ancre `bottom`. Décalage vertical `2.5` pour poser la pointe (10 px transparents sur le canvas source de 304 px). Sélection × 1.566, même ancre.
 - Hitbox de source 48 × 64. Le repli catégorie inconnue reste le symbole vectoriel, ancré au centre.
-- Repackaging : `node audits/map-category-markers/prepare-asset.cjs <slug> <generated.png>` conserve le ratio de la source.
+- Régénérer les épingles et la planche avec `node audits/ui-categories/render-icons.cjs` après avoir défini CATEGORY_TOOLS comme indiqué dans [la revue](../../audits/ui-categories/README.md). Le générateur utilise la palette de ce tableau.

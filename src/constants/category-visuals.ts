@@ -1,17 +1,5 @@
-import {
-  BookOpen,
-  Drama,
-  Dumbbell,
-  Landmark,
-  Leaf,
-  PartyPopper,
-  Sparkles,
-  Store,
-  Users,
-  UsersRound,
-  UtensilsCrossed,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { createLucideIcon, Users, type LucideIcon } from 'lucide-react-native';
+import paths from './category-paths.json';
 
 /** MVP category slugs — single source of truth for map markers and UI icons. */
 export const CATEGORY_VISUAL_SLUGS = [
@@ -49,18 +37,21 @@ export type CategoryVisual = {
   iconColor?: string;
 };
 
-/** Same Lucide glyphs as the white symbols inside the category map pins. */
+// Native UI and rasterized Mapbox pins share these 24 × 24 paths.
+const categoryIcon = (slug: CategoryVisualSlug) =>
+  createLucideIcon(slug, [['path', { d: paths[slug], key: slug }]]);
+
 export const CATEGORY_VISUALS: Record<CategoryVisualSlug, CategoryVisual> = {
-  'arts-culture': { fallbackColor: '#7c3aed', Icon: Drama },
-  'marches-artisanat': { fallbackColor: '#0ea5e9', Icon: Store },
-  'fetes-animations': { fallbackColor: '#f97316', Icon: PartyPopper },
-  'famille-enfants': { fallbackColor: '#16a34a', Icon: UsersRound },
-  'gastronomie-saveurs': { fallbackColor: '#facc15', Icon: UtensilsCrossed },
-  'nature-bienetre': { fallbackColor: '#22c55e', Icon: Leaf },
-  'ateliers-apprentissage': { fallbackColor: '#6366f1', Icon: BookOpen },
-  'sport-loisirs': { fallbackColor: '#f43f5e', Icon: Dumbbell },
-  'vie-locale': { fallbackColor: '#0ea5e9', Icon: Landmark },
-  'insolite-ephemere': { fallbackColor: '#a855f7', Icon: Sparkles },
+  'arts-culture': { fallbackColor: '#7c3aed', Icon: categoryIcon('arts-culture') },
+  'marches-artisanat': { fallbackColor: '#0ea5e9', Icon: categoryIcon('marches-artisanat') },
+  'fetes-animations': { fallbackColor: '#f97316', Icon: categoryIcon('fetes-animations') },
+  'famille-enfants': { fallbackColor: '#16a34a', Icon: categoryIcon('famille-enfants') },
+  'gastronomie-saveurs': { fallbackColor: '#facc15', Icon: categoryIcon('gastronomie-saveurs') },
+  'nature-bienetre': { fallbackColor: '#22c55e', Icon: categoryIcon('nature-bienetre') },
+  'ateliers-apprentissage': { fallbackColor: '#6366f1', Icon: categoryIcon('ateliers-apprentissage') },
+  'sport-loisirs': { fallbackColor: '#f43f5e', Icon: categoryIcon('sport-loisirs') },
+  'vie-locale': { fallbackColor: '#0ea5e9', Icon: categoryIcon('vie-locale') },
+  'insolite-ephemere': { fallbackColor: '#a855f7', Icon: categoryIcon('insolite-ephemere') },
 };
 
 /** Custom fallback marker image (must not collide with Mapbox style sprites). */

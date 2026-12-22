@@ -3,6 +3,14 @@
 Demande utilisateur du 2 octobre 2026. Branche : `fix/category-visuals-and-duration`.
 Référence locale, aucun ticket Jira créé dans cette intervention.
 
+## UI-CATEGORIES-003 · Symboles partagés
+
+[Planche interactive](../ui-icons/comparatif.html) · [Dix icônes et épingles](icons.png) · [Filtres](category-rows.png)
+
+Les dix tracés de `src/constants/category-paths.json` remplacent les illustrations de UI-CATEGORIES-002. Le registre de l’application et les épingles utilisent la même grille de 24 unités. Le fond des filtres conserve la couleur de la taxonomie. Sur la carte, le disque blanc assure le contraste du symbole sombre, y compris pour le jaune.
+
+Après installation des outils décrits plus bas, lancer `node audits/ui-categories/render-icons.cjs` avec CATEGORY_TOOLS défini pour reconstruire les trois densités et la planche. Le contrôle vérifie les dimensions des PNG, les trois tailles du comparatif et la largeur de 320 px.
+
 ## Changements
 
 - Complément agenda : accès aux filtres dans l’en-tête, compteur des familles actives et `MapFiltersSheet` en contexte agenda. Catégories/sous-catégories/durée dans un brouillon local ; le calendrier conserve la maîtrise des dates. `filterAgendaContentEvents` applique les mêmes contraintes aux listes, compteurs, repères, plage aimée et carte, sans exclure les événements passés ni modifier les favoris. Un résultat vide invite à modifier les filtres. Les filtres de découverte ne sont pas modifiés.

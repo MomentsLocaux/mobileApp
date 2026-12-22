@@ -4,6 +4,10 @@
 
 [Comparer les icônes à taille égale](comparatif.html) · [Inventaire par fichier et ligne](inventaire.csv) · [Charte des écrans](../../docs/CHARTER_UI_SURFACES.md#L87)
 
+## Mise à jour UI-CATEGORIES-003
+
+La [planche](comparatif.html) distingue désormais les dix catégories intégrées et les neuf propositions d’actions au trait arrondi. Le registre mobile et les épingles partagent les mêmes tracés. Les constats et comptages ci-dessous décrivent la version auditée avant cette évolution.
+
 ## Décision proposée
 
 Conserver le **Duo végétal** pour les actions qui identifient Moments Locaux. Garder **Lucide** pour les outils, les informations et les catégories. L’utilisateur devrait reconnaître une action lorsqu’il passe de l’accueil à la fiche, puis à l’album. Le meilleur premier chantier est le parcours **ouvrir une sortie → aimer → partager → revenir**.
