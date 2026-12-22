@@ -26,7 +26,7 @@ import { formatDistanceLabel } from '@/utils/event-card-display';
 import { ensureEventHearted, removeEventHeart } from '@/utils/event-heart';
 import { filterEvents } from '@/utils/filter-events';
 import {
-  buildHomeHero, countHomeSlotEvents, defaultHomeTimeSlot, filtersForHomeTimeSlot,
+  alternativeHomeSlot, buildHomeHero, countHomeSlotEvents, defaultHomeTimeSlot, filtersForHomeTimeSlot,
   hasSaturdayPlan, homeDistanceKm, homeEventReason, isHomeEventEligible,
   nextHomeTimeSlot, rankHomeEvents, selectLocalPulse, selectNextAgendaEvent,
   uniqueHomeEvents, type HomeTimeSlot,
@@ -94,7 +94,12 @@ export function useHomeFeed(notebook?: Notebook | null) {
     radiusKm: place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
   }), [gpsLatitude, gpsLongitude, place.center, place.radiusKm, snapshot?.center]);
   const browseCenter = territory.center;
-  const browseRadiusKm = Math.min(HOME_NEARBY_MAX_RADIUS_KM, territory.radiusKm);
+  const baseRadius = Math.min(HOME_NEARBY_MAX_RADIUS_KM, territory.radiusKm);
+  const baseKey = zoneKey(browseCenter, baseRadius);
+  const [expansion, setExpansion] = useState<{ key: string; radius: number }>();
+  const expanded = !notebook && expansion?.key === baseKey;
+  const browseRadiusKm = expanded ? expansion.radius : baseRadius;
+  useEffect(() => { setExpansion(undefined); }, [baseKey, notebook]);
   const key = zoneKey(browseCenter, browseRadiusKm);
   const currentKey = useRef(key); currentKey.current = key;
   useEffect(() => {
@@ -260,7 +265,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
   const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
     if (!ids.length || !browseCenter) return;
     void EventsService.getEventsByIds(ids).then((events) => {
-      const byId = new Map(events.map((event) => [event.id, event]));
+      const byId = new Map(events.filter(event => !event.cancelled_at && event.status === 'published').map((event) => [event.id, event]));
       const ordered = ids.map((id) => byId.get(id)).filter((event): event is NonNullable<typeof event> => Boolean(event));
       if (!ordered.length) {
         Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
@@ -342,6 +347,9 @@ export function useHomeFeed(notebook?: Notebook | null) {
     showSearchResults, openProfile: () => protectedNavigate('/(tabs)/profile'), openNotifications: () => protectedNavigate('/notifications'),
     openProposals,
     slot, setSlot: (value: HomeTimeSlot) => { manualSlot.current = true; setSlot(value); },
+    alternative: !previewDay && !slotCount ? alternativeHomeSlot(poolEvents, slot, now, nextEvent?.id) : null,
+    expanded, expand: (radius: number) => setExpansion({ key: baseKey, radius }),
+    restoreRadius: () => setExpansion(undefined),
     rankedEvents, slotCount, complete, hero, pulse, nextEvent, reasonFor, pendingHearts,
     poolLoading: poolLoading || !hydrated, poolError, poolEvents, refreshing, browseCenter, browseRadiusKm, locationLoading, locationError, requestPermission,
     zoneLabel: place.label || (snapshot?.center && !currentLocation ? 'Dernière zone consultée' : 'Position actuelle'),

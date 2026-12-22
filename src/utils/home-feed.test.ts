@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { EventWithCreator } from '../types/database';
 import {
+  alternativeHomeSlot,
   buildHomeHero,
   eventMatchesHomeSlot,
   homeDistanceKm,
@@ -204,4 +205,13 @@ describe('home consistency and factual recommendations', () => {
     const distant = event('distant', '2026-12-01T11:00:00', '2026-12-01T13:00:00');
     assert.equal(selectNextAgendaEvent([live, distant], NOW), null);
   });
+});
+
+it('only suggests available times and skips cancelled and already featured moments', () => {
+  const tomorrow = event('one','2026-09-25T13:00:00','2026-09-25T15:00:00');
+  const cancelled = { ...tomorrow, id: 'two', cancelled_at: NOW.toISOString() };
+  assert.equal(alternativeHomeSlot([tomorrow, tomorrow, cancelled], 'now', NOW)?.count, 1);
+  assert.equal(alternativeHomeSlot([tomorrow], 'now', NOW)?.key, 'tomorrow');
+  assert.equal(alternativeHomeSlot([tomorrow], 'now', NOW, tomorrow.id), null);
+  assert.equal(selectNextAgendaEvent([cancelled], NOW), null);
 });

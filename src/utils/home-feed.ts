@@ -140,7 +140,7 @@ export function filtersForHomeTimeSlot(slot: HomeTimeSlot): {
 }
 
 export function isHomeEventEligible(event: EventWithCreator, now: Date): boolean {
-  return event.status === 'published' && event.visibility !== 'prive' &&
+  return !event.cancelled_at && event.status === 'published' && event.visibility !== 'prive' &&
     Number.isFinite(Date.parse(event.starts_at || '')) && !isEventPast(event, now);
 }
 
@@ -260,6 +260,17 @@ export function mapMomentsCta(count: number, complete = true): string {
   if (!complete || count === 0) return 'Explorer cette période sur la carte';
   if (count === 1) return 'Voir le moment sur la carte';
   return `Voir les ${count} moments sur la carte`;
+}
+
+export function alternativeHomeSlot(events: EventWithCreator[], slot: HomeTimeSlot, now: Date, excluded?: string) {
+  const available = events.filter(event => event.id !== excluded);
+  const index = HOME_TIME_SLOTS.findIndex(item => item.key === slot);
+  for (let offset = 1; offset < HOME_TIME_SLOTS.length; offset++) {
+    const item = HOME_TIME_SLOTS[(index + offset) % HOME_TIME_SLOTS.length];
+    const count = countHomeSlotEvents(available, item.key, now);
+    if (count) return { ...item, count };
+  }
+  return null;
 }
 
 export function emptyHomeSlotCopy(slot: HomeTimeSlot, complete = true): string {

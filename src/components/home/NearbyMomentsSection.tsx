@@ -32,6 +32,8 @@ type Props = {
   distanceLabelFor: (event: EventWithCreator) => string | null;
   isHearted: (eventId: string) => boolean;
   canWiden: boolean;
+  alternative?: { key: HomeTimeSlot; label: string; count: number } | null;
+  widerRadius?: number | null;
   showNextDays: boolean;
   onSlotChange: (slot: HomeTimeSlot) => void;
   onPressEvent: (event: EventWithCreator) => void;
@@ -50,7 +52,7 @@ export function NearbyMomentsSection({
   distanceLabelFor,
   isHearted,
   canWiden,
-  showNextDays,
+  showNextDays, alternative, widerRadius,
   onSlotChange,
   onPressEvent,
   onToggleHeart,
@@ -134,10 +136,14 @@ export function NearbyMomentsSection({
           <View style={styles.emptyActions}>
             {canWiden ? (
               <Pressable accessibilityRole="button" onPress={onWiden} style={styles.secondary}>
-                <Text style={styles.secondaryLabel}>Élargir la zone</Text>
+                <Text style={styles.secondaryLabel}>{widerRadius ? 'Explorer à ' + widerRadius + ' km' : 'Élargir la zone'}</Text>
               </Pressable>
             ) : null}
-            {showNextDays ? (
+            {alternative ? (
+              <Pressable accessibilityRole="button" onPress={() => onSlotChange(alternative.key)} style={styles.secondary}>
+                <Text style={styles.secondaryLabel}>{alternative.label} · {alternative.count}{complete ? '' : '+'}</Text>
+              </Pressable>
+            ) : showNextDays ? (
               <Pressable accessibilityRole="button" onPress={onNextDays} style={styles.secondary}>
                 <Text style={styles.secondaryLabel}>Voir les prochains jours</Text>
               </Pressable>

@@ -251,6 +251,8 @@ export default function HomeScreen() {
                   if (!feed.deviceLocated) void feed.requestPermission();
                 } : undefined}
               />
+              {feed.expanded && <HomeMapAction variant="textOnly" label="Rétablir mon rayon"
+                accessibilityLabel="Rétablir mon rayon" onPress={feed.restoreRadius} />}
               {book && <HomeMapAction variant="textOnly" label="Retour à mon accueil"
                 accessibilityLabel="Retour à mon accueil" onPress={() => selectBook(null)} />}
               {!previewDay && territory.since && territory.overview ? (
@@ -355,12 +357,14 @@ export default function HomeScreen() {
             distanceLabelFor={feed.distanceLabelFor}
             isHearted={feed.isHearted}
             canWiden={territoryEnabled ? widerRadius != null : feed.canWiden}
-            showNextDays={!previewDay}
+            alternative={feed.alternative}
+            widerRadius={widerRadius}
+            showNextDays={!previewDay && !feed.complete}
             onSlotChange={feed.setSlot}
             onPressEvent={feed.openEvent}
             onToggleHeart={(event) => void feed.toggleHeart(event)}
             onOpenMap={feed.openMapForSlot}
-            onWiden={widerRadius != null ? () => setRadius(widerRadius) : feed.widen}
+            onWiden={widerRadius != null ? () => book ? setRadius(widerRadius) : feed.expand(widerRadius) : feed.widen}
             onNextDays={feed.showNextDays}
           />}
           {!previewDay && gem.gem && (gem.gem.status === 'sealed' || gem.event) ? (
