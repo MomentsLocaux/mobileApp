@@ -10,17 +10,19 @@ type Props = {
   hearted: boolean;
   pending?: boolean;
   carousel?: boolean;
+  pairedActions?: boolean;
   onPress: () => void;
   onToggleHeart: () => void;
 };
 
 /** Home listings use the same photo-then-details layout as the map bottom sheet. */
-export function HomeEventCard({ event, distanceLabel, reason, hearted, pending, carousel, onPress, onToggleHeart }: Props) {
+export function HomeEventCard({ event, distanceLabel, reason, hearted, pending, carousel, pairedActions, onPress, onToggleHeart }: Props) {
   return (
     <MapDiscoveryEventCard
       event={event}
       variant="feed"
       carousel={carousel}
+      pairedActions={pairedActions}
       liked={hearted}
       pending={pending}
       distance={distanceLabel}

@@ -120,6 +120,7 @@ export function NearbyMomentsSection({
                 featured={!dated && index === 0 && (slot === 'now' || slot === 'tonight')}
                 event={event}
                 carousel
+                pairedActions
                 reason={dated ? null : reasonFor(event)}
                 pending={pendingHearts.has(event.id)}
                 distanceLabel={distanceLabelFor(event)}

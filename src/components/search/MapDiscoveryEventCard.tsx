@@ -33,6 +33,8 @@ export type MapDiscoveryEventCardProps = {
   carousel?: boolean;
   /** Floating pin card: inset photo and a full text block, like a map listing. */
   framed?: boolean;
+  /** Keep the same pair of controls when a home carousel cover is unavailable. */
+  pairedActions?: boolean;
   onOpen: (event: EventWithCreator) => void;
   onHighlight?: (event: EventWithCreator) => void;
   onToggleHeart: (event: EventWithCreator) => void;
@@ -71,10 +73,31 @@ function OverlayShareGlyph({
   );
 }
 
+export function PairedPhotoActions({
+  event, liked, pending, onShare, onToggleHeart,
+}: Pick<MapDiscoveryEventCardProps, 'event' | 'liked' | 'pending' | 'onShare' | 'onToggleHeart'>) {
+  return (
+    <View pointerEvents="box-none" style={styles.pairedActions}>
+      <View style={styles.actionDisc}>
+        <OverlayShareGlyph onPress={() => onShare(event)} accessibilityLabel={`Partager ${event.title}`} />
+      </View>
+      <View style={styles.actionDisc}>
+        <EventHeartButton
+          appearance="overlay"
+          active={liked}
+          disabled={pending}
+          onPress={() => onToggleHeart(event)}
+          accessibilityLabel={`${liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
+        />
+      </View>
+    </View>
+  );
+}
+
 /** The viewport list and its Spotlight share real media, social data and category accents. */
 export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
   event, variant = 'row', stats, liked, pending = false, active = false, distance, badge, carousel = false, framed = false,
-  onOpen, onHighlight, onToggleHeart, onShare,
+  onOpen, onHighlight, onToggleHeart, onShare, pairedActions = false,
 }: MapDiscoveryEventCardProps) {
   const { profile } = useAuth();
   const { width, fontScale } = useWindowDimensions();
@@ -146,6 +169,8 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
                 accessibilityLabel={`Partager ${event.title}`}
               />
             </View>
+          ) : pairedActions ? (
+            <PairedPhotoActions event={event} liked={liked} pending={pending} onShare={onShare} onToggleHeart={onToggleHeart} />
           ) : (
             <>
               <EventHeartButton
@@ -300,6 +325,13 @@ const styles = StyleSheet.create({
     zIndex: 3,
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  pairedActions: {
+    position: 'absolute', top: spacing.sm, right: spacing.sm, flexDirection: 'row', gap: spacing.sm,
+  },
+  actionDisc: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(26, 51, 41, 0.62)',
+    alignItems: 'center', justifyContent: 'center',
   },
   photoGlyph: {
     width: 44,
