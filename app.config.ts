@@ -3,7 +3,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 import { assertNoPublicSecrets } from './scripts/check-client-secrets.mjs';
 
 const APP_VERSION = '1.0.0';
-const IOS_BUILD_NUMBER = '3';
+const IOS_BUILD_NUMBER = '4';
 const ANDROID_VERSION_CODE = 1;
 
 /** APNs entitlement is baked in at native build time, not Metro reload. */
@@ -71,7 +71,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     usesAppleSignIn: true,
     entitlements: {
       // Local Metro / `eas build --profile development|preview*` stay `development`.
-      // Only `eas build --profile production` (`APP_ENV=production`) uses production APNs.
+      // Both distribution profiles use production APNs.
       'aps-environment': APS_ENVIRONMENT,
       'com.apple.developer.applesignin': ['Default'],
     },
@@ -168,10 +168,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.WRITE_CALENDAR',
       // Android 13+ runtime notification permission
       'android.permission.POST_NOTIFICATIONS',
-      // Android 13+ requires READ_MEDIA_IMAGES instead of READ_EXTERNAL_STORAGE
+    ],
+    // The system picker grants access only to selected media.
+    blockedPermissions: [
       'android.permission.READ_MEDIA_IMAGES',
-      // Backward compatibility for SDK < 33
+      'android.permission.READ_MEDIA_VIDEO',
       'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
     ],
   },
   web: {

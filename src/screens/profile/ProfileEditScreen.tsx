@@ -267,17 +267,8 @@ export default function ProfileEditScreen() {
   const pickNativeAvatar = async (source: 'library' | 'camera') => {
     if (!user) return;
 
-    const permission =
-      source === 'camera'
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (permission.status !== 'granted') {
-      Alert.alert(
-        'Autorisation requise',
-        source === 'camera'
-          ? 'Veuillez autoriser l’appareil photo pour prendre un avatar.'
-          : 'Veuillez autoriser l’accès à vos photos pour changer l’avatar.',
-      );
+    if (source === 'camera' && (await ImagePicker.requestCameraPermissionsAsync()).status !== 'granted') {
+      Alert.alert('Autorisation requise', 'Veuillez autoriser l’appareil photo pour prendre un avatar.');
       return;
     }
 
@@ -326,11 +317,6 @@ export default function ProfileEditScreen() {
 
   const handleCoverUpload = async () => {
     if (!user) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Autorisation requise', 'Veuillez autoriser l’accès à vos photos pour changer la couverture.');
-      return;
-    }
     const mediaTypes = [(ImagePicker as any).MediaType?.Images ?? 'images'] as any;
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes,
