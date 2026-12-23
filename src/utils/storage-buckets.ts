@@ -4,6 +4,7 @@ export const CONTEST_MEDIA_BUCKET = 'contest-media';
 export const APP_STORAGE_BUCKETS = [
   'avatar',
   'event-media',
+  'event-review',
   'bug-report-attachments',
   'account-exports',
 ] as const;

@@ -358,7 +358,7 @@ function CreateEventPreviewInner() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.previewCard}>
           <View style={styles.hero}>
-            {coverImage?.publicUrl ? <Image source={{ uri: coverImage.publicUrl }} style={styles.heroMedia} /> : null}
+            {coverImage?.publicUrl ? <Image source={{ uri: coverImage.previewUri || coverImage.publicUrl }} style={styles.heroMedia} /> : null}
             <View style={[styles.heroImageWrap, !coverImage?.publicUrl && styles.heroFallback]}>
               <View style={styles.heroImageOverlay}>
                 <View style={[styles.categoryPill, { borderColor: markerColor }]}>

@@ -24,6 +24,7 @@ function newCoverDraftId(): string {
 }
 
 export type CoverImage = {
+  previewUri?: string;
   storagePath: string;
   publicUrl: string;
 };

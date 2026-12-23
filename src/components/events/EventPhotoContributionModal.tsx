@@ -24,7 +24,7 @@ import { CloseIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { useImagePicker } from '@/hooks/useImagePicker';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
-import { supabase } from '@/lib/supabase/client';
+import { uploadReviewImage } from '@/services/review-media.service';
 import { EventMediaSubmissionsService } from '@/services/event-media-submissions.service';
 import { FloatingPressable } from '@/components/ui/FloatingPressable';
 import { Motion } from '@/constants/motion';
@@ -108,26 +108,10 @@ export function EventPhotoContributionModal({
     if (!imageUri || !imageRightsAccepted) return;
     setUploading(true);
     try {
-      const response = await fetch(imageUri);
-      const arrayBuffer = await response.arrayBuffer();
-      const ext = imageUri.split('.').pop() || 'jpg';
-      const fileName = `contrib-${Date.now()}.${ext}`;
-      const filePath = `contrib/${eventId}/${userId}/${fileName}`;
-      const contentType =
-        response.headers.get('content-type') ||
-        (ext.toLowerCase() === 'png' ? 'image/png' : 'image/jpeg');
-
-      const { error: uploadError } = await supabase.storage.from('event-media').upload(filePath, arrayBuffer, {
-        contentType,
-        upsert: false,
-      });
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage.from('event-media').getPublicUrl(filePath);
       const result = await EventMediaSubmissionsService.submit({
         eventId,
         authorId: userId,
-        url: data.publicUrl,
+        upload: async () => (await uploadReviewImage(userId, 'contrib', imageUri)).publicUrl,
         maxPerEvent: MAX_CONTRIB_PER_EVENT,
       });
 

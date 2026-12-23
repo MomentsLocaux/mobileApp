@@ -63,7 +63,7 @@ export const EventMediaSubmissionsService = {
   submit: async (payload: {
     eventId: string;
     authorId: string;
-    url: string;
+    upload: () => Promise<string>;
     maxPerEvent?: number;
   }) => {
     const maxPerEvent = payload.maxPerEvent ?? MAX_SUBMISSIONS_PER_EVENT;
@@ -86,7 +86,7 @@ export const EventMediaSubmissionsService = {
       .insert({
         event_id: payload.eventId,
         author_id: payload.authorId,
-        url: payload.url,
+        url: await payload.upload(),
         status: 'pending',
       })
       .select('*')

@@ -413,3 +413,6 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # Auth is the DB trigger shared secret (x-signature), not a user JWT.
 [functions.push-dispatch]
 verify_jwt = false
+
+[functions.review-media]
+verify_jwt = false

@@ -195,6 +195,7 @@ function SuggestFromPosterContent() {
                 setSubmissionSource(resolvedSource);
                 if (pipeline.upload) {
                   setCoverImage({
+                    previewUri: pipeline.upload.previewUri,
                     storagePath: pipeline.upload.storagePath,
                     publicUrl: pipeline.upload.publicUrl,
                   });

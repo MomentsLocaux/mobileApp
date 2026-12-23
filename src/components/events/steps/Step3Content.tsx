@@ -37,7 +37,7 @@ export const Step3Content = () => {
 
             <View style={styles.previewCard}>
                 <EventPreviewMiniMap
-                    coverUrl={coverImage?.publicUrl}
+                    coverUrl={coverImage?.previewUri || coverImage?.publicUrl}
                     title={title}
                     dateLabel={dateLabel}
                     category={categoryLabel}

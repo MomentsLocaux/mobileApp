@@ -62,7 +62,7 @@ export const CoverImageUploader = ({ hint }: Props) => {
     }
   };
 
-  const uri = coverImage?.publicUrl || selectedImage?.uri;
+  const uri = coverImage?.previewUri || coverImage?.publicUrl || selectedImage?.uri;
   const overlayLabel = uri ? 'Remplacer la photo' : 'Ajouter une photo de couverture';
 
   return (

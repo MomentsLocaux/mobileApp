@@ -1,5 +1,5 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 /**
  * SCRUM-117 — Sobriety-first event cover from title / place / category.
@@ -29,7 +29,7 @@ function parseDraftId(value: unknown): string | null {
 }
 
 async function consumeBurst(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   userId: string,
   req: Request,
   limit: number,
@@ -282,12 +282,14 @@ serve(async (req) => {
       ? payload.tags.filter((t): t is string => typeof t === 'string').join(', ')
       : asString(payload.tags, 160);
     const referenceRaw = asString(payload.reference_path || payload.reference_url, 500);
-    const referencePath = referenceRaw ? resolveUserStoragePath(referenceRaw, user.id) : null;
+    const privatePoster = referenceRaw.startsWith(user.id + '/') &&
+      /^poster-[a-f0-9-]{36}[.]jpg$/.test(referenceRaw.slice(user.id.length + 1));
+    const referencePath = privatePoster ? referenceRaw : referenceRaw ? resolveUserStoragePath(referenceRaw, user.id) : null;
 
     let referenceBlob: Blob | null = null;
     let referenceName = 'reference.jpg';
     if (referencePath) {
-      const { data: file, error: downloadError } = await supabase.storage.from(BUCKET).download(referencePath);
+      const { data: file, error: downloadError } = await supabase.storage.from(privatePoster ? 'event-review' : BUCKET).download(referencePath);
       if (downloadError || !file) {
         console.log('[generate-event-cover] reference download failed', downloadError);
       } else {

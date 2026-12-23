@@ -23,3 +23,9 @@ test('refuses another account, a default image, and a crafted path', () => {
   assert.equal(isOwnedAccountStoragePath('public', `avatars/${me}/a.jpg`, me), false);
   assert.equal(isOwnedAccountStoragePath('avatar', `avatars/${me}/a.jpg`, 'not-a-uuid'), false);
 });
+
+test('private review files belong exclusively to the uploader', () => {
+  assert.equal(isOwnedAccountStoragePath('event-review', `${me}/poster-${other}.jpg`, me), true);
+  assert.equal(isOwnedAccountStoragePath('event-review', `${other}/contrib-${me}.jpg`, me), false);
+  assert.equal(isOwnedAccountStoragePath('event-review', `${me}/../${other}/poster-${me}.jpg`, me), false);
+});
