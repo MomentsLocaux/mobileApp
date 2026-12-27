@@ -3,13 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import { colors, typography } from '@/constants/theme';
 import type { DateRangeValue } from '@/types/eventDate.model';
 import { nextDateRangeOnDayPress, toDateOnlyString } from '@/utils/date-range-selection';
+import { searchCalendarMonthCount, searchDateHorizonEnd } from '@/utils/search-date-horizon';
 
 const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 const fullDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' });
 
-function buildMonths(first: string) {
+function buildMonths(first: string, lastDay: string, monthCount: number) {
   const origin = new Date(first + '-01T12:00:00');
-  return Array.from({ length: 6 }, (_, index) => {
+  return Array.from({ length: monthCount }, (_, index) => {
     const year = origin.getFullYear();
     const month = origin.getMonth() + index;
     const start = new Date(year, month, 1, 12);
@@ -20,7 +21,9 @@ function buildMonths(first: string) {
         const number = row * 7 + col - offset + 1;
         if (number < 1 || number > count) return null;
         const day = new Date(year, month, number, 12);
-        return { number, id: toDateOnlyString(day), label: fullDate.format(day) };
+        const id = toDateOnlyString(day);
+        if (id > lastDay) return null;
+        return { number, id, label: fullDate.format(day) };
       }),
     );
     return { title: monthName.format(start), weeks };
@@ -30,9 +33,12 @@ function buildMonths(first: string) {
 type Props = { height: number; value: DateRangeValue; onChange: (range: DateRangeValue) => void };
 
 export const SearchCalendar = React.memo(function SearchCalendar({ value, onChange, height }: Props) {
-  const today = toDateOnlyString();
+  const todayDate = new Date();
+  const today = toDateOnlyString(todayDate);
   const first = today.slice(0, 7);
-  const months = useMemo(() => buildMonths(first), [first]);
+  const lastDay = searchDateHorizonEnd(todayDate);
+  const monthCount = searchCalendarMonthCount(todayDate);
+  const months = useMemo(() => buildMonths(first, lastDay, monthCount), [first, lastDay, monthCount]);
   const { width } = useWindowDimensions();
   const diameter = Math.max(30, Math.min(40, Math.floor((width - 66) / 7)));
   const scroll = useRef<ScrollView>(null);

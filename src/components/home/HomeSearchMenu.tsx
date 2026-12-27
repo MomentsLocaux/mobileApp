@@ -6,6 +6,7 @@ import { colors, typography } from '@/constants/theme';
 import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
 import { nearestTerritoryRadius, TERRITORY_RADII_KM, type Notebook, type TerritoryPoint } from '@/utils/territory-activity';
 import { toLocalDateKey } from '@/utils/agenda';
+import { searchDateHorizonEnd } from '@/utils/search-date-horizon';
 import { TerritoryInfoModal } from './TerritoryInfoModal';
 import { SearchBar } from '@/components/search/SearchBar';
 import { HomeMapAction } from './HomeMapAction';
@@ -23,6 +24,7 @@ type Props = {
 export function HomeSearchMenu({ initial, onClose, onSearch, onSelect, search, hasLocation, onApply }: Props) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const horizonEnd = new Date(searchDateHorizonEnd(today) + 'T12:00:00');
   const [editing, setEditing] = useState(false);
   const [place, setPlace] = useState(initial);
   const [query, setQuery] = useState('');
@@ -88,12 +90,12 @@ export function HomeSearchMenu({ initial, onClose, onSearch, onSelect, search, h
         {Platform.OS !== 'ios' && <Pressable style={styles.field} accessibilityRole="button" onPress={() => setPicking(true)}>
           <Text style={styles.label}>{dateLabel}</Text>
         </Pressable>}
-        {(Platform.OS === 'ios' || picking) && <DateTimePicker value={date} minimumDate={today}
+        {(Platform.OS === 'ios' || picking) && <DateTimePicker value={date} minimumDate={today} maximumDate={horizonEnd}
           mode="date" locale="fr-FR" display={Platform.OS === 'ios' ? 'compact' : 'default'}
           onChange={(_, selected) => { setPicking(false); if (selected) setDate(selected); }} />}
         <Text style={styles.text}>Pour une date à venir, tu verras les sorties programmées et l’indice d’activité prévu.</Text>
         <HomeMapAction variant="wide" icon={BookOpen} label="Afficher le carnet" accessibilityLabel="Afficher le carnet"
-          disabled={!place.center || !!query.trim() || date < today} onPress={() => {
+          disabled={!place.center || !!query.trim() || date < today || date > horizonEnd} onPress={() => {
             if (place.center) onSelect({ center: place.center, label: place.label, day: toLocalDateKey(date), radiusKm });
           }} />
       </>}
