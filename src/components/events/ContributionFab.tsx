@@ -32,6 +32,7 @@ import {
 
 type Props = {
   tabBarHeight: number;
+  defaultSide?: 'left' | 'right';
   color: string;
   accessibilityLabel: string;
   onPress: () => void;
@@ -41,6 +42,7 @@ type Props = {
 let memoryPosition: ContributionFabStoredPosition | null = null;
 
 export function ContributionFab({
+  defaultSide,
   tabBarHeight,
   color,
   accessibilityLabel,
@@ -56,6 +58,7 @@ export function ContributionFab({
   const bounds = useMemo(
     () =>
       getContributionFabBounds({
+        defaultSide,
         width,
         height,
         topInset: insets.top,
@@ -63,7 +66,7 @@ export function ContributionFab({
         rightInset: insets.right,
         tabBarHeight,
       }),
-    [height, insets.left, insets.right, insets.top, tabBarHeight, width],
+    [defaultSide, height, insets.left, insets.right, insets.top, tabBarHeight, width],
   );
   const boundsRef = useRef(bounds);
   boundsRef.current = bounds;

@@ -5,6 +5,7 @@ import { useDateRangeSelection } from '@/hooks/useDateRangeSelection';
 import type { DateRangeMode, DateRangeValue, DateRangeContext } from '@/types/eventDate.model';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { closeOpenDateRange, formatRangeSelectionLabel, isSingleDayRange } from '@/utils/date-range-selection';
+import { isAfterSearchDateHorizon, searchCalendarMonthCount } from '@/utils/search-date-horizon';
 
 type Props = {
   open: boolean;
@@ -14,8 +15,6 @@ type Props = {
   onClose: () => void;
   context?: DateRangeContext;
 };
-
-const MONTHS_TO_RENDER = 6;
 
 const formatMonthLabel = (date: Date) =>
   new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(date);
@@ -56,7 +55,8 @@ export const DateRangePicker = ({ open, mode, value, onChange, onClose, context 
   const months = useMemo(() => {
     const res: { id: string; year: number; month: number; label: string; days: string[] }[] = [];
     const now = new Date();
-    for (let i = 0; i < MONTHS_TO_RENDER; i++) {
+    const monthCount = searchCalendarMonthCount(now);
+    for (let i = 0; i < monthCount; i++) {
       const current = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
       const month = current.getUTCMonth();
       const year = current.getUTCFullYear();
@@ -72,6 +72,7 @@ export const DateRangePicker = ({ open, mode, value, onChange, onClose, context 
   }, []);
 
   const handleDayPress = (date: string) => {
+    if (isAfterSearchDateHorizon(date)) return;
     onDayPress(date);
   };
 
@@ -116,7 +117,8 @@ export const DateRangePicker = ({ open, mode, value, onChange, onClose, context 
                   <View key={`empty-${idx}`} style={styles.dayCell} />
                 ))}
                 {month.days.map((day) => {
-                  const active = isBetween(day, range.startDate, range.endDate);
+                  const beyondHorizon = isAfterSearchDateHorizon(day);
+                  const active = !beyondHorizon && isBetween(day, range.startDate, range.endDate);
                   const isStart = range.startDate === day;
                   const isEnd = (range.endDate || range.startDate) === day;
                   const isSingle = isStart && isEnd;
@@ -124,6 +126,7 @@ export const DateRangePicker = ({ open, mode, value, onChange, onClose, context 
                   return (
                     <Pressable
                       key={day}
+                      disabled={beyondHorizon}
                       style={styles.dayCell}
                       onPress={() => handleDayPress(day)}
                     >
@@ -141,6 +144,7 @@ export const DateRangePicker = ({ open, mode, value, onChange, onClose, context 
                         <Text
                           style={[
                             styles.dayText,
+                            beyondHorizon && styles.dayTextDisabled,
                             active && styles.dayTextActive,
                             (isStart || isEnd) && styles.dayTextEndpoint,
                           ]}
@@ -264,6 +268,9 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.brand.text,
     fontWeight: '600',
+  },
+  dayTextDisabled: {
+    color: colors.brand.textSecondary,
   },
   dayTextActive: {
     color: colors.brand.secondary,

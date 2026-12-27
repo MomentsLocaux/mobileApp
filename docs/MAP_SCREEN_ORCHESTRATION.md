@@ -133,12 +133,14 @@ Le follow caméra (padding bas plafonné) ne s’applique plus au mode viewport 
 
 ```
 Home SearchBar Apply (et recherches sauvegardées)
-  → setHomeTransfer()  // ping recadrage ; filtres déjà dans discoveryFiltersStore
+  → setHomeTransfer(cercle Home)  // ping recadrage + centre/rayon ; filtres déjà dans discoveryFiltersStore
 
 Onglet Map / enterFocusedMap
-  → si ping nouveau OU searchRevision nouveau
-  → dégel sheet + resolveHomeMapRadiusTarget (cercle Home)
-  → fitToRadius après InteractionManager (Mapbox visible)
+  → si ping nouveau OU searchRevision nouveau OU zone Home changée
+  → dégel sheet + cercle du ping, sinon resolveHomeMapRadiusTarget
+  → oublier l’ancre caméra de la sheet (sinon le repli peek restaure la dernière recherche)
+  → fermer une fiche pin encore ouverte, sans restaurer l’ancienne caméra
+  → fitToRadius sans animation à la première trame après activation de l’onglet et chargement de la carte
   → clearHomeTransfer()
   → browse si pas de recherche Home, sinon search (chip)
 ```
@@ -164,7 +166,7 @@ Chip zone : clear place (centre/rayon), conserve quoi/quand, `refreshBounds()`, 
 
 ## 8. Deep-link `focus`
 
-Prioritaire sur un transfer Home (le transfer est détruit). Même pipeline que sélection marker.
+Un vrai `focus` événement reste prioritaire s’il n’y a pas de ping Home. Un `focus` vide ou resté d’une navigation précédente ne détruit plus le recadrage Home. Même pipeline que sélection marker.
 
 ---
 

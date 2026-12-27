@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, StyleSheet, Text, ActivityIndicator, TouchableOpacity, Linking, InteractionManager, Platform } from 'react-native';
+import { View, StyleSheet, Text, ActivityIndicator, TouchableOpacity, Linking, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -45,7 +45,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Layers, Navigation, SlidersHorizontal } from 'lucide-react-native';
 import { BackIcon } from '@/components/ui/ActionIcons';
 import Mapbox from '@rnmapbox/maps';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MapWrapper,
@@ -104,7 +104,9 @@ import {
 import { MAP_BBOX_TOO_LARGE_MESSAGE } from '@/utils/bbox-event-fetch';
 import {
   collectDiscoveryHandoffEventIds,
+  discoveryPlaceCameraKey,
   isDiscoverySearchActive,
+  normalizeMapFocusParam,
   resolveHomeMapRadiusTarget,
   resolveMapClientFilters,
   resolveMapHandoffMode,
@@ -140,7 +142,9 @@ const MAP_BOOTSTRAP_REVEAL_MAX_MS = 1800;
 
 export default function MapScreen() {
   const router = useRouter();
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const { focus: focusParam } = useLocalSearchParams<{ focus?: string | string[] }>();
+  const focus = normalizeMapFocusParam(focusParam);
+  const isMapFocused = useIsFocused();
   const { requestPermission: requestLocationPermission } = useLocation();
   const reduceMotion = useReduceMotion();
 
@@ -214,9 +218,9 @@ export default function MapScreen() {
   const dismissUnitCardRef = useRef<(restoreCamera?: boolean) => void>(() => {});
   const unitCycleGeneration = useSharedValue(0);
   const zoomRef = useRef(12);
-  const mapReadyRef = useRef(false);
   const appliedHomeTransferIdRef = useRef<string | null>(null);
   const focusedSearchRevisionRef = useRef<number | null>(null);
+  const focusedPlaceKeyRef = useRef<string | null>(null);
   const sheetSnapBeforeDetailRef = useRef<number | null>(null);
 
   const [navEvent, setNavEvent] = useState<EventWithCreator | null>(null);
@@ -876,7 +880,9 @@ export default function MapScreen() {
     [handleMarkerFeaturePress],
   );
 
-  useMapDeepLinkFocus(focus, handleFocusHandoff);
+  useMapDeepLinkFocus(focus, handleFocusHandoff, {
+    suppress: Boolean(homeTransfer),
+  });
 
   const handleSheetDragEnd = useCallback(
     (targetIdx: number) => {
@@ -918,11 +924,13 @@ export default function MapScreen() {
   restoreViewportFromFrozenRef.current = restoreViewportFromFrozen;
   const enterFocusedMapRef = useRef<() => void>(() => undefined);
   enterFocusedMapRef.current = () => {
-    if (!mapReadyRef.current) return;
+    if (!mapReady || !isMapFocused) return;
 
     const uiState = useMapResultsUIStore.getState();
+    const transferState = useMapTransferStore.getState();
+    const pendingHomeTransfer = transferState.homeTransfer;
     const savedDetailSnap = sheetSnapBeforeDetailRef.current;
-    if (savedDetailSnap != null && !useMapTransferStore.getState().homeTransfer) {
+    if (savedDetailSnap != null && !pendingHomeTransfer) {
       sheetSnapBeforeDetailRef.current = null;
       const returnMode =
         uiState.sheetStatus === 'singleEvent' ? 'single' : 'viewport';
@@ -939,11 +947,6 @@ export default function MapScreen() {
       restoreViewportFromFrozenRef.current({ keepHighlight: true });
     }
 
-    const transferState = useMapTransferStore.getState();
-    if (focus && transferState.homeTransfer) {
-      transferState.clearHomeTransfer();
-    }
-
     const latest = useDiscoveryFiltersStore.getState();
     const latestHasSearchCriteria = checkSearchCriteria({
       place: latest.place,
@@ -954,7 +957,9 @@ export default function MapScreen() {
       latest.searchApplied,
       latestHasSearchCriteria
     );
-    const transfer = focus ? null : transferState.homeTransfer;
+    // A Home recadrage wins over a leftover deep-link `focus` param.
+    const transfer = pendingHomeTransfer;
+    const currentPlaceKey = discoveryPlaceCameraKey(latest.place);
     const shouldRecadrage = shouldApplyPendingHomeRecadrage({
       mapReady: true,
       transferId: transfer?.id,
@@ -962,6 +967,9 @@ export default function MapScreen() {
       searchActive: searchActiveNow,
       searchRevision: latest.searchRevision,
       focusedSearchRevision: focusedSearchRevisionRef.current,
+      placeChanged:
+        focusedPlaceKeyRef.current != null &&
+        focusedPlaceKeyRef.current !== currentPlaceKey,
     });
 
     if (shouldRecadrage) {
@@ -970,6 +978,7 @@ export default function MapScreen() {
         appliedHomeTransferIdRef.current = transfer.id;
       }
       focusedSearchRevisionRef.current = latest.searchRevision;
+      focusedPlaceKeyRef.current = currentPlaceKey;
       snapshotCameraRestoredRef.current = true;
       cancelAllMapRequests();
       viewportFrozenRef.current = false;
@@ -977,6 +986,15 @@ export default function MapScreen() {
       setPendingSearchAreaBounds(null);
       setViewportAreaWarning(null);
       viewportBootstrappedRef.current = true;
+      // Expanding the sheet stored the previous search camera. Drop that anchor
+      // before collapsing, otherwise peek restore puts the old zone back.
+      sheetCameraSnapshotRef.current = null;
+      sheetCameraBoundsRef.current = null;
+      unitCameraSnapshotRef.current = null;
+      restoreCameraOnUnitExitRef.current = false;
+      if (unitCardEventRef.current) {
+        dismissUnitCardRef.current(false);
+      }
       resultsSheetRef.current?.collapseToPeek();
       const cache = useEventPreviewStore.getState();
       const homeSnap = useDiscoverySnapshotStore.getState().home;
@@ -1028,28 +1046,31 @@ export default function MapScreen() {
         hasSearchCriteria: latestHasSearchCriteria,
       });
       // The applied place is the single source of truth, even for one pinned event.
-      const target = resolveHomeMapRadiusTarget({
-        searchActive: handoffMode === 'search',
-        place: latest.place,
-        userLocation,
-      });
-      InteractionManager.runAfterInteractions(() => {
-        if (latest.searchRevision !== useDiscoveryFiltersStore.getState().searchRevision) return;
-        if (target) {
-          frozenViewportBoundsRef.current = fitToRadius(
-            target.latitude,
-            target.longitude,
-            target.radiusKm,
-            { refreshAfter: true, paddingBottom: VIEWPORT_PEEK_HEIGHT + 24, exactRadius: !!transfer }
-          );
-        } else {
-          void refreshBoundsRef.current();
-        }
-      });
+      const target = transfer?.focus
+        ? transfer.focus
+        : resolveHomeMapRadiusTarget({
+            searchActive: handoffMode === 'search',
+            place: latest.place,
+            userLocation,
+          });
+      if (target) {
+        frozenViewportBoundsRef.current = fitToRadius(
+          target.latitude,
+          target.longitude,
+          target.radiusKm,
+          { refreshAfter: true, paddingBottom: VIEWPORT_PEEK_HEIGHT + 24, exactRadius: !!transfer }
+        );
+      } else {
+        void refreshBoundsRef.current();
+      }
       transferState.clearHomeTransfer();
+      if (focus) {
+        router.setParams({ focus: '' } as never);
+      }
       return;
     }
 
+    focusedPlaceKeyRef.current = currentPlaceKey;
     if (searchActiveNow) {
       return;
     }
@@ -1066,11 +1087,12 @@ export default function MapScreen() {
     void ensureInitialViewportLoadRef.current();
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      enterFocusedMapRef.current();
-    }, [])
-  );
+  // Wait for the focused tab to attach its native map before consuming the transfer.
+  useEffect(() => {
+    if (!isMapFocused || !mapReady) return;
+    const frame = requestAnimationFrame(() => enterFocusedMapRef.current());
+    return () => cancelAnimationFrame(frame);
+  }, [isMapFocused, mapReady]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1120,9 +1142,7 @@ export default function MapScreen() {
   });
 
   const handleMapReady = useCallback(() => {
-    mapReadyRef.current = true;
     setMapReady(true);
-    enterFocusedMapRef.current();
   }, []);
 
   useEffect(() => {
@@ -1159,6 +1179,9 @@ export default function MapScreen() {
       setPendingSearchAreaBounds(null);
       setViewportAreaWarning(null);
       focusedSearchRevisionRef.current = useDiscoveryFiltersStore.getState().searchRevision;
+      focusedPlaceKeyRef.current = discoveryPlaceCameraKey(
+        useDiscoveryFiltersStore.getState().place
+      );
       applySearch(filters);
     },
     [applySearch, clearHomeTransfer, setViewportAreaWarning]
@@ -1177,6 +1200,7 @@ export default function MapScreen() {
     clearHomeTransfer();
     appliedHomeTransferIdRef.current = null;
     focusedSearchRevisionRef.current = null;
+    focusedPlaceKeyRef.current = null;
     setViewportAreaWarning(null);
     useTerritoryPinStore.getState().clear();
     setPlace({ center: undefined, label: undefined, radiusKm: undefined });
@@ -1492,7 +1516,12 @@ export default function MapScreen() {
             {userLocation && !searchExpanded && !unitCardEvent ? (
               <FloatingPressable
                 style={[styles.recenterTopButton, { bottom: VIEWPORT_PEEK_HEIGHT + spacing.sm }]}
-                onPress={recenterToUser}
+                onPress={() => {
+                  if (!userLocation) return;
+                  useTerritoryPinStore.getState().clear();
+                  useDiscoveryFiltersStore.getState().resetPlaceToGps();
+                  recenterToUser();
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Recentrer sur ma position"
               >

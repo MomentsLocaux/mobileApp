@@ -316,11 +316,13 @@ export function useMapViewportController({
               sidePadding,
             ]
           : sidePadding;
+      // The previous tab's camera must not animate through the old search on re-entry.
+      const durationMs = exact ? 0 : MAP_CAMERA_ANIMATION_MS;
       withProgrammaticMove(
-        () => mapRef.current?.fitToCoordinates(coords, padding),
+        () => mapRef.current?.fitToCoordinates(coords, padding, durationMs),
         {
           refreshAfter: !exact && options?.refreshAfter === true,
-          durationMs: MAP_CAMERA_ANIMATION_MS,
+          durationMs,
         }
       );
       // A portrait viewport can exceed the server limit at 80 km. Fetch the

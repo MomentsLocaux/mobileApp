@@ -1,11 +1,34 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { DISCOVERY_DEFAULT_RADIUS_KM } from '../constants/filters';
+import { resolveTerritoryContext } from '../utils/territory-activity';
+import { useMapTransferStore } from './mapTransferStore';
 import { useDiscoveryFiltersStore } from './discoveryFiltersStore';
 
 describe('discovery filter store', () => {
   beforeEach(() => {
     useDiscoveryFiltersStore.getState().reset();
+  });
+
+  it('uses GPS for Sorties du jour after leaving a searched city', () => {
+    const store = useDiscoveryFiltersStore.getState();
+    const paris = { latitude: 48.8566, longitude: 2.3522 };
+    const gps = { latitude: 48.69, longitude: 6.18 };
+    store.setPlace({ center: paris, city: 'Paris', label: 'Paris', postalCode: '75001', radiusKm: 30 });
+    store.commitSearch();
+    const previous = useDiscoveryFiltersStore.getState();
+    store.resetPlaceToGps();
+    const current = useDiscoveryFiltersStore.getState();
+    assert.deepEqual(current.place, { center: null, radiusKm: 30 });
+    assert.ok(current.searchRevision > previous.searchRevision);
+    const zone = resolveTerritoryContext({
+      manual: current.place.center ?? null, gps, lastKnown: paris, radiusKm: current.place.radiusKm,
+    });
+    assert.equal(zone.source, 'gps');
+    assert.ok(zone.center);
+    const transfer = useMapTransferStore.getState().setHomeTransfer({ ...zone.center, radiusKm: zone.radiusKm });
+    assert.deepEqual(transfer.focus, { ...gps, radiusKm: 30 });
+    useMapTransferStore.getState().clearHomeTransfer();
   });
 
   it('keeps status and search criteria cumulative', () => {
