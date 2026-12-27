@@ -637,6 +637,7 @@ export default function TabsLayout() {
           style={styles.fabLayer}
         >
           <ContributionFab
+            defaultSide={pathname === '/map' ? 'left' : 'right'}
             tabBarHeight={tabBarHeight}
             hidden={drawerOpen || lumiaTourVisible}
             color={accent.accent}

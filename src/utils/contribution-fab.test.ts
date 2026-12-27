@@ -16,14 +16,15 @@ import {
   snapContributionFabToEdge,
 } from './contribution-fab';
 
-const portrait = getContributionFabBounds({
+const screen = {
   width: 390,
   height: 844,
   topInset: 47,
   leftInset: 0,
   rightInset: 0,
   tabBarHeight: 94,
-});
+};
+const portrait = getContributionFabBounds(screen);
 
 test('FAB is shown for contribute even when logged out', () => {
   assert.equal(shouldShowContributionFab({ canContribute: true, isAuthenticated: false }), true);
@@ -56,6 +57,17 @@ test('default FAB sits bottom-right above the tab bar', () => {
   assert.equal(point.x, portrait.maxX);
   assert.equal(point.y, portrait.maxY);
   assert.ok(point.y + CONTRIBUTION_FAB_SIZE + 16 <= 844 - 94);
+});
+
+test('map defaults to the left of the GPS controls and respects a saved right dock', () => {
+  const map = getContributionFabBounds({ ...screen, defaultSide: 'left' });
+  assert.deepEqual(restoreContributionFabPosition(null, map), {
+    x: map.minX, y: map.maxY, peeked: false,
+  });
+  const saved = { x: map.maxX, y: 422, width: screen.width, height: screen.height };
+  assert.deepEqual(restoreContributionFabPosition(saved, map), {
+    x: map.maxX, y: saved.y, peeked: false,
+  });
 });
 
 test('clamp keeps the FAB inside the safe rectangle', () => {

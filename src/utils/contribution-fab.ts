@@ -10,6 +10,7 @@ export const CONTRIBUTION_FAB_INERTIA_MAX = 240;
 export const CONTRIBUTION_FAB_POSITION_KEY = 'contribution-fab-position';
 
 export type ContributionFabBounds = {
+  defaultSide?: 'left' | 'right';
   minX: number;
   maxX: number;
   minY: number;
@@ -58,6 +59,7 @@ export function getContributionFabAccessibilityLabel(input: {
 }
 
 export function getContributionFabBounds(input: {
+  defaultSide?: 'left' | 'right';
   width: number;
   height: number;
   topInset: number;
@@ -71,6 +73,7 @@ export function getContributionFabBounds(input: {
   const minY = Math.max(CONTRIBUTION_FAB_MARGIN, input.topInset + CONTRIBUTION_FAB_MARGIN);
   const maxY = input.height - input.tabBarHeight - CONTRIBUTION_FAB_MARGIN - CONTRIBUTION_FAB_SIZE;
   return {
+    defaultSide: input.defaultSide,
     minX,
     maxX: Math.max(minX, maxX),
     minY,
@@ -83,7 +86,11 @@ export function getContributionFabBounds(input: {
 }
 
 export function defaultContributionFabPosition(bounds: ContributionFabBounds): ContributionFabSnap {
-  return { x: bounds.maxX, y: bounds.maxY, peeked: false };
+  return {
+    x: bounds.defaultSide === 'left' ? bounds.minX : bounds.maxX,
+    y: bounds.maxY,
+    peeked: false,
+  };
 }
 
 export function clampContributionFabPosition(
