@@ -1,7 +1,6 @@
 import { getCategoryLucideIcon } from '@/constants/category-visuals';
 import React, { useEffect, useMemo } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -52,6 +51,7 @@ type Props = {
 };
 
 const SWIPE_THRESHOLD = 105;
+const TAP_MAX_DISTANCE = 8;
 
 export function ProposalSwipeDeck({
   event,
@@ -132,6 +132,17 @@ export function ProposalSwipeDeck({
       translateY.value = withSpring(0, { damping: 16, stiffness: 180 });
     });
 
+  // A short drag that springs back must also cancel the tap.
+  const eventId = event.id;
+  const tap = Gesture.Tap()
+    .enabled(!disabled)
+    .maxDistance(TAP_MAX_DISTANCE)
+    .maxDuration(350)
+    .onEnd((_, success) => {
+      if (success && decisionLocked.value === 0) runOnJS(onOpenDetails)(eventId);
+    });
+  const cardGesture = Gesture.Exclusive(pan, tap);
+
   const cardStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: translateX.value },
@@ -174,16 +185,23 @@ export function ProposalSwipeDeck({
           </View>
         ) : null}
 
-        <GestureDetector gesture={pan}>
+        <GestureDetector gesture={cardGesture}>
           <Animated.View style={[styles.card, { width: cardWidth, height: cardHeight }, cardStyle]}>
-            <Pressable
+            <View
               style={StyleSheet.absoluteFill}
-              onPress={() => onOpenDetails(event.id)}
+              accessible
               accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              accessibilityActions={[{ name: 'activate' }]}
+              onAccessibilityAction={({ nativeEvent }) => {
+                if (nativeEvent.actionName === 'activate' && !disabled && !decisionLocked.value) {
+                  onOpenDetails(eventId);
+                }
+              }}
               accessibilityLabel={`Voir le détail de ${event.title}`}
             >
               <ProposalCardContent event={event} anchor={anchor} categoryMap={categoryMap} />
-            </Pressable>
+            </View>
             <Animated.View pointerEvents="none" style={[styles.decisionStamp, styles.likeStamp, likeStyle]}>
               <HeartIcon size={22} color={colors.brand.error} fill={colors.brand.error} />
               <Text style={styles.likeStampText}>J’AIME</Text>
