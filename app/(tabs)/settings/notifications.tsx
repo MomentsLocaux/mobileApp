@@ -9,7 +9,7 @@ import {
 } from 'lucide-react-native';
 import { HeartIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import { SettingsRow, SettingsSectionCard } from '@/components/settings/SettingsSectionCard';
@@ -49,6 +49,32 @@ const QUIET_PRESETS: { label: string; start: string | null; end: string | null }
   { label: '23h–7h', start: '23:00:00', end: '07:00:00' },
   { label: '21h–9h', start: '21:00:00', end: '09:00:00' },
 ];
+
+function showProximityPermissionDialog() {
+  const instructions = Platform.OS === 'android'
+    ? 'Dans Autorisations, ouvrez Localisation et choisissez « Toujours autoriser ».'
+    : 'Dans Localisation, choisissez « Toujours ».';
+  Alert.alert(
+    'Autoriser la localisation en arrière-plan ?',
+    `Pour recevoir les alertes à proximité même quand l’application est fermée, Moments Locaux a besoin de votre position en arrière-plan. ${instructions} Revenez ensuite activer cette option.`,
+    [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Ouvrir les réglages',
+        onPress: async () => {
+          try {
+            await Linking.openSettings();
+          } catch {
+            Alert.alert(
+              'Impossible d’ouvrir les réglages',
+              `Ouvrez les réglages du téléphone et sélectionnez Moments Locaux. ${instructions}`,
+            );
+          }
+        },
+      },
+    ],
+  );
+}
 
 export default function NotificationsSettingsScreen() {
   const userId = useAuthStore((state) => state.user?.id);
@@ -114,13 +140,9 @@ export default function NotificationsSettingsScreen() {
 
   const handleProximityLiveToggle = async (value: boolean) => {
     if (value) {
-      const granted = await requestProximityLocationPermissions();
+      const granted = await requestProximityLocationPermissions().catch(() => false);
       if (!granted) {
-        Toast.show({
-          type: 'error',
-          text1: 'Permission requise',
-          text2: 'Autorisez la localisation « Toujours » pour les alertes à proximité.',
-        });
+        showProximityPermissionDialog();
         return;
       }
       await persist({ notify_proximity_live: true });
