@@ -58,7 +58,6 @@ import { OnboardingPushPolicyStep } from '@/components/onboarding/OnboardingPush
 import { OnboardingMessagingStep } from '@/components/onboarding/OnboardingMessagingStep';
 import { OnboardingStepFrame } from '@/components/onboarding/OnboardingStepFrame';
 import { rememberAppFirstOpen } from '@/services/settings-tour-reminder.service';
-import { DISCOVERY_DEFAULT_RADIUS_KM } from '@/constants/filters';
 import { useDiscoveryFiltersStore } from '@/store';
 import { useSharedValue } from 'react-native-reanimated';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
@@ -455,15 +454,7 @@ export default function OnboardingScreen() {
       selectedAddress.city ||
       selectedAddress.label.split(',')[0]?.trim() ||
       selectedAddress.label;
-    useDiscoveryFiltersStore.getState().setPlace({
-      center: {
-        latitude: selectedAddress.latitude,
-        longitude: selectedAddress.longitude,
-      },
-      radiusKm: DISCOVERY_DEFAULT_RADIUS_KM,
-      label,
-      city: selectedAddress.city,
-    });
+    // The residence is a fallback, not an explicit search overriding GPS.
     useDiscoveryFiltersStore.getState().addPlaceHistory(label);
   };
 

@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { features } from '@/config/features';
 import { DISCOVERY_DEFAULT_RADIUS_KM, DISCOVERY_MIN_RADIUS_KM, HOME_NEARBY_MAX_RADIUS_KM } from '@/constants/filters';
+import { useGpsCity, useHomeResidence } from './useHomeLocality';
 import { useAuth, useLocation } from '@/hooks';
 import { AgendaService } from '@/services/agenda.service';
 import { EventsService } from '@/services/events.service';
@@ -34,7 +35,7 @@ import {
 import { eventMatchesDatePreset } from '@/utils/event-date-windows';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
 import { getBoundsFromRadiusKm } from '@/utils/search-helpers';
-import { nextTerritoryRadius, resolveTerritoryContext, type Notebook } from '@/utils/territory-activity';
+import { nextTerritoryRadius, resolveTerritoryContext, territoryZoneLabel, type Notebook } from '@/utils/territory-activity';
 import type { DatePreset } from '@/constants/filters';
 
 const HOME_POOL_LIMIT = 120;
@@ -55,11 +56,11 @@ const readSnapshot = (): Pool => {
 export function useHomeFeed(notebook?: Notebook | null) {
   const router = useRouter();
   const { profile } = useAuth();
-  const { currentLocation, isLoading: locationLoading, error: locationError, requestPermission, refreshLocation } = useLocation();
+  const { currentLocation: fix, permissionGranted, isLoading: locationLoading, error: locationError, requestPermission, refreshLocation } = useLocation();
+  const currentLocation = permissionGranted ? fix : null;
   const storedPlace = useDiscoveryFiltersStore(state => state.place);
   const place = notebook ?? storedPlace;
   const duration = useDiscoveryFiltersStore(state => state.content.duration);
-  const snapshot = useDiscoverySnapshotStore(state => state.home);
   const hydrated = useDiscoverySnapshotStore(state => state.hydrated);
   const taxonomy = useTaxonomyStore(state => state.categoriesMap);
   const [now, setNow] = useState(() => new Date());
@@ -85,18 +86,19 @@ export function useHomeFeed(notebook?: Notebook | null) {
   const defaultSlotChosen = useRef(false);
   const manualSlot = useRef(false);
 
-  // An explicit GPS request must not reuse the previous search while waiting for a fix.
-  const [gpsRequested, setGpsRequested] = useState(false);
-  const lastKnownCenter = gpsRequested ? null : snapshot?.center;
+  const profileCity = profile?.city?.trim() || '';
+  const residence = useHomeResidence(!place.center && !currentLocation && !locationLoading, userId, profileCity);
   const gpsLatitude = currentLocation?.coords.latitude;
   const gpsLongitude = currentLocation?.coords.longitude;
   const territory = useMemo(() => resolveTerritoryContext({
     manual: place.center ?? null,
     gps: gpsLatitude != null && gpsLongitude != null ? { latitude: gpsLatitude, longitude: gpsLongitude } : null,
-    lastKnown: lastKnownCenter ?? null,
+    residence,
     radiusKm: place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
-  }), [gpsLatitude, gpsLongitude, place.center, place.radiusKm, lastKnownCenter]);
+  }), [gpsLatitude, gpsLongitude, place.center, place.radiusKm, residence]);
   const browseCenter = territory.center;
+  const gpsCity = useGpsCity(territory.source === 'gps' ? browseCenter : null);
+  const zoneLabel = territoryZoneLabel(territory.source, place.label || storedPlace.city, gpsCity, profileCity);
   const baseRadius = Math.min(HOME_NEARBY_MAX_RADIUS_KM, territory.radiusKm);
   const baseKey = [userId, notebook ? 'book' : 'home', zoneKey(browseCenter, baseRadius)].join('|');
   const [expansion, setExpansion] = useState<{ key: string; radius: number }>();
@@ -108,15 +110,16 @@ export function useHomeFeed(notebook?: Notebook | null) {
     if (!pending) return;
     const filters = useDiscoveryFiltersStore.getState();
     if (filters.searchRevision === pending.revision && filters.place === pending.transferred) {
-      filters.setPlace(pending.original);
+      filters.setPlace({ label: undefined, city: undefined, postalCode: undefined, ...pending.original });
     }
     setExpansion(undefined);
   }, []));
   const rememberTransfer = useCallback(() => {
-    if (!expanded) return;
+    // A map handoff is not a manual choice of city on the Home screen.
+    if (!expanded && storedPlace.center && !notebook) return;
     const filters = useDiscoveryFiltersStore.getState();
     returnPlace.current = { original: storedPlace, transferred: filters.place, revision: filters.searchRevision };
-  }, [expanded, storedPlace]);
+  }, [expanded, notebook, storedPlace]);
   const browseRadiusKm = expanded ? expansion.radius : baseRadius;
   useEffect(() => { setExpansion(undefined); }, [baseKey, notebook]);
   const key = zoneKey(browseCenter, browseRadiusKm);
@@ -301,22 +304,23 @@ export function useHomeFeed(notebook?: Notebook | null) {
       };
     }
     const filters = useDiscoveryFiltersStore.getState();
-    const location = useLocationStore.getState().currentLocation;
+    const locationState = useLocationStore.getState();
+    const location = locationState.permissionGranted ? locationState.currentLocation : null;
     const gps = location
       ? { latitude: location.coords.latitude, longitude: location.coords.longitude }
       : null;
     const territoryNow = resolveTerritoryContext({
       manual: filters.place.center ?? null,
       gps,
-      lastKnown: lastKnownCenter ?? null,
+      residence,
       radiusKm: filters.place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
     });
     return {
-      center: territoryNow.center ?? browseCenter,
+      center: territoryNow.center,
       radiusKm: browseRadiusKm,
-      label: filters.place.label || 'Autour de moi',
+      label: territoryZoneLabel(territoryNow.source, filters.place.label || filters.place.city, gpsCity, profileCity),
     };
-  }, [browseCenter, browseRadiusKm, lastKnownCenter, notebook]);
+  }, [browseRadiusKm, gpsCity, profileCity, residence, notebook]);
   const publishHomeMapTransfer = useCallback((center: Center | null, radiusKm: number) => {
     useMapTransferStore.getState().setHomeTransfer(
       center
@@ -440,7 +444,7 @@ export function useHomeFeed(notebook?: Notebook | null) {
     restoreRadius: () => setExpansion(undefined),
     rankedEvents, slotCount, complete, hero, pulse, nextEvent, reasonFor, pendingHearts,
     poolLoading: poolLoading || !hydrated, poolError, poolEvents, refreshing, browseCenter, browseRadiusKm, locationLoading, locationError, requestPermission,
-    zoneLabel: place.label || (snapshot?.center && !currentLocation ? 'Dernière zone consultée' : 'Position actuelle'),
+    zoneLabel,
     canWiden: browseRadiusKm < HOME_NEARBY_MAX_RADIUS_KM,
     setBrowseRadius: (radiusKm: number) => useDiscoveryFiltersStore.getState().setRadiusKm(
       Math.min(HOME_NEARBY_MAX_RADIUS_KM, Math.max(DISCOVERY_MIN_RADIUS_KM, radiusKm)),
@@ -459,7 +463,6 @@ export function useHomeFeed(notebook?: Notebook | null) {
     openAgenda, toggleHeart, widen: () => useDiscoveryFiltersStore.getState().setRadiusKm(Math.min(browseRadiusKm + 20, HOME_NEARBY_MAX_RADIUS_KM)),
     showNextDays: () => { manualSlot.current = true; setSlot(nextHomeTimeSlot(slot) ?? 'tomorrow'); },
     refresh, openExactEvents, useMyPosition: () => {
-      setGpsRequested(true);
       useMapTransferStore.getState().clearHomeTransfer();
       useTerritoryPinStore.getState().clear();
       useDiscoveryFiltersStore.getState().resetPlaceToGps();

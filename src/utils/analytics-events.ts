@@ -156,7 +156,7 @@ export function sanitizeAnalyticsProps(
       return { module: moduleName, radius_bucket: radiusBucket };
     }
     case 'home_territory_changed': {
-      const sourceName = source.source === 'gps' || source.source === 'manual' || source.source === 'last_known'
+      const sourceName = source.source === 'gps' || source.source === 'manual' || source.source === 'profile'
         ? source.source
         : null;
       const radiusBucket = asInt(source.radius_bucket, 80);

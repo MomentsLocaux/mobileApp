@@ -193,12 +193,7 @@ export default function HomeScreen() {
     router.push(`/events/${memory.eventId}/album?${target}` as never);
   };
   const widerRadius = feed.wider?.radius;
-  const territoryLabel = !territoryEnabled || !feed.browseCenter
-    ? null
-    : feed.territorySource === 'manual'
-      ? feed.zoneLabel
-      : territory.overview?.dominantCity
-        || (feed.territorySource === 'last_known' ? 'Dernière zone consultée' : 'Autour de toi');
+  const territoryLabel = territoryEnabled && feed.browseCenter ? feed.zoneLabel : null;
 
   return (
     <View style={styles.container}>
@@ -257,7 +252,7 @@ export default function HomeScreen() {
                 radiusKm={feed.browseRadiusKm}
                 onRadius={setRadius}
                 onSearch={() => setMenu('choice')}
-                onUseMyPosition={!book && feed.territorySource === 'manual' ? () => {
+                onUseMyPosition={!book && (feed.territorySource === 'manual' || feed.territorySource === 'profile') ? () => {
                   feed.useMyPosition();
                   if (!feed.deviceLocated) void feed.requestPermission();
                 } : undefined}

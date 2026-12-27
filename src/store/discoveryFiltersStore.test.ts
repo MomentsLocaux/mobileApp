@@ -22,7 +22,7 @@ describe('discovery filter store', () => {
     assert.deepEqual(current.place, { center: null, radiusKm: 30 });
     assert.ok(current.searchRevision > previous.searchRevision);
     const zone = resolveTerritoryContext({
-      manual: current.place.center ?? null, gps, lastKnown: paris, radiusKm: current.place.radiusKm,
+      manual: current.place.center ?? null, gps, residence: paris, radiusKm: current.place.radiusKm,
     });
     assert.equal(zone.source, 'gps');
     assert.ok(zone.center);
