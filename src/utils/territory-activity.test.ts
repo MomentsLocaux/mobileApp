@@ -10,6 +10,7 @@ import {
   snapTerritoryCenter,
   territoryActivityLegend,
   territoryCellKey,
+  territoryZoneLabel,
 } from './territory-activity';
 
 test('the index matches the validated examples at 20 km', () => {
@@ -80,7 +81,7 @@ test('a small gps move stays in the same cell and a manual place wins', () => {
   const resolved = resolveTerritoryContext({
     manual: { latitude: 48.85, longitude: 2.35 },
     gps: { latitude: 45.76, longitude: 4.84 },
-    lastKnown: { latitude: 43.3, longitude: 5.37 },
+    residence: { latitude: 43.3, longitude: 5.37 },
     radiusKm: 20,
   });
   assert.equal(resolved.source, 'manual');
@@ -88,6 +89,25 @@ test('a small gps move stays in the same cell and a manual place wins', () => {
   assert.equal(nearestTerritoryRadius(22), 20);
   assert.equal(nextTerritoryRadius(20), 40);
   assert.equal(nextTerritoryRadius(80), null);
+});
+
+test('Home uses the selected place, GPS town, residence, then asks for a place', () => {
+  const manual = { latitude: 48.8566, longitude: 2.3522 };
+  const gps = { latitude: 49.35, longitude: 6.0 };
+  const residence = { latitude: 49.36, longitude: 6.16 };
+  const resolve = (choices: Parameters<typeof resolveTerritoryContext>[0]) => {
+    const { center, source } = resolveTerritoryContext(choices);
+    return { center, label: territoryZoneLabel(source, 'Paris', 'Fontoy', 'Thionville') };
+  };
+  assert.deepEqual(resolve({ manual, gps, residence }), { center: manual, label: 'Paris' });
+  assert.deepEqual(resolve({ manual: null, gps, residence }), { center: gps, label: 'Fontoy' });
+  assert.deepEqual(resolve({ manual: null, gps: null, residence }), { center: residence, label: 'Thionville' });
+  assert.deepEqual(resolve({ manual: null, gps: null, residence: null }), { center: null, label: 'Choisir un lieu' });
+});
+
+test('an unresolved GPS town never borrows a search or residence label', () => {
+  assert.equal(territoryZoneLabel('gps', 'Thionville', null, 'Fontoy'), 'Autour de toi');
+  assert.equal(territoryZoneLabel('gps', 'Thionville', ' Fontoy ', 'Fontoy'), 'Fontoy');
 });
 
 test('the visit banner keeps the threshold captured for the session', () => {

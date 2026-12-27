@@ -2,7 +2,7 @@ export const TERRITORY_CELL_DEGREES = 0.02;
 export const TERRITORY_RADII_KM = [5, 20, 40, 80] as const;
 export type TerritoryRadiusKm = (typeof TERRITORY_RADII_KM)[number];
 
-export type TerritorySource = 'manual' | 'gps' | 'last_known';
+export type TerritorySource = 'manual' | 'gps' | 'profile';
 
 export type TerritoryPoint = { latitude: number; longitude: number };
 export type Notebook = { center: TerritoryPoint; label: string; radiusKm: number; day: string };
@@ -99,10 +99,22 @@ export function nextTerritoryRadius(radiusKm: number): TerritoryRadiusKm | null 
   return TERRITORY_RADII_KM[index + 1] ?? null;
 }
 
+export function territoryZoneLabel(
+  source: TerritorySource | null,
+  manualLabel: string | undefined,
+  gpsCity: string | null,
+  profileCity: string,
+): string {
+  if (source === 'manual') return manualLabel?.trim() || 'Zone choisie';
+  if (source === 'gps') return gpsCity?.trim() || 'Autour de toi';
+  if (source === 'profile') return profileCity;
+  return 'Choisir un lieu';
+}
+
 export function resolveTerritoryContext(input: {
   manual: TerritoryPoint | null;
   gps: TerritoryPoint | null;
-  lastKnown: TerritoryPoint | null;
+  residence: TerritoryPoint | null;
   radiusKm?: number | null;
 }): {
   center: TerritoryPoint | null;
@@ -114,13 +126,13 @@ export function resolveTerritoryContext(input: {
   const radiusKm = Math.min(80, Math.max(5, input.radiusKm ?? 20));
   const manual = finitePoint(input.manual);
   const gps = finitePoint(input.gps);
-  const lastKnown = finitePoint(input.lastKnown);
+  const residence = finitePoint(input.residence);
   const chosen = manual
     ? { center: manual, source: 'manual' as const }
     : gps
       ? { center: gps, source: 'gps' as const }
-      : lastKnown
-        ? { center: lastKnown, source: 'last_known' as const }
+      : residence
+        ? { center: residence, source: 'profile' as const }
         : null;
   if (!chosen) {
     return { center: null, source: null, snapped: null, cellKey: null, radiusKm };
