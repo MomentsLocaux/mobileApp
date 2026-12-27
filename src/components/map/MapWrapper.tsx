@@ -67,7 +67,7 @@ export type MapWrapperHandle = {
     options?: { animationDuration?: number },
   ) => void;
   setShape: (fc: FeatureCollection) => void;
-  fitToCoordinates: (coordinates: { longitude: number; latitude: number }[], padding?: number | number[]) => void;
+  fitToCoordinates: (coordinates: { longitude: number; latitude: number }[], padding?: number | number[], animationDuration?: number) => void;
   fitToBounds: (
     bounds: { ne: [number, number]; sw: [number, number] },
     padding?: number | number[],
@@ -291,14 +291,14 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
         const nextShape = fc?.type === 'FeatureCollection' ? fc : EMPTY_FEATURE_COLLECTION;
         setEventsShape(nextShape);
       },
-      fitToCoordinates: (coords, padding = 40) => {
+      fitToCoordinates: (coords, padding = 40, animationDuration = MAP_CAMERA_ANIMATION_MS) => {
         if (!coords || coords.length === 0) return;
         if (coords.length === 1) {
           const c = coords[0];
           cameraRef.current?.setCamera({
             centerCoordinate: [c.longitude, c.latitude],
             zoomLevel: 12,
-            animationDuration: MAP_CAMERA_ANIMATION_MS,
+            animationDuration,
           });
           return;
         }
@@ -312,7 +312,7 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
           if (c.longitude < minLon) minLon = c.longitude;
           if (c.longitude > maxLon) maxLon = c.longitude;
         });
-        cameraRef.current?.fitBounds([maxLon, maxLat], [minLon, minLat], padding, MAP_CAMERA_ANIMATION_MS);
+        cameraRef.current?.fitBounds([maxLon, maxLat], [minLon, minLat], padding, animationDuration);
       },
       fitToBounds: (bounds, padding = 40, animationDuration = MAP_CAMERA_ANIMATION_MS) => {
         cameraRef.current?.fitBounds(

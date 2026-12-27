@@ -10,7 +10,7 @@ import { EventsService } from '@/services/events.service';
 import { PreferencesService } from '@/services/preferences.service';
 import { NotificationsService } from '@/services/notifications.service';
 import { AnalyticsService } from '@/services/analytics.service';
-import { useDiscoveryFiltersStore, useMapTransferStore } from '@/store';
+import { useDiscoveryFiltersStore, useLocationStore, useMapTransferStore } from '@/store';
 import { useTerritoryPinStore } from '@/store/territoryPinStore';
 import { useDiscoverySnapshotStore } from '@/store/discoverySnapshotStore';
 import { useEventPreviewStore } from '@/store/eventPreviewStore';
@@ -55,7 +55,7 @@ const readSnapshot = (): Pool => {
 export function useHomeFeed(notebook?: Notebook | null) {
   const router = useRouter();
   const { profile } = useAuth();
-  const { currentLocation, isLoading: locationLoading, error: locationError, requestPermission } = useLocation();
+  const { currentLocation, isLoading: locationLoading, error: locationError, requestPermission, refreshLocation } = useLocation();
   const storedPlace = useDiscoveryFiltersStore(state => state.place);
   const place = notebook ?? storedPlace;
   const duration = useDiscoveryFiltersStore(state => state.content.duration);
@@ -85,14 +85,17 @@ export function useHomeFeed(notebook?: Notebook | null) {
   const defaultSlotChosen = useRef(false);
   const manualSlot = useRef(false);
 
+  // An explicit GPS request must not reuse the previous search while waiting for a fix.
+  const [gpsRequested, setGpsRequested] = useState(false);
+  const lastKnownCenter = gpsRequested ? null : snapshot?.center;
   const gpsLatitude = currentLocation?.coords.latitude;
   const gpsLongitude = currentLocation?.coords.longitude;
   const territory = useMemo(() => resolveTerritoryContext({
     manual: place.center ?? null,
     gps: gpsLatitude != null && gpsLongitude != null ? { latitude: gpsLatitude, longitude: gpsLongitude } : null,
-    lastKnown: snapshot?.center ?? null,
+    lastKnown: lastKnownCenter ?? null,
     radiusKm: place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
-  }), [gpsLatitude, gpsLongitude, place.center, place.radiusKm, snapshot?.center]);
+  }), [gpsLatitude, gpsLongitude, place.center, place.radiusKm, lastKnownCenter]);
   const browseCenter = territory.center;
   const baseRadius = Math.min(HOME_NEARBY_MAX_RADIUS_KM, territory.radiusKm);
   const baseKey = [userId, notebook ? 'book' : 'home', zoneKey(browseCenter, baseRadius)].join('|');
@@ -289,28 +292,68 @@ export function useHomeFeed(notebook?: Notebook | null) {
     visible.forEach(event => prefetchEventMedia(event, { priority: 'visible' }));
   }, [rankedEvents, nextEvent]);
 
+  const readLiveHomeZone = useCallback(() => {
+    if (notebook) {
+      return {
+        center: notebook.center,
+        radiusKm: browseRadiusKm,
+        label: notebook.label || 'Autour de moi',
+      };
+    }
+    const filters = useDiscoveryFiltersStore.getState();
+    const location = useLocationStore.getState().currentLocation;
+    const gps = location
+      ? { latitude: location.coords.latitude, longitude: location.coords.longitude }
+      : null;
+    const territoryNow = resolveTerritoryContext({
+      manual: filters.place.center ?? null,
+      gps,
+      lastKnown: lastKnownCenter ?? null,
+      radiusKm: filters.place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
+    });
+    return {
+      center: territoryNow.center ?? browseCenter,
+      radiusKm: browseRadiusKm,
+      label: filters.place.label || 'Autour de moi',
+    };
+  }, [browseCenter, browseRadiusKm, lastKnownCenter, notebook]);
+  const publishHomeMapTransfer = useCallback((center: Center | null, radiusKm: number) => {
+    useMapTransferStore.getState().setHomeTransfer(
+      center
+        ? { latitude: center.latitude, longitude: center.longitude, radiusKm }
+        : null
+    );
+  }, []);
   const applySlotToMap = useCallback((target: HomeTimeSlot, options?: {
     placeCenter?: Center;
     label?: string;
   }) => {
     const temporal = previewDay ? filtersForCustomDateRange({ startDate: previewDay, endDate: previewDay }) : filtersForHomeTimeSlot(target);
-    const center = options?.placeCenter ?? browseCenter;
+    const live = readLiveHomeZone();
+    const center = options?.placeCenter ?? live.center;
     useDiscoveryFiltersStore.getState().applySearchCriteria({
       when: temporal.when, content: { ...EMPTY_CONTENT, duration },
-      place: { center, radiusKm: browseRadiusKm, label: options?.label || place.label || 'Autour de moi' },
+      place: { center, radiusKm: live.radiusKm, label: options?.label || live.label },
     }, { status: temporal.status, applied: true });
     rememberTransfer();
     // A Home search without explicit IDs is scoped to the requested circle.
     useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
-    useMapTransferStore.getState().setHomeTransfer();
+    publishHomeMapTransfer(center, live.radiusKm);
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
-  }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, rememberTransfer, router]);
+  }, [duration, previewDay, publishHomeMapTransfer, readLiveHomeZone, rememberTransfer, router]);
   const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
     if (!ids.length || !browseCenter) return;
+    const requestedPlace = useDiscoveryFiltersStore.getState().place;
     void EventsService.getEventsByIds(ids).then((events) => {
+      if (requestedPlace !== useDiscoveryFiltersStore.getState().place) return;
       const byId = new Map(events.filter(event => !event.cancelled_at && event.status === 'published').map((event) => [event.id, event]));
       const ordered = ids.map((id) => byId.get(id)).filter((event): event is NonNullable<typeof event> => Boolean(event));
       if (!ordered.length) {
+        Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
+        return;
+      }
+      const live = readLiveHomeZone();
+      if (!live.center) {
         Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
         return;
       }
@@ -318,23 +361,24 @@ export function useHomeFeed(notebook?: Notebook | null) {
       useDiscoveryFiltersStore.getState().applySearchCriteria({
         when: previewDay ? filtersForCustomDateRange({ startDate: previewDay, endDate: previewDay }).when : preset ? { preset } : {},
         content: { ...EMPTY_CONTENT, duration },
-        place: { center: browseCenter, radiusKm: browseRadiusKm, label: place.label || 'Autour de moi' },
+        place: { center: live.center, radiusKm: live.radiusKm, label: live.label },
       }, { status: 'all', applied: true });
       rememberTransfer();
       const revision = useDiscoveryFiltersStore.getState().searchRevision;
       useTerritoryPinStore.getState().arm(ordered.map((event) => event.id), revision);
-      useMapTransferStore.getState().setHomeTransfer();
+      publishHomeMapTransfer(live.center, live.radiusKm);
       router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
     }).catch(() => {
       Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
     });
-  }, [browseCenter, browseRadiusKm, duration, place.label, previewDay, rememberTransfer, router]);
+  }, [browseCenter, duration, previewDay, publishHomeMapTransfer, readLiveHomeZone, rememberTransfer, router]);
   const showSearchResults = useCallback(() => {
     // SearchBar has committed the filters. Discard any previous selection of pinned events.
-    useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
-    useMapTransferStore.getState().setHomeTransfer();
+    const committed = useDiscoveryFiltersStore.getState();
+    useTerritoryPinStore.getState().arm([], committed.searchRevision);
+    publishHomeMapTransfer(committed.place.center ?? null, committed.place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM);
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
-  }, [router]);
+  }, [publishHomeMapTransfer, router]);
   const openProposals = useCallback(() => {
     if (!userId) { setGuestGate('Créer vos propositions'); return; }
     router.push('/(tabs)/proposals' as never);
@@ -415,7 +459,11 @@ export function useHomeFeed(notebook?: Notebook | null) {
     openAgenda, toggleHeart, widen: () => useDiscoveryFiltersStore.getState().setRadiusKm(Math.min(browseRadiusKm + 20, HOME_NEARBY_MAX_RADIUS_KM)),
     showNextDays: () => { manualSlot.current = true; setSlot(nextHomeTimeSlot(slot) ?? 'tomorrow'); },
     refresh, openExactEvents, useMyPosition: () => {
-      useDiscoveryFiltersStore.getState().setPlace({ center: null, label: undefined, city: undefined, postalCode: undefined });
+      setGpsRequested(true);
+      useMapTransferStore.getState().clearHomeTransfer();
+      useTerritoryPinStore.getState().clear();
+      useDiscoveryFiltersStore.getState().resetPlaceToGps();
+      if (currentLocation) void refreshLocation();
     }, guestGateOpen: Boolean(guestGate), guestGateTitle: guestGate ?? '', closeGuestGate: () => setGuestGate(null), retry: () => void loadPool(true),
   };
 }

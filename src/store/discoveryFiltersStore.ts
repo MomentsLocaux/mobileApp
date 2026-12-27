@@ -13,6 +13,7 @@ import {
   type DiscoverySurface,
   type DiscoveryWhenFilter,
 } from '../utils/discovery-filters';
+import { hasSearchCriteria } from '../utils/search-helpers';
 import { normalizeDurationSelection } from '../utils/event-duration';
 
 /**
@@ -28,6 +29,7 @@ export interface DiscoveryFiltersState extends DiscoveryFilters {
   setWhen: (when: Partial<DiscoveryWhenFilter>) => void;
   clearWhen: () => void;
   setPlace: (place: Partial<DiscoveryPlaceFilter>) => void;
+  resetPlaceToGps: () => void;
   setRadiusKm: (radiusKm?: number) => void;
   setContent: (content: Partial<DiscoveryContentFilter>) => void;
   setSort: (surface: DiscoverySurface, sortBy: SortOption, sortOrder?: SortOrder) => void;
@@ -102,6 +104,15 @@ export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get)
   clearWhen: () => set({ when: {} }),
 
   setPlace: (place) => set((state) => ({ place: { ...state.place, ...place } })),
+
+  resetPlaceToGps: () => set((state) => {
+    const place = { center: null, radiusKm: state.place.radiusKm };
+    return {
+      place,
+      searchApplied: state.searchApplied && hasSearchCriteria({ place, when: state.when, content: state.content }),
+      searchRevision: state.searchRevision + 1,
+    };
+  }),
 
   setRadiusKm: (radiusKm) => set((state) => ({ place: { ...state.place, radiusKm } })),
 

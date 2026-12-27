@@ -14,6 +14,8 @@ import {
   shouldApplyWhenFilters,
   shouldApplyPendingHomeRecadrage,
   shouldUseMapLastVisitCamera,
+  discoveryPlaceCameraKey,
+  normalizeMapFocusParam,
   collectDiscoveryHandoffEventIds,
   resolveMapClientFilters,
   resolvePendingProgrammaticRefresh,
@@ -83,6 +85,36 @@ describe('map discovery contract', () => {
         focusedSearchRevision: 2,
       }),
       false
+    );
+    assert.equal(
+      shouldApplyPendingHomeRecadrage({
+        mapReady: true,
+        transferId: null,
+        appliedTransferId: 't1',
+        searchActive: true,
+        searchRevision: 2,
+        focusedSearchRevision: 2,
+        placeChanged: true,
+      }),
+      true
+    );
+  });
+
+  it('treats a blank Home focus param as absent and keys the applied place', () => {
+    assert.equal(normalizeMapFocusParam(''), undefined);
+    assert.equal(normalizeMapFocusParam('  '), undefined);
+    assert.equal(normalizeMapFocusParam(['']), undefined);
+    assert.equal(normalizeMapFocusParam('evt-1'), 'evt-1');
+    assert.equal(
+      discoveryPlaceCameraKey({
+        center: { latitude: 49.182, longitude: -0.370 },
+        radiusKm: 20,
+      }),
+      '49.18200:-0.37000:20'
+    );
+    assert.notEqual(
+      discoveryPlaceCameraKey({ center: { latitude: 49.18, longitude: -0.37 }, radiusKm: 20 }),
+      discoveryPlaceCameraKey({ center: null, radiusKm: 20 })
     );
   });
 

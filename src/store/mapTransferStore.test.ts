@@ -15,4 +15,18 @@ describe('home to map transfer store', () => {
     useMapTransferStore.getState().clearHomeTransfer();
     assert.equal(useMapTransferStore.getState().homeTransfer, null);
   });
+
+  it('keeps the Home circle so Map can recadre after a zone change', () => {
+    const transfer = useMapTransferStore.getState().setHomeTransfer({
+      latitude: 48.8566,
+      longitude: 2.3522,
+      radiusKm: 20,
+    });
+    assert.deepEqual(transfer.focus, {
+      latitude: 48.8566,
+      longitude: 2.3522,
+      radiusKm: 20,
+    });
+    assert.deepEqual(useMapTransferStore.getState().homeTransfer?.focus, transfer.focus);
+  });
 });

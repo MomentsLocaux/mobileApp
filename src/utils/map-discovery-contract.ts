@@ -113,7 +113,26 @@ export function collectDiscoveryHandoffEventIds(
   return ids;
 }
 
-/** Recadrage when Home published a new ping or a new applied search while Map was away. */
+/** Camera identity of the applied discovery place, used to detect a Home zone change. */
+export function discoveryPlaceCameraKey(place: DiscoveryPlaceFilter): string {
+  const latitude = place.center?.latitude;
+  const longitude = place.center?.longitude;
+  const latKey = typeof latitude === 'number' && Number.isFinite(latitude) ? latitude.toFixed(5) : '';
+  const lonKey = typeof longitude === 'number' && Number.isFinite(longitude) ? longitude.toFixed(5) : '';
+  return `${latKey}:${lonKey}:${place.radiusKm ?? ''}`;
+}
+
+/** Expo Router may keep a blank or array `focus` param after a Home handoff. */
+export function normalizeMapFocusParam(
+  focus: string | string[] | undefined
+): string | undefined {
+  const value = Array.isArray(focus) ? focus[0] : focus;
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** Recadrage when Home published a new ping, a new applied search, or a new zone. */
 export function shouldApplyPendingHomeRecadrage(options: {
   mapReady: boolean;
   transferId: string | null | undefined;
@@ -121,9 +140,11 @@ export function shouldApplyPendingHomeRecadrage(options: {
   searchActive: boolean;
   searchRevision: number;
   focusedSearchRevision: number | null;
+  placeChanged?: boolean;
 }): boolean {
   if (!options.mapReady) return false;
   if (options.transferId && options.transferId !== options.appliedTransferId) return true;
+  if (options.placeChanged) return true;
   if (options.searchActive && options.focusedSearchRevision !== options.searchRevision) {
     return true;
   }
