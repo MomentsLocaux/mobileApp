@@ -1,0 +1,163 @@
+<div id="ml-fontoy" class="viz-dotted-background">
+  <style>
+    #ml-fontoy{padding:18px 0;display:grid;justify-items:center}
+    #ml-fontoy .ml-home{--ink:#1a3329;--leaf:#7cb518;--paper:#f4fbf6;--r:24px;--g:12px;width:min(100%,390px);box-sizing:border-box;padding:21px 16px 18px;font:14px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.25px;color:var(--ink);background:var(--paper);border:1px solid #d5e8da;box-shadow:0 12px 30px #18352a12;border-radius:32px}
+    #ml-fontoy *{box-sizing:border-box}
+    #ml-fontoy .ml-home button{position:relative;display:block;font:inherit;color:inherit;text-align:left;overflow:hidden;padding:0;border:0;min-height:44px;background:transparent;width:100%;isolation:isolate}
+    #ml-fontoy .ml-home button:active{transform:scale(.985)}
+    #ml-fontoy .ml-home .ml-flex{display:flex;align-items:center;gap:8px}
+    #ml-fontoy .ml-header{justify-content:space-between;margin:0 3px 18px}
+    #ml-fontoy .ml-name{font-weight:750;font-size:23px;letter-spacing:-1px;line-height:1.28}
+    #ml-fontoy .ml-place{font-weight:550;color:#486655;margin-top:5px;font-size:13px}
+    #ml-fontoy .ml-place svg{width:15px;height:15px}
+    #ml-fontoy .ml-avatar{display:grid;place-items:center;background:#d4ebd8;border-radius:50%;width:43px;height:43px;font-weight:700}
+    #ml-fontoy .ml-deck{display:grid;gap:var(--g);grid-template-columns:repeat(2,minmax(0,1fr))}
+    #ml-fontoy .ml-deck button{border-radius:var(--r)}
+    #ml-fontoy .ml-deck .ml-tile{padding:16px 14px 61px;align-self:stretch}
+    #ml-fontoy .ml-deck .ml-day{background:linear-gradient(160deg,#d2eee2 10%,#f8f6cd 85%)}
+    #ml-fontoy .ml-deck .ml-free{background:linear-gradient(165deg,#e1f4ad,#cbedac)}
+    #ml-fontoy .ml-number{display:block;font-size:41px;letter-spacing:-2px;line-height:1.1;font-weight:750}
+    #ml-fontoy .ml-caption{font-size:13px;display:block;font-weight:650;margin-top:3px}
+    #ml-fontoy .ml-art{position:absolute;bottom:0;left:0;width:100%;z-index:-1}
+    #ml-fontoy .ml-go{position:absolute;right:13px;top:14px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#ffffff91}
+    #ml-fontoy .ml-go svg{width:15px;height:15px}
+    #ml-fontoy .ml-wide{grid-column:1/-1}
+    #ml-fontoy .ml-deck .ml-news{background:#1d4437;color:#f4fbf6;padding:17px 72px 17px 18px}
+    #ml-fontoy .ml-news b{color:#d8f694;font-size:17px;display:block;letter-spacing:-.5px}
+    #ml-fontoy small{font-size:12px;line-height:1.45;display:block;margin-top:3px}
+    #ml-fontoy .ml-news svg{position:absolute;right:0;top:0;height:100%;width:75px}
+    #ml-fontoy .ml-deck .ml-next{display:flex;align-items:center;gap:14px;padding:4px 0;border-radius:0}
+    #ml-fontoy .ml-next svg{flex:none;width:26%;border-radius:17px}
+    #ml-fontoy .ml-kicker{display:block;font-size:11px;letter-spacing:.7px;font-weight:750;color:#47703a;margin-bottom:4px;text-transform:uppercase}
+    #ml-fontoy .ml-what{font-size:17px;letter-spacing:-.5px;font-weight:750;line-height:1.3}
+    #ml-fontoy .ml-deck .ml-gem{background:#f8edc7;padding:18px 16px 18px 90px}
+    #ml-fontoy .ml-gem svg{position:absolute;top:50%;transform:translateY(-50%);left:6px;width:78px}
+    #ml-fontoy .ml-deck .ml-panel{background:#e5f3e7;padding:16px;border-radius:var(--r)}
+    #ml-fontoy .ml-panel[hidden]{display:none}
+    #ml-fontoy .ml-panel button{font-weight:650;text-align:center;background:#cbe9be;border-radius:16px;margin-top:9px}
+    #ml-fontoy .ml-panel div{margin-top:5px;line-height:1.7}
+    @media(max-width:350px){#ml-fontoy .ml-home{padding:18px 12px}#ml-fontoy .ml-caption{font-size:12px}#ml-fontoy .ml-deck .ml-tile{padding-left:12px;padding-right:8px}}
+  </style>
+  <div class="ml-home" lang="fr" aria-label="Accueil illustré de Fontoy">
+    <div class="ml-header ml-flex">
+      <div>
+        <div class="ml-name">Bonjour Romain</div>
+        <div class="ml-flex ml-place"><i data-lucide="map-pin" aria-hidden="true"></i>Fontoy · 20 km</div>
+      </div>
+      <div class="ml-avatar">R</div>
+    </div>
+    <div class="ml-deck">
+      <button class="ml-tile ml-day" data-detail="today">
+        <span class="ml-number">24</span><span class="ml-caption">Sorties du jour</span>
+        <span class="ml-go"><i data-lucide="arrow-up-right" aria-hidden="true"></i></span>
+        <svg class="ml-art" viewBox="0 0 180 72" aria-hidden="true">
+          <circle cx="128" cy="27" r="20" fill="#ffca64"/>
+          <path d="M0 39Q38 16 81 37T180 22V72H0" fill="#8ecba6"/>
+          <path d="M0 51Q31 34 85 48T180 38V72H0" fill="#549979"/>
+          <path fill="#fff5d5" d="M46 57V40H66V57M70 56V31H80V56M79 56V41H99V56M23 56V44H37V56"/>
+          <path fill="#345849" d="M43 40L55 32L69 40M68 31L75 11L82 31M79 41V35H94L102 41M20 44L30 37L40 44M74 34H76V39H74M54 43H58V48H54M87 44H91V50H87"/>
+          <path d="M0 48Q40 61 85 52T180 57V72H0" fill="#27674f"/>
+          <path d="M91 53Q124 56 93 62T98 72H113Q85 66 109 62T91 53" fill="#e1edaf"/>
+          <path fill="#174836" d="M2 57L13 19L25 57M122 53L131 25L140 53M134 56L148 16L161 56M151 62L170 21L186 62"/>
+          <path d="M91 12q4 -3 8 1q2 -4 7 -4m-71 9q4 -3 7 0q1 -3 5 -4" stroke="#31594e" fill="none" stroke-linecap="round" stroke-width="1.5"/>
+        </svg>
+      </button>
+      <button class="ml-tile ml-free" data-detail="free">
+        <span class="ml-number">8</span><span class="ml-caption">Gratuites</span>
+        <span class="ml-go"><i data-lucide="arrow-up-right" aria-hidden="true"></i></span>
+        <svg class="ml-art" viewBox="0 0 180 72" aria-hidden="true">
+          <path d="M0 46Q39 25 86 55Q132 36 180 23V72H0" fill="#a2d371"/>
+          <path d="M0 72V53Q56 67 110 49T180 45V72" fill="#6ba73f"/>
+          <g fill="#23634a"><path d="M52 75Q46 41 13 36Q18 73 52 75M59 73Q61 38 101 34Q90 73 59 73M132 78Q122 40 77 48Q90 74 132 78M135 77Q147 39 180 40V72M138 70Q174 42 160 4Q132 27 138 70"/></g>
+          <path d="M58 77L48 25M131 76L120 17M91 74L103 43" stroke="#194735" stroke-width="3"/>
+          <g id="ml-flower" transform="translate(48 25)" fill="#fffdf0">
+            <ellipse rx="6" ry="17"/><ellipse rx="6" ry="17" transform="rotate(60)"/><ellipse rx="6" ry="17" transform="rotate(120)"/><circle r="6" fill="#ffbf3d"/>
+          </g>
+          <use href="#ml-flower" transform="translate(82 -3) scale(.8)"/>
+          <use href="#ml-flower" transform="translate(76 29) scale(.56)"/>
+          <path d="M0 67Q46 57 70 72H0M132 72Q165 49 184 56V72" fill="#194735"/>
+        </svg>
+      </button>
+      <button class="ml-wide ml-news" data-detail="news">
+        <b>6 nouvelles sorties</b><small>Depuis ta dernière visite</small>
+        <svg viewBox="0 0 82 78" aria-hidden="true">
+          <g fill="none" stroke="#528875"><circle cx="65" cy="66" r="58"/><circle cx="65" cy="66" r="44"/><circle cx="65" cy="66" r="30"/></g>
+          <path d="M34 12Q37 33 55 35Q37 38 34 59Q31 38 13 35Q31 32 34 12" fill="#d4f384"/>
+          <path d="M61 7Q63 17 71 18Q63 19 61 29Q59 19 51 18Q59 17 61 7" fill="#fff7c0"/>
+          <circle cx="59" cy="51" r="3" fill="#9ddb99"/>
+        </svg>
+      </button>
+      <button class="ml-wide ml-next" data-detail="next">
+        <svg viewBox="0 0 90 96" aria-hidden="true">
+          <defs><linearGradient id="ml-dusk" x2="0" y2="1"><stop stop-color="#474361"/><stop offset="1" stop-color="#fc9679"/></linearGradient></defs>
+          <rect width="90" height="96" fill="url(#ml-dusk)"/>
+          <circle cx="65" cy="27" r="15" fill="#ffdf91"/>
+          <path fill="#263e3a" d="M0 63L9 20L19 63L24 40L32 75H63L74 43L80 57L87 29L93 59V96H0"/>
+          <path d="M13 68L45 37L77 68V82H13" fill="#ffc388"/>
+          <path d="M13 68L45 37L29 68V82H13M45 37L77 68V82H61V68M35 82L45 49L55 82" fill="#ce5949"/>
+          <path d="M45 37V22L57 25L45 30" fill="#ffe89e" stroke="#ffe89e"/>
+          <path d="M0 9Q46 31 90 8" stroke="#273d37" fill="none"/>
+          <path stroke="#fff4b1" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 11" fill="none" d="M1 12Q46 34 91 11"/>
+          <path fill="#153d32" d="M0 76Q34 90 90 73V96H0"/>
+        </svg>
+        <span><span class="ml-kicker">Ma prochaine sortie</span><span class="ml-what">Jazz sous les arbres</span><small>Ce soir à 19 h 30 · Hayange</small></span>
+      </button>
+      <button class="ml-wide ml-gem" data-detail="gem">
+        <svg viewBox="0 0 78 78" aria-hidden="true">
+          <g transform="rotate(-9 39 39)">
+            <rect x="17" y="33" width="44" height="32" rx="5" fill="#447958"/>
+            <rect x="13" y="26" width="52" height="12" rx="4" fill="#72ae64"/>
+            <path d="M39 26Q12 17 25 11Q34 8 39 26Q43 8 55 12Q63 21 39 26" fill="none" stroke="#dd9c32" stroke-width="5"/>
+            <path d="M34 26H44V65H34Z" fill="#ffcf63"/>
+          </g>
+          <path d="M66 4L68 11L75 13L68 15L66 22L64 15L57 13L64 11M11 45L13 51L19 53L13 55L11 61L9 55L3 53L9 51" fill="#cf8824"/>
+        </svg>
+        <span class="ml-what">La pépite du jour</span><small>Révèle une idée à 4 km →</small>
+      </button>
+      <div class="ml-wide ml-panel" aria-live="polite" hidden>
+        <b></b><div></div><button>Fermer</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (()=>{
+      const root=document.getElementById('ml-fontoy');
+      const home=root.querySelector('.ml-home');
+      const panel=root.querySelector('.ml-panel');
+      const details={
+        today:['Sorties du jour · aperçu','Marché des artisans · 10 h / Balade des sources · 15 h / Jazz sous les arbres · 19 h 30'],
+        free:['Gratuites · aperçu','Marché des artisans · Fontoy / Balade des sources · Algrange'],
+        news:['Depuis ta visite · aperçu','Cinéma de plein air · vendredi / Atelier céramique · samedi'],
+        next:['Jazz sous les arbres','Parc du château · Hayange / 19 h 30 – 22 h · Entrée libre'],
+        gem:['Ta pépite du jour','Atelier gravure sur bois / 16 h · À 4 km de Fontoy']
+      };
+      function show(id){
+        const data=details[id];
+        panel.hidden=!data;
+        home.querySelectorAll('[data-detail]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.detail===id)));
+        if(!data)return;
+        panel.querySelector('b').textContent=data[0];
+        panel.querySelector('div').replaceChildren(...data[1].split(' / ').map(t=>{const el=document.createElement('div');el.textContent=t;return el}));
+        const origin=home.querySelector('[data-detail="'+id+'"]');
+        const anchor=origin.classList.contains('ml-tile')?home.querySelector('.ml-free'):origin;
+        anchor.after(panel);
+      }
+      function select(detail){
+        show(detail);
+        window.openai?.setWidgetState?.({modelContent:null,privateContent:{detail}})?.catch(()=>{});
+      }
+      home.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>select(b.getAttribute('aria-expanded')==='true'?null:b.dataset.detail));
+      panel.querySelector('button').onclick=()=>select(null);
+      const restore=s=>show(Object.hasOwn(details,s?.privateContent?.detail)?s.privateContent.detail:null);
+      restore(window.openai?.widgetState);
+      window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
+      if(globalThis.Tweak){
+        const prefs={radius:24,gap:12};
+        const render=()=>{home.style.setProperty('--r',prefs.radius+'px');home.style.setProperty('--g',prefs.gap+'px')};
+        const tweak=new Tweak({container:home,onChange:render});
+        tweak.addSlider(prefs,'radius',{label:'Arrondi',min:12,max:34,unit:'px'});
+        tweak.addSlider(prefs,'gap',{label:'Espacement',min:8,max:20,unit:'px'});
+      }
+    })()
+  </script>
+</div>

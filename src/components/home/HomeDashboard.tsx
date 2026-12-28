@@ -11,7 +11,7 @@ import {
   type LayoutRectangle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, typography } from '@/constants/theme';
 import {
   allWidgets,
@@ -72,7 +72,30 @@ function Action({ label, text, press }: { label: string; text: string; press: ()
 }
 
 type Drag = { index: number; delta: number; target: number };
-function Editor({ order, slots, save, close }: Props & { close: () => void }) {
+type EditorProps = Props & { close: () => void };
+
+function Editor(props: EditorProps) {
+  // A native modal has its own window. Seed it from the screen until its first layout.
+  const screen = useSafeAreaInsets();
+  return (
+    <Modal
+      visible
+      presentationStyle="fullScreen"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={props.close}
+    >
+      <SafeAreaProvider>
+        <GestureHandlerRootView style={styles.root}>
+          <EditorContent {...props} screenTop={screen.top} />
+        </GestureHandlerRootView>
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+function EditorContent({ order, slots, save, close, screenTop }: EditorProps & { screenTop: number }) {
+  const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(order);
   const [drag, setDrag] = useState<Drag>();
   const scroll = useRef<ScrollView>(null);
@@ -135,128 +158,149 @@ function Editor({ order, slots, save, close }: Props & { close: () => void }) {
       });
 
   return (
-    <Modal visible onRequestClose={close}>
-      <GestureHandlerRootView style={styles.root}>
-        <SafeAreaView style={styles.root}>
-          <View style={styles.row}>
-            <Action label="Annuler" text="Annuler" press={close} />
-            <Action
-              label="Enregistrer"
-              text="Enregistrer"
-              press={() => {
-                save(draft);
-                close();
-              }}
-            />
-          </View>
-          <ScrollView
-            ref={scroll}
-            scrollEnabled={!drag}
-            scrollEventThrottle={16}
-            onScroll={(e) => {
-              offset.current = e.nativeEvent.contentOffset.y;
-            }}
-            onLayout={(event) =>
-              event.currentTarget.measureInWindow((_, y, __, height) => {
-                bounds.current.top = y;
-                bounds.current.height = height;
-              })
-            }
-            onContentSizeChange={(_, height) => {
-              bounds.current.content = height;
-            }}
-            contentContainerStyle={styles.body}
-          >
-            <Text style={styles.title} accessibilityRole="header">
-              Mon accueil · {draft.length}/{maxWidgets}
-            </Text>
-            <Text style={styles.text}>Maintiens une ligne puis fais-la glisser, ou utilise les flèches.</Text>
-            {draft.map((id, i) => {
-              const name = widgetNames[id];
-              return (
-                <GestureDetector key={id} gesture={gesture(i)}>
-                  <View
-                    collapsable={false}
-                    onLayout={(e) => {
-                      boxes.current[id] = e.nativeEvent.layout;
-                    }}
-                    style={[
-                      styles.row,
-                      drag?.target === i && styles.target,
-                      drag?.index === i && {
-                        zIndex: 2,
-                        elevation: 5,
-                        transform: [{ translateY: drag.delta }],
-                      },
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.label}>{name}</Text>
-                      {!slots[id] && <Text style={styles.text}>En attente de contenu</Text>}
-                    </View>
-                    {i > 0 && (
-                      <Action
-                        label={'Monter ' + name}
-                        text="↑"
-                        press={() => setDraft(moveWidget(draft, i, i - 1))}
-                      />
-                    )}
-                    {i < draft.length - 1 && (
-                      <Action
-                        label={'Descendre ' + name}
-                        text="↓"
-                        press={() => setDraft(moveWidget(draft, i, i + 1))}
-                      />
-                    )}
-                    {draft.length > 1 && (
-                      <Action
-                        label={'Retirer ' + name}
-                        text="−"
-                        press={() => setDraft(draft.filter((x) => x !== id))}
-                      />
-                    )}
-                  </View>
-                </GestureDetector>
-              );
-            })}
-            <Text style={styles.title}>Ajouter un widget</Text>
-            {draft.length === maxWidgets ? (
-              <Text style={styles.text}>Retire un widget pour en ajouter un autre.</Text>
-            ) : (
-              allWidgets
-                .filter((id) => !draft.includes(id))
-                .map((id) => (
+    <View
+      style={[
+        styles.root,
+        {
+          paddingTop: Math.max(insets.top, screenTop) + spacing.sm,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
+      <View style={styles.toolbar}>
+        <Action label="Annuler" text="Annuler" press={close} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            save(draft);
+            close();
+          }}
+          style={({ pressed }) => [styles.button, styles.save, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.saveLabel}>Enregistrer</Text>
+        </Pressable>
+      </View>
+      <ScrollView
+        ref={scroll}
+        scrollEnabled={!drag}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          offset.current = e.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(event) =>
+          event.currentTarget.measureInWindow((_, y, __, height) => {
+            bounds.current.top = y;
+            bounds.current.height = height;
+          })
+        }
+        onContentSizeChange={(_, height) => {
+          bounds.current.content = height;
+        }}
+        contentContainerStyle={styles.body}
+      >
+        <Text style={styles.title} accessibilityRole="header">
+          Mon accueil · {draft.length}/{maxWidgets}
+        </Text>
+        <Text style={styles.text}>Maintiens une ligne puis fais-la glisser, ou utilise les flèches.</Text>
+        {draft.map((id, i) => {
+          const name = widgetNames[id];
+          return (
+            <GestureDetector key={id} gesture={gesture(i)}>
+              <View
+                collapsable={false}
+                onLayout={(e) => {
+                  boxes.current[id] = e.nativeEvent.layout;
+                }}
+                style={[
+                  styles.row,
+                  drag?.target === i && styles.target,
+                  drag?.index === i && {
+                    zIndex: 2,
+                    elevation: 5,
+                    transform: [{ translateY: drag.delta }],
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>{name}</Text>
+                  {!slots[id] && <Text style={styles.text}>En attente de contenu</Text>}
+                </View>
+                {i > 0 && (
                   <Action
-                    key={id}
-                    label={'Ajouter ' + widgetNames[id]}
-                    text={'+  ' + widgetNames[id]}
-                    press={() => setDraft([...draft, id])}
+                    label={'Monter ' + name}
+                    text="↑"
+                    press={() => setDraft(moveWidget(draft, i, i - 1))}
                   />
-                ))
-            )}
-            <Action
-              label="Rétablir la disposition"
-              text="Rétablir la disposition"
-              press={() =>
-                Alert.alert(
-                  'Rétablir les cinq widgets de départ ?',
-                  'Tu pourras encore annuler avant d’enregistrer.',
-                  [
-                    { text: 'Annuler', style: 'cancel' },
-                    { text: 'Rétablir', onPress: () => setDraft(defaultWidgets) },
-                  ],
-                )
-              }
-            />
-          </ScrollView>
-        </SafeAreaView>
-      </GestureHandlerRootView>
-    </Modal>
+                )}
+                {i < draft.length - 1 && (
+                  <Action
+                    label={'Descendre ' + name}
+                    text="↓"
+                    press={() => setDraft(moveWidget(draft, i, i + 1))}
+                  />
+                )}
+                {draft.length > 1 && (
+                  <Action
+                    label={'Retirer ' + name}
+                    text="−"
+                    press={() => setDraft(draft.filter((x) => x !== id))}
+                  />
+                )}
+              </View>
+            </GestureDetector>
+          );
+        })}
+        <Text style={styles.title}>Ajouter un widget</Text>
+        {draft.length === maxWidgets ? (
+          <Text style={styles.text}>Retire un widget pour en ajouter un autre.</Text>
+        ) : (
+          allWidgets
+            .filter((id) => !draft.includes(id))
+            .map((id) => (
+              <Action
+                key={id}
+                label={'Ajouter ' + widgetNames[id]}
+                text={'+  ' + widgetNames[id]}
+                press={() => setDraft([...draft, id])}
+              />
+            ))
+        )}
+        <Action
+          label="Rétablir la disposition"
+          text="Rétablir la disposition"
+          press={() =>
+            Alert.alert(
+              'Rétablir les cinq widgets de départ ?',
+              'Tu pourras encore annuler avant d’enregistrer.',
+              [
+                { text: 'Annuler', style: 'cancel' },
+                { text: 'Rétablir', onPress: () => setDraft(defaultWidgets) },
+              ],
+            )
+          }
+        />
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.brand.page },
+  toolbar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.brand.line,
+  },
+  save: { borderRadius: 24, backgroundColor: colors.brand.secondary, paddingHorizontal: spacing.md },
+  saveLabel: { ...typography.subtitle, color: colors.brand.onAccent },
   body: { padding: spacing.md, gap: spacing.sm },
   tiles: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.l },
   tile: {

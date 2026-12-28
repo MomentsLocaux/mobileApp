@@ -1,13 +1,13 @@
 import React from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MapDiscoveryEventCard, type MapDiscoveryEventCardProps } from './MapDiscoveryEventCard';
+import { DiscoveryEventCard, type DiscoveryEventCardProps } from './DiscoveryEventCard';
 import { colors, spacing, typography } from '@/constants/theme';
 import { getDistanceText } from '@/utils/sort-events';
 import { sharePublishedEvent } from '@/utils/event-share';
 import type { EventWithCreator } from '@/types/database';
 import { BrandLogoSpinner } from '@/components/ui/BrandLogoSpinner';
 
-type Props = Pick<MapDiscoveryEventCardProps, 'onOpen' | 'onToggleHeart'> & {
+type Props = Pick<DiscoveryEventCardProps, 'onOpen' | 'onToggleHeart'> & {
   events: EventWithCreator[];
   center: Parameters<typeof getDistanceText>[2];
   liked: (id: string) => boolean;
@@ -48,8 +48,9 @@ export function DiscoveryList({
         key={revision}
         data={events}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingBottom: inset, gap: spacing.sm }}
-        initialNumToRender={6}
+        contentContainerStyle={{ paddingBottom: inset, gap: spacing.lg }}
+        initialNumToRender={4}
+        windowSize={5}
         ListEmptyComponent={
           loading ? (
             <BrandLogoSpinner size={48} accessibilityLabel="Recherche en cours" />
@@ -62,7 +63,7 @@ export function DiscoveryList({
           const lat = point?.[1] ?? item.latitude;
           const lon = point?.[0] ?? item.longitude;
           return (
-            <MapDiscoveryEventCard
+            <DiscoveryEventCard
               {...actions}
               event={item}
               liked={liked(item.id)}
