@@ -8,6 +8,7 @@ import { getEventCardDateStamp } from '@/utils/event-card-meta';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
 import { sharePublishedEvent } from '@/utils/event-share';
 import { HomeEventCard } from './HomeEventCard';
+import { usePressUnlessMoved } from '@/hooks/usePressUnlessMoved';
 
 type Props = React.ComponentProps<typeof HomeEventCard> & { featured: boolean };
 
@@ -15,6 +16,7 @@ export function RadarEventCard({ featured, ...props }: Props) {
   const { event, reason, distanceLabel, hearted, pending, onPress, onToggleHeart } = props;
   const cover = getEventImageUrls(event)[0];
   const [failed, setFailed] = useState<string | null>(null);
+  const openPress = usePressUnlessMoved(onPress);
   if (!cover || failed === cover) return <HomeEventCard {...props} />;
 
   const stamp = getEventCardDateStamp(event);
@@ -28,7 +30,7 @@ export function RadarEventCard({ featured, ...props }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.photo}>
-        <Pressable accessible={false} onPress={onPress} style={StyleSheet.absoluteFill}>
+        <Pressable accessible={false} onPress={openPress.onPress} onPressIn={openPress.onPressIn} onTouchMove={openPress.onTouchMove} style={StyleSheet.absoluteFill}>
           <EventCoverImage uri={cover} recyclingKey={`${event.id}:${cover}`} variant="list"
             style={StyleSheet.absoluteFill} onError={() => setFailed(cover)} />
         </Pressable>
@@ -43,7 +45,7 @@ export function RadarEventCard({ featured, ...props }: Props) {
       </View>
       <Pressable accessibilityRole="button"
         accessibilityLabel={[badge, event.title, location, when].filter(Boolean).join('. ')}
-        onPress={onPress} onPressIn={() => prefetchEventMedia(event, { priority: 'visible' })}
+        onPress={openPress.onPress} onPressIn={(press) => { openPress.onPressIn(press); prefetchEventMedia(event, { priority: 'visible' }); }} onTouchMove={openPress.onTouchMove}
         style={styles.copy}>
         <Text style={styles.title} numberOfLines={2}>{event.title}</Text>
         {location ? <Text style={styles.meta} numberOfLines={1}>{location}</Text> : null}

@@ -88,6 +88,7 @@
     "src/utils/query-timeout.test.ts",
     "src/utils/search-temporal-choice.test.ts",
     "src/utils/search-date-horizon.test.ts",
+    "src/utils/press-after-move.test.ts",
     "src/utils/search-place-anchor.test.ts",
     "src/utils/date-range-selection.test.ts",
     "src/utils/brand-icon-artwork.test.ts",

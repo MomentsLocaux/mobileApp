@@ -6,6 +6,7 @@ import type { EventCardStats } from '@/services/event-card-stats.service';
 import { colors, spacing, typography } from '@/constants/theme';
 import { LUMIA_AVATAR_LOCAL } from '@/constants/lumia';
 import { MapDiscoveryEventCard } from './MapDiscoveryEventCard';
+import { CarouselPressLock, useHorizontalCarouselPressLock } from '@/hooks/usePressUnlessMoved';
 
 type Props = {
   spotlight: EventWithCreator[];
@@ -31,6 +32,7 @@ export function MapDiscoveryHeader({
 }: Props) {
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(320, Math.max(240, width - 72));
+  const carouselLock = useHorizontalCarouselPressLock();
   const sorts: { label: string; key: SortOption; order?: SortOrder; disabled?: boolean }[] = [
     { label: 'Tous', key: 'triage' },
     { label: 'Nouveautés', key: 'created', order: 'desc' },
@@ -43,13 +45,15 @@ export function MapDiscoveryHeader({
           <View style={styles.headingLabel}><Image source={LUMIA_AVATAR_LOCAL} style={styles.lumia} accessibilityIgnoresInvertColors /><Text accessibilityRole="header" style={styles.title}>Les recos de Lumia</Text></View>
           <Pressable accessibilityRole="button" accessibilityLabel="Voir tous les événements" onPress={onShowAll} style={styles.seeAll}><Text style={styles.link}>Voir tout</Text></Pressable>
         </View>
-        <ScrollView horizontal nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} accessibilityLabel="Les recos de Lumia">
-          {spotlight.map((event) => (
-            <View key={event.id} style={{ width: cardWidth }}>
-              <MapDiscoveryEventCard event={event} variant="feed" carousel stats={stats[event.id]} liked={Boolean(isHearted?.(event.id))} pending={pendingIds.has(event.id)} onOpen={onOpen} onToggleHeart={onToggleHeart} onShare={onShare} distance={distanceFor(event)} />
-            </View>
-          ))}
-        </ScrollView>
+        <CarouselPressLock lockedRef={carouselLock.lockedRef}>
+          <ScrollView horizontal nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} accessibilityLabel="Les recos de Lumia" {...carouselLock.handlers}>
+            {spotlight.map((event) => (
+              <View key={event.id} style={{ width: cardWidth }}>
+                <MapDiscoveryEventCard event={event} variant="feed" carousel stats={stats[event.id]} liked={Boolean(isHearted?.(event.id))} pending={pendingIds.has(event.id)} onOpen={onOpen} onToggleHeart={onToggleHeart} onShare={onShare} distance={distanceFor(event)} />
+              </View>
+            ))}
+          </ScrollView>
+        </CarouselPressLock>
       </> : null}
       <View style={styles.results} onLayout={(event) => onResultsLayout(event.nativeEvent.layout.y)}>
         <View style={styles.resultsHeading}><Text accessibilityRole="header" style={styles.title}>Tous les événements</Text><Text style={styles.count}>{total} résultat{total > 1 ? 's' : ''}</Text></View>

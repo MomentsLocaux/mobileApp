@@ -20,6 +20,8 @@ import { useReduceMotion } from '@/hooks/useReduceMotion';
 import type { MapCardSwipeDirection } from '@/utils/map-card-neighbor';
 import { sharePublishedEvent } from '@/utils/event-share';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
+import { CarouselPressLock } from '@/hooks/usePressUnlessMoved';
+import { PRESS_MOVE_SLOP_PX } from '@/utils/press-after-move';
 
 /** How much of the neighbor card stays inside the screen, measured from the screen edge. */
 const EDGE_PEEK = 20;
@@ -169,6 +171,8 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
   const commitNeighborRef = useRef(onCommitNeighbor);
   const reduceMotionRef = useRef(reduceMotion);
   const onCloseRef = useRef(onClose);
+  const swipeLockRef = useRef(false);
+  const unlockSwipeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   prepareNeighborRef.current = onPrepareNeighbor;
   commitNeighborRef.current = onCommitNeighbor;
   reduceMotionRef.current = reduceMotion;
@@ -220,6 +224,25 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
     switching.value = 0;
   }, [dragX, dragY, event.id, switching]);
 
+  const markSwipe = useCallback(() => {
+    if (unlockSwipeTimer.current) {
+      clearTimeout(unlockSwipeTimer.current);
+      unlockSwipeTimer.current = null;
+    }
+    swipeLockRef.current = true;
+  }, []);
+  const releaseSwipeLock = useCallback(() => {
+    if (unlockSwipeTimer.current) clearTimeout(unlockSwipeTimer.current);
+    unlockSwipeTimer.current = setTimeout(() => {
+      swipeLockRef.current = false;
+      unlockSwipeTimer.current = null;
+    }, 80);
+  }, []);
+  const openUnlessSwiped = useCallback(() => {
+    if (swipeLockRef.current) return;
+    onPress();
+  }, [onPress]);
+
   const pan = useMemo(() => {
     const vertical = Gesture.Pan()
       .activeOffsetY(12)
@@ -227,6 +250,9 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
       .onUpdate((gesture) => {
         if (switching.value === 1) return;
         dragY.value = Math.max(0, gesture.translationY);
+        if (Math.abs(gesture.translationY) > PRESS_MOVE_SLOP_PX) {
+          runOnJS(markSwipe)();
+        }
       })
       .onEnd((gesture) => {
         if (switching.value === 1) return;
@@ -234,9 +260,11 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
           // Keep the card where the finger released. Resetting dragY
           // snaps it back up before the close animation fades it out.
           runOnJS(onCloseRef.current)();
+          runOnJS(releaseSwipeLock)();
           return;
         }
         dragY.value = withSpring(0, Motion.spring.sheet);
+        runOnJS(releaseSwipeLock)();
       });
 
     const horizontal = Gesture.Pan()
@@ -252,6 +280,9 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
         if (next > limit) next = limit + (next - limit) * 0.2;
         if (next < -limit) next = -limit + (next + limit) * 0.2;
         dragX.value = next;
+        if (Math.abs(gesture.translationX) > PRESS_MOVE_SLOP_PX) {
+          runOnJS(markSwipe)();
+        }
       })
       .onEnd((gesture) => {
         if (switching.value === 1) return;
@@ -263,18 +294,25 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
               : null;
         if (!direction) {
           dragX.value = withSpring(0, Motion.spring.sheet);
+          runOnJS(releaseSwipeLock)();
           return;
         }
         switching.value = 1;
         runOnJS(releaseHorizontal)(direction);
+        runOnJS(releaseSwipeLock)();
       })
       .onFinalize(() => {
         if (switching.value === 1) return;
         dragX.value = withSpring(0, Motion.spring.sheet);
+        runOnJS(releaseSwipeLock)();
       });
 
     return Gesture.Exclusive(horizontal, vertical);
-  }, [allowLeft, allowRight, dragX, dragY, onCommitNeighbor, onPrepareNeighbor, releaseHorizontal, stride, switching]);
+  }, [allowLeft, allowRight, dragX, dragY, markSwipe, onCommitNeighbor, onPrepareNeighbor, releaseHorizontal, releaseSwipeLock, stride, switching]);
+
+  useEffect(() => () => {
+    if (unlockSwipeTimer.current) clearTimeout(unlockSwipeTimer.current);
+  }, []);
 
   useEffect(() => {
     const ids = [event.id, neighborLeft?.id, neighborRight?.id].filter((id): id is string => Boolean(id));
@@ -321,32 +359,34 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
   }, [event, neighborLeft, neighborRight]);
 
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View
-        pointerEvents={interactive ? 'box-none' : 'none'}
-        style={[styles.stage, { bottom: bottomInset, height: cardHeight }, stageStyle]}
-        onLayout={(layoutEvent) => {
-          const width = layoutEvent.nativeEvent.layout.width;
-          setStageWidth((prev) => (prev === width ? prev : width));
-        }}
-      >
-        {cardWidth > 0 ? slots.map(({ item, role }) => (
-          <CarouselCard
-            key={item.id}
-            event={item}
-            role={role}
-            baseLeft={slotLeft(role, cardWidth, measuredStage, inset)}
-            cardWidth={cardWidth}
-            dragX={dragX}
-            stats={statsById[item.id]}
-            liked={isEventHearted ? isEventHearted(item.id) : item.id === event.id && Boolean(isHearted)}
-            onOpen={item.id === event.id ? onPress : () => releaseHorizontal(role === 'left' ? 'left' : 'right')}
-            onToggleHeart={onToggleHeart}
-            onAdvance={role === 'center' ? undefined : () => releaseHorizontal(role)}
-          />
-        )) : null}
-      </Animated.View>
-    </GestureDetector>
+    <CarouselPressLock lockedRef={swipeLockRef}>
+      <GestureDetector gesture={pan}>
+        <Animated.View
+          pointerEvents={interactive ? 'box-none' : 'none'}
+          style={[styles.stage, { bottom: bottomInset, height: cardHeight }, stageStyle]}
+          onLayout={(layoutEvent) => {
+            const width = layoutEvent.nativeEvent.layout.width;
+            setStageWidth((prev) => (prev === width ? prev : width));
+          }}
+        >
+          {cardWidth > 0 ? slots.map(({ item, role }) => (
+            <CarouselCard
+              key={item.id}
+              event={item}
+              role={role}
+              baseLeft={slotLeft(role, cardWidth, measuredStage, inset)}
+              cardWidth={cardWidth}
+              dragX={dragX}
+              stats={statsById[item.id]}
+              liked={isEventHearted ? isEventHearted(item.id) : item.id === event.id && Boolean(isHearted)}
+              onOpen={item.id === event.id ? openUnlessSwiped : () => releaseHorizontal(role === 'left' ? 'left' : 'right')}
+              onToggleHeart={onToggleHeart}
+              onAdvance={role === 'center' ? undefined : () => releaseHorizontal(role)}
+            />
+          )) : null}
+        </Animated.View>
+      </GestureDetector>
+    </CarouselPressLock>
   );
 };
 

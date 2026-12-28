@@ -7,8 +7,8 @@ import { supabase } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/authStore';
 import { LEGAL_POLICY_VERSION } from '@/constants/legal';
 import { shouldWriteLegalAcceptance } from '@/utils/legal-acceptance';
+import { WEBSITE_RESET_PASSWORD_URL } from '@/constants/website';
 import {
-  getAuthRedirectUri,
   signInWithApple,
   signInWithOAuthProvider,
   type SocialProvider,
@@ -584,10 +584,10 @@ export class AuthService {
     }
   }
 
-  /** Sends a password-recovery email (redirect opens auth/reset-password). */
+  /** Sends a password-recovery email (redirect opens the website fallback, then the app). */
   static async requestPasswordReset(email: string): Promise<AuthResponse> {
     try {
-      const redirectTo = getAuthRedirectUri('auth/reset-password');
+      const redirectTo = WEBSITE_RESET_PASSWORD_URL;
       await dataProvider.requestPasswordReset(email.trim(), redirectTo);
       return { success: true };
     } catch (error) {

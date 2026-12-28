@@ -10,6 +10,7 @@ import { colors, spacing, typography } from '@/constants/theme';
 import type { EventWithCreator } from '@/types/database';
 import { emptyHomeSlotCopy, mapMomentsCta, type HomeTimeSlot } from '@/utils/home-feed';
 import { HomeEventCard } from './HomeEventCard';
+import { CarouselPressLock, useHorizontalCarouselPressLock } from '@/hooks/usePressUnlessMoved';
 import { HomeTimeSelector } from './HomeTimeSelector';
 
 type Props = {
@@ -63,6 +64,7 @@ export function NearbyMomentsSection({
 }: Props) {
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
+  const carouselLock = useHorizontalCarouselPressLock();
   const Card = radar ? RadarEventCard : HomeEventCard;
   const cardWidth = radar ? width - (events.length > 1 ? 52 : 40) : Math.min(320, Math.max(240, width - 72));
   return (
@@ -104,34 +106,37 @@ export function NearbyMomentsSection({
       {!dated && <HomeTimeSelector radar={radar} value={slot} onChange={onSlotChange} />}
       {error ? <View style={styles.empty}><Text style={styles.zone}>{error}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={styles.secondary}><Text style={styles.secondaryLabel}>Réessayer</Text></Pressable></View> : null}
       {loading && events.length === 0 ? <DiscoveryLoadingState title="On regarde autour de toi" subtitle="On prépare quelques idées de sortie." /> : events.length > 0 ? (
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          snapToInterval={radar ? cardWidth + 12 : undefined}
-          decelerationRate={radar ? 'fast' : 'normal'}
-          onScroll={radar ? e => setPage(Math.max(0, Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 12)))) : undefined}
-          scrollEventThrottle={64}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.carousel}
-        >
-          {events.map((event, index) => (
-            <View key={event.id} style={{ width: cardWidth }}>
-              <Card
-                featured={!dated && index === 0 && (slot === 'now' || slot === 'tonight')}
-                event={event}
-                carousel
-                pairedActions
-                reason={dated ? null : reasonFor(event)}
-                pending={pendingHearts.has(event.id)}
-                distanceLabel={distanceLabelFor(event)}
-                hearted={isHearted(event.id)}
-                onPress={() => onPressEvent(event)}
-                onToggleHeart={() => onToggleHeart(event)}
-              />
-              <FriendHintLine hint={hints?.[event.id]} />
-            </View>
-          ))}
-        </ScrollView>
+        <CarouselPressLock lockedRef={carouselLock.lockedRef}>
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            snapToInterval={radar ? cardWidth + 12 : undefined}
+            decelerationRate={radar ? 'fast' : 'normal'}
+            onScroll={radar ? e => setPage(Math.max(0, Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 12)))) : undefined}
+            scrollEventThrottle={64}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carousel}
+            {...carouselLock.handlers}
+          >
+            {events.map((event, index) => (
+              <View key={event.id} style={{ width: cardWidth }}>
+                <Card
+                  featured={!dated && index === 0 && (slot === 'now' || slot === 'tonight')}
+                  event={event}
+                  carousel
+                  pairedActions
+                  reason={dated ? null : reasonFor(event)}
+                  pending={pendingHearts.has(event.id)}
+                  distanceLabel={distanceLabelFor(event)}
+                  hearted={isHearted(event.id)}
+                  onPress={() => onPressEvent(event)}
+                  onToggleHeart={() => onToggleHeart(event)}
+                />
+                <FriendHintLine hint={hints?.[event.id]} />
+              </View>
+            ))}
+          </ScrollView>
+        </CarouselPressLock>
       ) : !error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>{dated ? 'Aucune sortie annoncée pour cette date dans ce rayon.' : totalCount > 0 ? 'Ton moment pour cette période est dans ton agenda, juste au-dessus.' : emptyHomeSlotCopy(slot, complete)}</Text>

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { AppBackground, Card, Button, ScreenHeader } from '@/components/ui';
 import { colors, spacing, typography, borderRadius } from '@/constants/theme';
-import { getAppShareMessage, getPublicShareOrigin } from '@/utils/event-share';
+import { getAppShareMessage, getPublicInviteUrl } from '@/utils/event-share';
 
 export default function InviteFriendsScreen() {
   const router = useRouter();
@@ -12,7 +12,7 @@ export default function InviteFriendsScreen() {
   const handleInvite = async () => {
     try {
       await Share.share({
-        message: getAppShareMessage(getPublicShareOrigin()),
+        message: getAppShareMessage(getPublicInviteUrl()),
         title: 'Moments Locaux',
       });
     } catch (error) {

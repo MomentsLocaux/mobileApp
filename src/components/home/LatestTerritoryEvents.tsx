@@ -7,6 +7,7 @@ import { EventsService } from '@/services/events.service';
 import type { EventWithCreator } from '@/types/database';
 import { getEventImageUrls, getEventLocationLabel } from '@/utils/event-card-display';
 import { isHomeEventEligible } from '@/utils/home-feed';
+import { CarouselPressLock, useHorizontalCarouselPressLock, usePressUnlessMoved } from '@/hooks/usePressUnlessMoved';
 
 type Props = {
   ids: string[];
@@ -18,11 +19,14 @@ type Props = {
 function Thumbnail({ event, onOpen, single }: { onOpen: (event: EventWithCreator) => void; event: EventWithCreator; single: boolean }) {
   const uri = getEventImageUrls(event)[0];
   const [failed, setFailed] = useState<string>();
+  const openPress = usePressUnlessMoved(() => onOpen(event));
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[event.title, getEventLocationLabel(event)].filter(Boolean).join(', ')}
-      onPress={() => onOpen(event)}
+      onPress={openPress.onPress}
+      onPressIn={openPress.onPressIn}
+      onTouchMove={openPress.onTouchMove}
       style={({ pressed }) => [styles.item, single && styles.single, pressed && styles.pressed]}
     >
       <View style={styles.ring}>
@@ -49,6 +53,7 @@ export function LatestTerritoryEvents({ ids, pool, now, onSelect }: Props) {
   const local = new Map(pool.map(event => [event.id, event]));
   const missing = ordered.filter(id => !local.has(id)).join(',');
   const [extra, setExtra] = useState<{ key: string; events: EventWithCreator[] }>();
+  const carouselLock = useHorizontalCarouselPressLock();
   useEffect(() => {
     if (!missing) return;
     let active = true;
@@ -74,9 +79,11 @@ export function LatestTerritoryEvents({ ids, pool, now, onSelect }: Props) {
   return (
     <View style={styles.strip}>
       <Text accessibilityRole="header" style={[styles.title, styles.inset]}>Dernières publications</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.list}>
-        {events.map(event => <Thumbnail single={false} key={event.id} event={event} onOpen={onOpen} />)}
-      </ScrollView>
+      <CarouselPressLock lockedRef={carouselLock.lockedRef}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.list} {...carouselLock.handlers}>
+          {events.map(event => <Thumbnail single={false} key={event.id} event={event} onOpen={onOpen} />)}
+        </ScrollView>
+      </CarouselPressLock>
     </View>
   );
 }
