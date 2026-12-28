@@ -1,0 +1,190 @@
+<div id="ml-discovery" class="viz-carousel viz-dotted-background" aria-label="Recherche de sorties" data-previous-label="Précédent" data-next-label="Suivant">
+  <section data-variant="Six onglets · Recherche" aria-label="Recherche dans un onglet dédié"><div class="ml-phone" aria-label="Recherche"></div></section>
+  <section data-variant="Cinq onglets · Explorer" aria-label="Liste et carte dans Explorer" hidden><div class="ml-phone" aria-label="Explorer"></div></section>
+</div>
+<style>
+#ml-discovery section{padding:14px 0}
+.ml-phone{--paper:light-dark(#f5f8f3,#111e1c);--white:light-dark(#fff,#1c2b28);--ink:light-dark(#112e2a,#f3faf6);--quiet:light-dark(#506762,#acc5bc);--leaf:light-dark(#08624e,#91e8c1);--mint:light-dark(#dff4e8,#264b3f);--lime:light-dark(#d3f57f,#c2ec76);--line:light-dark(#dbe7e0,#364b44);--shade:light-dark(#113b2a1c,#0005);--gap:10px;position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;margin:auto;width:min(100%,396px);height:720px;border-radius:32px;border:1px solid var(--line);box-shadow:0 10px 24px var(--shade);background:var(--paper);color:var(--ink);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;container-type:inline-size}
+.ml-phone *{box-sizing:border-box}
+.ml-phone button,.ml-phone input,.ml-phone select{appearance:none;font:inherit;color:inherit;background:transparent;border:none;margin:0;padding:0;min-width:0}
+.ml-phone button,.ml-phone select{cursor:pointer;font-weight:600}
+.ml-phone button:active{opacity:.72}
+.ml-phone svg:not(.art){width:18px;height:18px;flex-shrink:0;vertical-align:middle}
+.ml-phone .bar,.ml-phone .line,.ml-phone .capsule,.ml-phone .searchbox,.ml-phone .pin,.ml-phone .row,.ml-phone .tag,.ml-phone .switcher,.ml-phone .sort,.ml-phone .filters{display:flex;align-items:center;gap:6px}
+.ml-phone .line,.ml-phone .bar{justify-content:space-between}
+.ml-phone .bar{padding:12px 23px 4px;font-size:13px;font-weight:700}
+.ml-phone .bar span{display:flex;gap:5px}
+.ml-phone header{padding:3px 15px 11px;background:var(--white);border-bottom:1px solid var(--line)}
+.ml-phone h2,.ml-phone h3,.ml-phone p{padding:0;margin:0;color:inherit;line-height:1.2}
+.ml-phone h2{font-size:26px;letter-spacing:-1.1px;font-weight:780}
+.ml-phone h3{font-size:18px;letter-spacing:-.4px;font-weight:750}
+.ml-phone .pin{color:var(--leaf);font-size:13px;gap:3px;min-height:44px}
+.ml-phone .pin svg{width:15px}
+.ml-phone .searchbox{height:46px;gap:10px;border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:0 13px;color:var(--quiet);margin:7px 0}
+.ml-phone .searchbox input{font-size:16px;flex:1;color:var(--ink);width:100%}
+.ml-phone input::placeholder{font-size:14px;color:var(--quiet);opacity:1}
+.ml-phone .filters{gap:6px;min-height:44px}
+.ml-phone .capsule,.ml-phone .tag{justify-content:center;border-radius:13px;padding:0 10px;height:38px;border:1px solid var(--line);font-size:13px;white-space:nowrap;position:relative}
+.ml-phone .capsule:after{content:"";position:absolute;inset:-3px 0}
+.ml-phone .capsule[aria-pressed=true],.ml-phone .tag[aria-pressed=true]{color:var(--leaf);background:var(--mint);border-color:var(--leaf)}
+.ml-phone .filters .all{background:var(--ink);color:var(--white);margin-left:auto}
+.ml-phone .switcher{border-radius:14px;padding:3px;background:var(--paper);margin:5px 0 0}
+.ml-phone .switcher>*{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;font-size:13px;font-weight:700;height:35px}
+.ml-phone .switcher strong{border-radius:11px;background:var(--white);color:var(--leaf);box-shadow:0 1px 5px var(--shade)}
+.ml-phone main{min-height:0;flex:1;overflow:auto;scrollbar-width:none;padding:0 13px 20px;overscroll-behavior:contain}
+.ml-phone .results{min-height:50px;padding:0 3px}
+.ml-phone .results b{font-size:15px;letter-spacing:-.3px}
+.ml-phone .sort{min-height:44px;font-size:13px;color:var(--leaf)}
+.ml-phone article{display:flex;position:relative;padding:9px;gap:11px;background:var(--white);box-shadow:0 2px 6px var(--shade);border-radius:19px;margin-bottom:var(--gap);align-items:stretch}
+.ml-phone .art{display:block;width:28%;border-radius:13px;flex-shrink:0;align-self:stretch;object-fit:cover;min-height:114px}
+.ml-phone .copy{display:flex;flex-direction:column;flex:1;min-width:0;justify-content:center;gap:4px;padding:3px 0}
+.ml-phone .when{font-size:12px;font-weight:750;color:var(--leaf);padding-right:33px}
+.ml-phone .event{text-align:left;font-size:16px;letter-spacing:-.37px;line-height:1.16;font-weight:760;margin-right:21px}
+.ml-phone .event:after{content:"";position:absolute;inset:0;border-radius:19px}
+.ml-phone .town{display:flex;align-items:center;gap:3px;color:var(--quiet);font-size:12px}
+.ml-phone .town svg{width:13px;height:14px}
+.ml-phone .kind{font-weight:550;font-size:11.5px;color:var(--quiet)}
+.ml-phone .price{background:var(--paper);padding:3px 7px;font-size:11.5px;border-radius:7px;color:var(--ink)}
+.ml-phone .free{color:var(--leaf);background:var(--mint)}
+.ml-phone .heart{position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:center;z-index:1}
+.ml-phone .heart svg{width:21px;height:21px}
+.ml-phone .heart[aria-pressed=true]{color:light-dark(#d73553,#ff8193)}
+.ml-phone .heart[aria-pressed=true] svg{fill:currentColor}
+.ml-phone .row{margin-top:3px;gap:8px;flex-wrap:wrap}
+.ml-phone .compact article{background:none;box-shadow:none;padding:0 0 var(--gap);border-radius:0;border-bottom:1px solid var(--line)}
+.ml-phone .compact .art{width:23%;min-height:100px}
+.ml-phone nav{display:flex;justify-content:space-evenly;padding:8px 4px 17px;border-top:1px solid var(--line);background:var(--white);color:var(--quiet)}
+.ml-phone nav span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;min-height:48px;font-size:11px;letter-spacing:-.22px;font-weight:560}
+.ml-phone nav svg:not(.art){width:22px;height:22px}
+.ml-phone nav b{width:42px;height:29px;display:grid;place-items:center;border-radius:16px}
+.ml-phone nav [aria-current]{color:var(--leaf);font-weight:800}
+.ml-phone nav [aria-current] b{color:#14382a;background:var(--lime)}
+.ml-phone nav:after{content:"";width:28%;height:4px;background:var(--ink);border-radius:4px;position:absolute;bottom:6px}
+.ml-phone .veil{position:absolute;inset:0;display:flex;align-items:flex-end;z-index:5;background:#0d241f66}
+.ml-phone .veil[hidden]{display:none}
+.ml-phone .sheet{width:100%;padding:10px 18px 22px;background:var(--white);border-radius:27px 27px 0 0;max-height:92%;overflow:auto;box-shadow:0 -4px 16px var(--shade)}
+.ml-phone .sheet:before{content:"";display:block;width:38px;height:4px;border-radius:3px;background:var(--line);margin:0 auto 6px}
+.ml-phone .close{min-width:44px;min-height:44px}
+.ml-phone .sheet h4{font-size:14px;margin:17px 0 8px;color:var(--ink)}
+.ml-phone .tag{height:44px}
+.ml-phone .apply{width:100%;border-radius:16px;min-height:48px;background:var(--leaf);color:var(--white);margin-top:18px;font-weight:700}
+.ml-phone .choice{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:49px;border-bottom:1px solid var(--line)}
+.ml-phone .clear{color:var(--leaf);font-size:13px;min-height:44px;text-decoration:underline}
+.ml-phone .empty{text-align:center;padding:35px 10px;line-height:1.6}
+.ml-phone .sheet .art{height:157px;width:100%;margin:12px 0}
+.ml-phone .sheet p{line-height:1.55;margin-top:8px;color:var(--quiet)}
+@container (max-width:355px){.ml-phone .capsule{font-size:12px;padding:0 7px;gap:3px}.ml-phone header{padding-inline:10px}.ml-phone h2{font-size:22px}.ml-phone nav span{font-size:10px}.ml-phone main{padding-inline:9px}.ml-phone .event{font-size:15px}.ml-phone .pin{font-size:12px}.ml-phone .art{width:25%}.ml-phone .when{font-size:11px}}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('ml-discovery')
+const events=[
+['Atelier de céramique','Fontoy',1.2,'14h30','Atelier',18,0,'Maison des associations','Terre','FORMES',0],
+['Jazz au bord de la Fensch','Hayange',7.4,'18h00','Concert',0,0,'Parc de l’Orangerie','Jazz','FENSCH',1],
+['Le marché des créateurs','Algrange',5.8,'16h00','Marché',0,0,'Place de la République','Bazar','LOCAL',2],
+['Balade au fil des étangs','Florange',11.6,'15h00','Nature',0,0,'Départ du belvédère','Au vert','BALADE',3],
+['Les lumières de la ville','Thionville',15.3,'20h30','Spectacle',12,0,'Théâtre municipal','Minuit','SUR SCÈNE',4],
+['Concert sous les étoiles','Fontoy',2.4,'21h00','Concert',9,0,'Cour du château','Cosmos','LIVE',4],
+['Les petits potiers','Hayange',8.4,'10h00','Atelier',8,1,'Maison des arts','Terre','ENFANTS',0],
+['La forêt au réveil','Fontoy',3.3,'09h30','Nature',0,1,'Chemin du bois','Dehors','FORÊT',3],
+['Les vinyles du dimanche','Thionville',16.4,'11h00','Marché',0,1,'Place du marché','Vinyle','DISQUES',1],
+['Scène ouverte','Hayange',7.1,'19h00','Concert',0,1,'Café des artistes','Live','MUSIQUE',2]
+]
+const art=(e)=>{
+const [bg,ink,hit]=[['#f7b269','#632334','#ee5a32'],['#182664','#ffda7c','#ee563b'],['#fae3c9','#255242','#ed6c89'],['#19786d','#f7efb4','#b0d873'],['#462454','#ffcca1','#db5089']][e[10]]
+const shape=[
+'<path d="M37 41h26c-12 17 20 18 20 41s-12 30-32 30S17 103 17 82s32-27 20-41" fill="'+hit+'"/><path d="M25 67q25 12 50 0M18 82q32 15 64 0M23 99q27 10 54 0" fill="none" stroke="'+ink+'" stroke-width="4"/>',
+'<circle cx="49" cy="79" r="36" fill="'+hit+'"/><path d="M35 79V54l37-9v37a10 8 0 1 1-5-7V58l-27 7v25a10 8 0 1 1-5-7" fill="'+ink+'"/><path d="M7 56L24 40M75 110l18-15M16 116l8-8" stroke="'+ink+'" stroke-width="3"/>',
+Array.from({length:10},(_,i)=>'<ellipse rx="11" ry="23" cx="50" cy="60" transform="rotate('+i*36+' 50 78)" fill="'+hit+'"/>').join('')+'<circle cx="50" cy="78" r="15" fill="'+ink+'"/>',
+'<circle cx="65" cy="61" r="22" fill="'+ink+'"/><path d="M0 94L34 56l37 33 29-19v70H0" fill="'+hit+'"/><path d="M0 86q48 37 100 0v54H0" fill="#144c47"/><path d="M60 92Q10 100 68 116" fill="none" stroke="'+ink+'" stroke-width="4"/>',
+'<circle cx="50" cy="79" r="36" fill="'+hit+'"/><path d="M50 38l7 31 30 9-30 6-7 32-8-32-30-6 30-9z" fill="'+ink+'"/>'
+][e[10]]
+return '<svg class="art" viewBox="0 0 100 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="136" fill="'+bg+'"/><text x="50" y="30" text-anchor="middle" fill="'+ink+'" font-family="Georgia,serif" font-size="24" font-style="italic" font-weight="bold">'+e[8]+'</text>'+shape+'<text x="50" y="128" text-anchor="middle" fill="'+ink+'" font-size="8" font-weight="800" letter-spacing="2">'+e[9]+'</text></svg>'
+}
+const icon=n=>'<i data-lucide="'+n+'" aria-hidden="true"></i>'
+const icons=()=>globalThis.lucide?.createIcons({attrs:{width:16,height:16}})
+const days=['Aujourd’hui','Demain','Ce week-end'],sorts=['Par heure','Au plus près','Par tarif']
+const clean=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+const defaults=()=>({q:'',day:0,free:false,kind:'Tout',sort:0,km:20,liked:[]})
+const states=[defaults(),defaults()]
+const views=[]
+function save(){window.openai?.setWidgetState?.({modelContent:null,privateContent:{states}})?.catch(()=>{})}
+root.querySelectorAll('.ml-phone').forEach((phone,index)=>{
+const one=s=>phone.querySelector(s),s=states[index],compact=index===1
+const tabs=[['house','Accueil'],['layers','Idées'],...(compact?[['compass','Explorer']]:[['search','Chercher'],['map','Carte']]),['calendar-days','Agenda'],['circle-user-round','Profil']]
+phone.innerHTML='<div class="bar">9:41<span>'+icon('signal')+icon('wifi')+icon('battery-full')+'</span></div><header><div class="line"><h2>'+(compact?'Explorer':'Chercher')+'</h2><button class="pin" data-do="zone">'+icon('map-pin')+'<span></span>'+icon('chevron-down')+'</button></div><label class="searchbox">'+icon('search')+'<input type="search" aria-label="Rechercher une sortie" placeholder="Concert, atelier, lieu…" /></label><div class="filters"><button class="capsule date" data-do="day"></button><button class="capsule cost" data-do="free">Gratuit</button><button class="capsule all" data-do="filters"></button></div>'+(compact?'<div class="switcher"><strong>'+icon('list')+'Liste</strong><button data-do="map">'+icon('map')+'Carte</button></div>':'')+'</header><main class="'+(compact?'compact':'')+'"><div class="line results"><b aria-live="polite"></b><button class="sort" data-do="sort"></button></div><div class="items"></div></main><nav aria-label="Aperçu de la navigation">'+tabs.map(([i,t],k)=>'<span '+(k===2?'aria-current="page"':'')+'><b>'+icon(i)+'</b>'+t+'</span>').join('')+'</nav><div class="veil" hidden><div class="sheet" role="dialog" aria-modal="true" aria-label="Options"></div></div>'
+const list=one('main'),sheet=one('.sheet'),veil=one('.veil')
+const matches=o=>events.map((e,i)=>({e,i})).filter(({e})=>e[2]<=o.km&&(o.day===2||e[6]===o.day)&&(!o.free||!e[5])&&(o.kind==='Tout'||o.kind===e[4])&&clean([e[0],e[1],e[4],e[7]].join(' ')).includes(clean(o.q))).sort((a,b)=>(o.sort===1?a.e[2]-b.e[2]:o.sort===2?a.e[5]-b.e[5]:0)||a.e[6]-b.e[6]||a.e[3].localeCompare(b.e[3])||a.i-b.i)
+const price=e=>e[5]?e[5]+' €':'Gratuit'
+const distance=e=>e[1]+' · '+e[2].toLocaleString('fr-FR')+' km'
+const count=n=>n+' sortie'+(n>1?'s':'')
+function render(reset=true){
+const found=matches(s)
+one('.pin span').textContent='Fontoy · '+s.km+' km'
+one('.date').innerHTML=icon('calendar-days')+days[s.day]+icon('chevron-down')
+one('.date').setAttribute('aria-pressed',String(s.day!==0))
+one('.cost').setAttribute('aria-pressed',String(s.free))
+one('.all').innerHTML=icon('sliders-horizontal')+'Filtres'+(s.kind==='Tout'?'':' · 1')
+one('.results b').textContent=count(found.length)
+one('.sort').innerHTML=icon('arrow-up-down')+sorts[s.sort]
+one('.items').innerHTML=found.map(({e,i})=>'<article>'+art(e)+'<div class="copy"><div class="when">'+(s.day===2?(e[6]?'Dim. ':'Sam. '):'')+e[3]+'</div><button class="event" data-do="event" data-id="'+i+'">'+e[0]+'</button><div class="town">'+icon('map-pin')+distance(e)+'</div><div class="row"><span class="kind">'+e[4]+'</span><b class="price '+(!e[5]?'free':'')+'">'+price(e)+'</b></div></div><button class="heart" data-do="heart" data-id="'+i+'" aria-pressed="'+s.liked.includes(i)+'" aria-label="J’aime · '+e[0]+'">'+icon('heart')+'</button></article>').join('')||'<div class="empty"><h3>Aucune sortie trouvée</h3><p>Essaie une autre date ou élargis le rayon.</p><button class="clear" data-do="reset">Effacer les critères</button></div>'
+if(reset)list.scrollTop=0
+icons()
+}
+let draft,opener
+function show(title,content){
+sheet.innerHTML='<div class="line"><h3>'+title+'</h3><button class="close" data-do="close" aria-label="Fermer">'+icon('x')+'</button></div>'+content
+veil.hidden=false
+for(const child of phone.children)if(child!==veil)child.inert=true
+icons()
+one('.close').focus({preventScroll:true})
+}
+function close(){veil.hidden=true;for(const child of phone.children)child.inert=false;opener?.focus({preventScroll:true})}
+function filters(){
+const group=(label,key,opts)=>'<h4>'+label+'</h4><div class="row">'+opts.map(([val,text])=>'<button class="tag" data-do="pick" data-key="'+key+'" data-val="'+val+'" aria-pressed="'+(draft[key]===val)+'">'+text+'</button>').join('')+'</div>'
+const n=matches(draft).length
+show('Filtres',group('Autour de Fontoy','km',[5,10,20,40].map(k=>[k,k+' km']))+group('Catégorie','kind',['Tout','Concert','Nature','Marché','Atelier','Spectacle'].map(k=>[k,k]))+group('Tarif','free',[[false,'Tous les tarifs'],[true,'Gratuit']])+'<button class="apply" data-do="apply">'+(n?'Voir '+count(n):'Aucun résultat')+'</button><button class="clear" data-do="clear">Réinitialiser les filtres</button>')
+}
+phone.addEventListener('click',ev=>{
+const b=ev.target.closest('button')
+if(ev.target===veil)return close()
+if(!b)return
+const action=b.dataset.do,id=Number(b.dataset.id)
+if(veil.hidden)opener=b
+if(action==='close')return close()
+if(action==='map')return show('Voir sur la carte','<p>Fontoy · '+s.km+' km · '+days[s.day]+'</p><p>'+count(matches(s).length)+' avec les mêmes critères.</p><button class="apply" data-do="close">Retour à la liste</button>')
+if(action==='filters'||action==='zone'){draft={...s};return filters()}
+if(action==='pick'){
+ const {key,val}=b.dataset
+ draft[key]=key==='free'?val==='true':key==='km'?Number(val):val
+ filters();one('[data-key="'+key+'"][aria-pressed=true]').focus({preventScroll:true});return
+}
+if(action==='clear'){Object.assign(draft,{km:20,kind:'Tout',free:false});return filters()}
+if(action==='sort'||action==='day')return show(action==='day'?'Quand sortir ?':'Trier les sorties',(action==='day'?days:sorts).map((text,i)=>'<button class="choice" data-do="choose" data-key="'+action+'" data-id="'+i+'">'+text+(s[action]===i?icon('check'):'')+'</button>').join(''))
+if(action==='event'){
+ const e=events[id]
+ return show(e[0],art(e)+'<p>'+days[e[6]]+' · '+e[3]+' · '+price(e)+'</p><p>'+e[7]+'<br>'+distance(e)+'</p><button class="apply" data-do="heart" data-id="'+id+'">'+(s.liked.includes(id)?'Retirer mon j’aime':'J’aime')+'</button>')
+}
+if(action==='choose')s[b.dataset.key]=id
+if(action==='apply')Object.assign(s,draft)
+if(action==='free')s.free=!s.free
+if(action==='heart')s.liked=s.liked.includes(id)?s.liked.filter(n=>n!==id):[...s.liked,id]
+if(action==='reset'){Object.assign(s,defaults(),{liked:s.liked});one('input').value=''}
+close();render(action!=='heart');save()
+if(action==='heart')one('.heart[data-id="'+id+'"]')?.focus({preventScroll:true})
+})
+phone.addEventListener('keydown',e=>{if(e.key==='Escape'&&!veil.hidden)close()})
+one('input').addEventListener('input',e=>{s.q=e.target.value;render();save()})
+views.push(()=>{one('input').value=s.q;render()})
+render()
+if(globalThis.Tweak){
+ const options={gap:10}
+ const tweak=new Tweak({container:phone,onChange:()=>phone.style.setProperty('--gap',options.gap+'px')})
+ tweak.addSlider(options,'gap',{label:'Espace entre les sorties',min:5,max:20,step:1,unit:'px'})
+}
+})
+function restore(data){data?.privateContent?.states?.forEach((v,i)=>{if(states[i]&&Array.isArray(v?.liked)&&typeof v.q==='string'&&sorts[v.sort]&&days[v.day]){Object.assign(states[i],v);views[i]()}})}
+restore(window.openai?.widgetState)
+window.addEventListener('openai:set_globals',ev=>restore(ev.detail?.globals?.widgetState))
+})()
+</script>
