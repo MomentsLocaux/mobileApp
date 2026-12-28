@@ -21,6 +21,8 @@ import { normalizeDurationSelection } from '../utils/event-duration';
  * Legacy search state is migrated surface by surface.
  */
 export interface DiscoveryFiltersState extends DiscoveryFilters {
+  previousSearch: (DiscoveryFilters & { searchApplied: boolean }) | null;
+  restoreSearch: () => void;
   searchApplied: boolean;
   searchRevision: number;
   placeHistory: string[];
@@ -44,6 +46,7 @@ export interface DiscoveryFiltersState extends DiscoveryFilters {
       surface?: DiscoverySurface;
       sort?: DiscoverySortState;
       applied?: boolean;
+      fromHome?: boolean;
     }
   ) => DiscoveryFilters;
   addPlaceHistory: (label: string) => void;
@@ -55,6 +58,12 @@ export interface DiscoveryFiltersState extends DiscoveryFilters {
 
 export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get) => ({
   ...createDefaultDiscoveryFilters(),
+  previousSearch: null,
+  restoreSearch: () => set(state => state.previousSearch ? {
+    ...state.previousSearch,
+    previousSearch: null,
+    searchRevision: state.searchRevision + 1,
+  } : state),
   searchApplied: false,
   searchRevision: 0,
   placeHistory: [],
@@ -110,6 +119,7 @@ export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get)
     return {
       place,
       searchApplied: state.searchApplied && hasSearchCriteria({ place, when: state.when, content: state.content }),
+      previousSearch: null,
       searchRevision: state.searchRevision + 1,
     };
   }),
@@ -144,6 +154,7 @@ export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get)
   commitSearch: () =>
     set((state) => ({
       searchApplied: true,
+      previousSearch: null,
       searchRevision: state.searchRevision + 1,
     })),
 
@@ -170,6 +181,9 @@ export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get)
       };
       return {
         ...committed,
+        previousSearch: options?.fromHome
+          ? state.previousSearch ?? { ...selectDiscoveryFilters(state), searchApplied: state.searchApplied }
+          : null,
         searchApplied: options?.applied ?? true,
         searchRevision: state.searchRevision + 1,
       };
@@ -200,6 +214,7 @@ export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get)
         when: state.status !== 'all' ? {} : hadDateSearch ? defaults.when : {},
         place: defaults.place,
         content: defaults.content,
+        previousSearch: null,
         searchApplied: false,
         searchRevision: state.searchRevision + 1,
       };
@@ -209,12 +224,14 @@ export const useDiscoveryFiltersStore = create<DiscoveryFiltersState>((set, get)
     set((state) => ({
       ...resetDiscoveryCriteria(state),
       searchApplied: false,
+      previousSearch: null,
       searchRevision: state.searchRevision + 1,
     })),
 
   reset: () =>
     set((state) => ({
       ...createDefaultDiscoveryFilters(),
+      previousSearch: null,
       searchApplied: false,
       searchRevision: state.searchRevision + 1,
       placeHistory: [],

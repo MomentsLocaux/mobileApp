@@ -1,3 +1,6 @@
+import { DiscoveryList } from '@/components/search/DiscoveryList';
+import { SortControl } from '@/components/filters';
+import { useLocalPreference } from '@/hooks/useLocalPreference';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator, TouchableOpacity, Linking, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -68,10 +71,10 @@ import {
   MAP_VIEW_PADDING,
   SIM_FALLBACK_COORDS,
 } from '@/constants/map-screen';
-import { MAP_USER_RECENTER_RADIUS_KM } from '@/constants/filters';
+import { DISCOVERY_DEFAULT_RADIUS_KM, MAP_USER_RECENTER_RADIUS_KM } from '@/constants/filters';
 import { SearchBar } from '../../src/components/search/SearchBar';
 import { MapFiltersSheet } from '../../src/components/search/MapFiltersSheet';
-import { hasSearchCriteria as checkSearchCriteria } from '../../src/utils/search-helpers';
+import { getBoundsFromRadiusKm, hasSearchCriteria as checkSearchCriteria } from '../../src/utils/search-helpers';
 import {
   SearchResultsBottomSheet,
   type SearchResultsBottomSheetHandle,
@@ -186,6 +189,22 @@ export default function MapScreen() {
   const homeTransfer = useMapTransferStore((s) => s.homeTransfer);
   const clearHomeTransfer = useMapTransferStore((s) => s.clearHomeTransfer);
 
+  const previousSearch = useDiscoveryFiltersStore(s => s.previousSearch);
+  const revision = useDiscoveryFiltersStore(s => s.searchRevision);
+  const [preferredView, saveView, viewLoaded] = useLocalPreference<'map' | 'list'>(
+    'search-view-v1-' + (profile?.id || 'guest'), 'list', parseView,
+  );
+  const [override, setOverride] = useState<'list' | 'map'>();
+  const [mapMounted, setMapMounted] = useState(false);
+  const listMode = (override ?? preferredView) === 'list';
+  useEffect(() => {
+    if (homeTransfer) setOverride(homeTransfer.view ?? 'map');
+    else if (focus) setOverride('map');
+  }, [focus, homeTransfer]);
+  useEffect(() => {
+    if (!listMode) setMapMounted(true);
+  }, [listMode]);
+
   const insets = useSafeAreaInsets();
   // Android draws edge-to-edge; keep the map sheet above the system navigation bar.
   const androidNavigationInset = Platform.OS === 'android' ? insets.bottom : 0;
@@ -256,11 +275,11 @@ export default function MapScreen() {
   }, [isSheetDragging, sheetDraggingRef]);
 
   useAnimatedReaction(
-    () => resolveMapTabBarProgress(sheetProgress.value),
+    () => listMode ? 1 : resolveMapTabBarProgress(sheetProgress.value),
     (progress) => {
       tabBarProgress.value = progress;
     },
-    [tabBarProgress],
+    [tabBarProgress, listMode],
   );
 
   const userLocation = useMemo(() => {
@@ -364,6 +383,33 @@ export default function MapScreen() {
     isMarkerRequestCurrent,
     reapplyClientFilters,
   } = fetch;
+
+  // The list can load the same viewport dataset before any native map exists.
+  const listLatitude = sortCenter?.latitude ?? mapCenter.latitude;
+  const listLongitude = sortCenter?.longitude ?? mapCenter.longitude;
+  const queueFetch = fetch.queueViewportFetch;
+  const loadList = useCallback(() => {
+    const pin = useTerritoryPinStore.getState();
+    if (pin.revision === revision && pin.ids.length) {
+      const events = useEventPreviewStore.getState().getCachedEvents(pin.ids);
+      if (events.length === pin.ids.length) {
+        cancelViewportFetch();
+        const results = useMapResultsUIStore.getState();
+        results.setViewportFetchError(null);
+        results.setViewportAreaWarning(null);
+        results.displayViewportResults(events);
+        return;
+      }
+    }
+    queueFetch(getBoundsFromRadiusKm(listLatitude, listLongitude, place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM),
+      { immediate: true });
+  }, [listLatitude, listLongitude, place.radiusKm, queueFetch, revision, cancelViewportFetch]);
+  useEffect(() => {
+    if (focus || !viewLoaded || !discoveryHydrated || !isMapFocused || mapMounted || !listMode || (locationLoading && !place.center)) return;
+    loadList();
+    if (useMapTransferStore.getState().homeTransfer?.view === 'list') clearHomeTransfer();
+  }, [focus, viewLoaded, discoveryHydrated, isMapFocused, mapMounted, listMode, locationLoading, place.center,
+    revision, metaFilter, when, content, loadList, clearHomeTransfer]);
 
   const {
     suppressBoundsRecalc,
@@ -880,7 +926,7 @@ export default function MapScreen() {
     [handleMarkerFeaturePress],
   );
 
-  useMapDeepLinkFocus(focus, handleFocusHandoff, {
+  useMapDeepLinkFocus(mapReady ? focus : undefined, handleFocusHandoff, {
     suppress: Boolean(homeTransfer),
   });
 
@@ -1182,9 +1228,10 @@ export default function MapScreen() {
       focusedPlaceKeyRef.current = discoveryPlaceCameraKey(
         useDiscoveryFiltersStore.getState().place
       );
-      applySearch(filters);
+      if (mapMounted) applySearch(filters);
+      else focusedSearchRevisionRef.current = null;
     },
-    [applySearch, clearHomeTransfer, setViewportAreaWarning]
+    [applySearch, clearHomeTransfer, mapMounted, setViewportAreaWarning]
   );
 
   const handleSearchPendingArea = useCallback(async () => {
@@ -1323,8 +1370,7 @@ export default function MapScreen() {
 
   const openSheetEventDetails = useCallback(
     (event: EventWithCreator) => {
-      sheetSnapBeforeDetailRef.current =
-        useMapResultsUIStore.getState().bottomSheetIndex;
+      sheetSnapBeforeDetailRef.current = listMode ? null : useMapResultsUIStore.getState().bottomSheetIndex;
       useMapDetailTransitionStore.getState().prepare({
         origin: 'map-sheet',
         eventId: event.id,
@@ -1335,7 +1381,7 @@ export default function MapScreen() {
       prefetchEventMedia(event, { includeGallery: true, priority: 'visible' });
       router.push(`/map-event/${event.id}?origin=map-sheet` as any);
     },
-    [router],
+    [router, listMode],
   );
 
   const showLocationOverlay =
@@ -1396,6 +1442,43 @@ export default function MapScreen() {
               {hasViewportRefine ? <View style={styles.filterActiveDot} /> : null}
             </FloatingPressable>
           </View>
+          {previousSearch && (
+            <TouchableOpacity accessibilityRole="button" style={styles.returnButton} onPress={() => {
+              useTerritoryPinStore.getState().clear();
+              useDiscoveryFiltersStore.getState().restoreSearch();
+              setOverride(undefined);
+              const restored = useDiscoveryFiltersStore.getState();
+              if (mapMounted) {
+                const center = restored.place.center ?? userLocation;
+                useMapTransferStore.getState().setHomeTransfer(center ? {
+                  ...center, radiusKm: restored.place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
+                } : null, preferredView);
+                requestAnimationFrame(() => enterFocusedMapRef.current());
+              }
+            }}>
+              <Text style={{color: colors.brand.text}}>Retour à ma recherche</Text>
+            </TouchableOpacity>
+          )}
+          <View style={styles.switchRow}>
+            {(['list', 'map'] as const).map(mode => {
+              const selected = listMode === (mode === 'list');
+              return <TouchableOpacity key={mode} accessibilityRole="tab" accessibilityState={{selected}}
+                style={[styles.switchOption, selected && styles.selectedOption]}
+                onPress={() => {
+                  if (selected) return;
+                  if (mode === 'list') {
+                    if (unitCardEvent) dismissUnitCardRef.current(true);
+                    resultsSheetRef.current?.collapseToPeek();
+                  }
+                  setOverride(undefined);
+                  saveView(mode);
+                }}>
+                <Text style={{color: selected ? colors.brand.onAccent : colors.brand.text, fontWeight: '600'}}>
+                  {mode === 'list' ? 'Liste' : 'Carte'}
+                </Text>
+              </TouchableOpacity>;
+            })}
+          </View>
         </View>
 
         <View
@@ -1409,6 +1492,9 @@ export default function MapScreen() {
             setMapColumnHeight((current) => (current === height ? current : height));
           }}
         >
+          {mapMounted && <View style={[StyleSheet.absoluteFill, listMode && styles.hidden]}
+            pointerEvents={listMode ? 'none' : 'auto'} accessibilityElementsHidden={listMode}
+            importantForAccessibility={listMode ? 'no-hide-descendants' : 'auto'}>
           <View style={styles.mapLayer}>
             <MapWrapper
               ref={mapRef}
@@ -1587,20 +1673,6 @@ export default function MapScreen() {
             </Animated.View>
           ) : null}
 
-          <MapFiltersSheet
-            searchActive={searchActive}
-            value={{
-              status: metaFilter,
-              when,
-              categories: content.categories,
-              subcategories: content.subcategories,
-              duration: content.duration,
-            }}
-            visible={refineOpen}
-            onApply={handleApplyViewportFilters}
-            onClose={closeRefinePanel}
-          />
-
           <Animated.View
             pointerEvents={unitCardEvent ? 'none' : 'auto'}
             style={[styles.sheetOverlay, sheetOverlayStyle]}
@@ -1651,9 +1723,41 @@ export default function MapScreen() {
               }
             />
           </Animated.View>
+          </View>}
+          <View style={[StyleSheet.absoluteFill, !listMode && styles.hidden]}
+            pointerEvents={listMode ? 'auto' : 'none'} accessibilityElementsHidden={!listMode}
+            importantForAccessibility={listMode ? 'auto' : 'no-hide-descendants'}>
+            <DiscoveryList events={displaySheetEvents} center={sortCenter} revision={revision}
+              loading={sheetStatus === 'loading' || !viewLoaded || !discoveryHydrated}
+              error={viewportFetchError || viewportAreaWarning}
+              retry={mapMounted ? () => void refreshBounds() : loadList}
+              liked={id => likesSet.has(id) || favoritesSet.has(id)}
+              onOpen={openSheetEventDetails} onToggleHeart={handleToggleHeart}
+              inset={TAB_BAR_ICONS_HEIGHT + insets.bottom + 80}
+              sort={<SortControl value={sortBy} sortOrder={sortOrder} mode="pill" status={metaFilter}
+                hasLocation={!!sortCenter}
+                onChange={value => setSort('map', value, sortOrder)}
+                onSelectionChange={(value, order) => setSort('map', value, order)}
+                onSortOrderChange={order => setSort('map', sortBy, order)} />}
+            />
+          </View>
+          <MapFiltersSheet
+            searchActive={searchActive}
+            value={{
+              status: metaFilter,
+              when,
+              categories: content.categories,
+              subcategories: content.subcategories,
+              duration: content.duration,
+            }}
+            visible={refineOpen}
+            onApply={handleApplyViewportFilters}
+            onClose={closeRefinePanel}
+          />
+
         </View>
 
-        {discoveryHydrated && !hasMapSnapshot && !initialMapPresentationReady ? (
+        {!listMode && discoveryHydrated && !hasMapSnapshot && !initialMapPresentationReady ? (
           <View
             style={styles.mapBootstrapOverlay}
             pointerEvents="auto"
@@ -1692,7 +1796,16 @@ export default function MapScreen() {
   );
 }
 
+function parseView(value: unknown) {
+  return value === 'map' ? 'map' : 'list';
+}
+
 const styles = StyleSheet.create({
+  hidden: { opacity: 0 },
+  returnButton: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  switchRow: { flexDirection: 'row', backgroundColor: colors.brand.surfaceMuted, borderRadius: borderRadius.full },
+  switchOption: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.full },
+  selectedOption: { backgroundColor: colors.brand.secondary },
   container: {
     flex: 1,
     backgroundColor: 'transparent',

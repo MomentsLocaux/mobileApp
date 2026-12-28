@@ -1,3 +1,4 @@
+import { useTerritoryPinStore } from '@/store/territoryPinStore';
 import { useCallback } from 'react';
 import {
   selectDiscoveryFilters,
@@ -281,6 +282,7 @@ export function useMapFilterActions({
       subcategories: string[];
       duration: DiscoveryFilters['content']['duration'];
     }) => {
+      useTerritoryPinStore.getState().clear();
       const previous = discoveryStatus;
       const isDatePreset = Boolean(draft.when.preset);
       const hasCustomDates = Boolean(draft.when.startDate || draft.when.endDate);
@@ -316,6 +318,7 @@ export function useMapFilterActions({
   );
 
   const handleClearViewportFilters = useCallback(() => {
+    useTerritoryPinStore.getState().clear();
     const previous = discoveryStatus;
     const next = defaultDiscoveryTemporalFilters();
     clearFrozenViewport();

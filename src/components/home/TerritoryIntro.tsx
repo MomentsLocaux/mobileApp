@@ -10,20 +10,37 @@ type Props = {
   label: string | null;
   radiusKm: number;
   onRadius: (radius: TerritoryRadiusKm) => void;
+  onChoosePlace: () => void;
   onSearch: () => void;
   onUseMyPosition?: () => void;
 };
 
-export function TerritoryIntro({ greeting, label, radiusKm, onRadius, onSearch, onUseMyPosition }: Props) {
+export function TerritoryIntro({
+  greeting,
+  label,
+  radiusKm,
+  onRadius,
+  onChoosePlace,
+  onSearch,
+  onUseMyPosition,
+}: Props) {
   const [expanded, setExpanded] = useState(false);
   const Chevron = expanded ? ChevronUp : ChevronDown;
   return (
     <View style={styles.intro}>
-      <Text accessibilityRole="header" style={styles.title}>{greeting}</Text>
+      <Text accessibilityRole="header" style={styles.title}>
+        {greeting}
+      </Text>
       <View style={styles.row}>
-        <Pressable style={styles.place} accessibilityRole="button" accessibilityState={{ expanded }}
-          accessibilityLabel={label ? `${label}, ${radiusKm} kilomètres. Modifier le territoire.` : 'Choisir un lieu'}
-          onPress={() => (label ? setExpanded(!expanded) : onSearch())}>
+        <Pressable
+          style={styles.place}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={
+            label ? `${label}, ${radiusKm} kilomètres. Modifier le territoire.` : 'Choisir un lieu'
+          }
+          onPress={() => (label ? setExpanded(!expanded) : onChoosePlace())}
+        >
           <LocationIcon color={colors.brand.secondary} size={18} />
           <Text numberOfLines={1} style={styles.placeLabel}>
             {label ? `${label} · ${radiusKm} km` : 'Choisir un lieu'}
@@ -32,24 +49,55 @@ export function TerritoryIntro({ greeting, label, radiusKm, onRadius, onSearch, 
         </Pressable>
         <View style={styles.space} />
         {onUseMyPosition ? (
-          <Pressable style={styles.icon} onPress={onUseMyPosition} accessibilityRole="button" accessibilityLabel="Utiliser ma position">
+          <Pressable
+            style={styles.icon}
+            onPress={onUseMyPosition}
+            accessibilityRole="button"
+            accessibilityLabel="Utiliser ma position"
+          >
             <LocateFixed size={20} color={colors.brand.text} />
           </Pressable>
         ) : null}
-        <Pressable style={styles.icon} accessibilityRole="button" onPress={onSearch} accessibilityLabel="Rechercher des événements ou explorer un lieu">
+        <Pressable
+          style={styles.icon}
+          accessibilityRole="button"
+          onPress={onSearch}
+          accessibilityLabel="Ouvrir Recherche"
+        >
           <Search size={20} color={colors.brand.text} />
         </Pressable>
       </View>
       {expanded && label ? (
-        <View style={styles.row}>
-          {TERRITORY_RADII_KM.map(radius => (
-            <Pressable key={radius} accessibilityRole="button" accessibilityState={{ selected: radius === radiusKm }}
-              style={[styles.option, radius === radiusKm && styles.selected]}
-              onPress={() => { onRadius(radius); setExpanded(false); }}>
-              <Text style={[styles.optionLabel, radius === radiusKm && styles.optionSelected]}>{radius} km</Text>
-            </Pressable>
-          ))}
-        </View>
+        <>
+          <View style={styles.row}>
+            {TERRITORY_RADII_KM.map((radius) => (
+              <Pressable
+                key={radius}
+                accessibilityRole="button"
+                accessibilityState={{ selected: radius === radiusKm }}
+                style={[styles.option, radius === radiusKm && styles.selected]}
+                onPress={() => {
+                  onRadius(radius);
+                  setExpanded(false);
+                }}
+              >
+                <Text style={[styles.optionLabel, radius === radiusKm && styles.optionSelected]}>
+                  {radius} km
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.option}
+            onPress={() => {
+              setExpanded(false);
+              onChoosePlace();
+            }}
+          >
+            <Text style={styles.optionLabel}>Changer de commune</Text>
+          </Pressable>
+        </>
       ) : null}
     </View>
   );
@@ -65,6 +113,13 @@ const styles = StyleSheet.create({
   optionLabel: { ...typography.label, color: colors.brand.text },
   optionSelected: { color: colors.brand.onAccent },
   space: { flex: 1 },
-  option: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.brand.surfaceMuted },
+  option: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: colors.brand.surfaceMuted,
+  },
   selected: { backgroundColor: colors.brand.secondary },
 });

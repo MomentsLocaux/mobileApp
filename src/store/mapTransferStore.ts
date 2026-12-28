@@ -11,12 +11,13 @@ export type HomeMapFocus = {
 export interface HomeMapTransfer {
   id: string;
   createdAt: number;
+  view?: 'list' | 'map';
   focus: HomeMapFocus | null;
 }
 
 interface MapTransferState {
   homeTransfer: HomeMapTransfer | null;
-  setHomeTransfer: (focus?: HomeMapFocus | null) => HomeMapTransfer;
+  setHomeTransfer: (focus?: HomeMapFocus | null, view?: 'list' | 'map') => HomeMapTransfer;
   clearHomeTransfer: () => void;
 }
 
@@ -31,10 +32,11 @@ function finiteFocus(focus?: HomeMapFocus | null): HomeMapFocus | null {
 
 export const useMapTransferStore = create<MapTransferState>((set) => ({
   homeTransfer: null,
-  setHomeTransfer: (focus) => {
+  setHomeTransfer: (focus, view) => {
     const transfer: HomeMapTransfer = {
       id: `home-map-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       createdAt: Date.now(),
+      view,
       focus: finiteFocus(focus),
     };
     set({ homeTransfer: transfer });

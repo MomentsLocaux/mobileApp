@@ -313,11 +313,11 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="map"
           options={{
-            title: 'Carte',
+            title: 'Recherche',
             tabBarIcon: ({ focused, size }) =>
               renderTabIconSlot(
                 focused,
-                <BrandIcon name="map" size={size} active={focused} color={colors.brand.ink} />,
+                <BrandIcon name="search" size={size} active={focused} color={colors.brand.ink} />,
                 'map',
               ),
             tabBarStyle: {

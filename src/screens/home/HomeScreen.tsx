@@ -9,11 +9,12 @@ import { GuestGateModal } from '@/components/auth/GuestGateModal';
 import { ContextualHero } from '@/components/home/ContextualHero';
 import { HomeSearchMenu } from '@/components/home/HomeSearchMenu';
 import { HomeMapAction } from '@/components/home/HomeMapAction';
-import { useNotebookEvents } from '@/hooks/useNotebookEvents';
+import { useLocalPreference } from '@/hooks/useLocalPreference';
+import { defaultWidgets, parseWidgets, widgetNames } from '@/utils/home-preferences';
+import { HomeDashboard } from '@/components/home/HomeDashboard';
+import { HomeWeatherBadge } from '@/components/home/HomeWeatherBadge';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { TerritoryIntro } from '@/components/home/TerritoryIntro';
-import { PublicationViewer, type PublicationSelection } from '@/components/home/PublicationViewer';
-import { LatestTerritoryEvents } from '@/components/home/LatestTerritoryEvents';
 import { NewDiscoveriesBanner } from '@/components/home/NewDiscoveriesBanner';
 import { DailyGemCard } from '@/components/home/DailyGemCard';
 import { TerritoryLifeSection } from '@/components/home/TerritoryLifeSection';
@@ -41,7 +42,11 @@ import type { TerritoryMemory } from '@/services/territory-signals.service';
 import { AnalyticsService } from '@/services/analytics.service';
 import { homeFriendContent } from '@/utils/home-friends';
 import { haptics } from '@/utils/haptics';
-import { buildTerritoryGreeting, nearestTerritoryRadius, type Notebook } from '@/utils/territory-activity';
+import {
+  buildTerritoryGreeting,
+  nearestTerritoryRadius,
+  formatTerritoryCount,
+} from '@/utils/territory-activity';
 import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
 
 const LocationGlyph = ({ size = 32 }: { size?: number }) => <BrandIcon name="pin" size={size} />;
@@ -50,34 +55,24 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const [menu, setMenu] = useState<'choice' | 'events' | null>(null);
-  const openSearch = () => setMenu('events');
-  const [book, setBook] = useState<Notebook | null>(null);
-  const feed = useHomeFeed(book);
+  const [menuOwner, setMenuOwner] = useState<string | null>(null);
+  const openSearch = () => router.navigate('/(tabs)/map');
+  const feed = useHomeFeed();
+  const userKey = feed.profile?.id || 'guest';
+  const [order, saveOrder] = useLocalPreference('home-widgets-v1-' + userKey, defaultWidgets, parseWidgets);
   const startTiming = useHomeTiming(!feed.refreshing && Boolean(feed.nextEvent || feed.rankedEvents.length));
-  const [publications, setPublications] = useState<PublicationSelection | null>(null);
-  const { previewDay } = feed;
-  const selectBook = (next: Notebook | null) => {
-    feed.restoreRadius();
-    setBook(next);
-    setMenu(null);
-    scroll.current?.scrollTo({ y: 0, animated: false });
-  };
   const setRadius = (radiusKm: number) => {
     feed.restoreRadius();
-    if (book) setBook({ ...book, radiusKm });
-    else feed.setBrowseRadius(radiusKm);
+    feed.setBrowseRadius(radiusKm);
   };
-  const dateLabel = previewDay
-    ? new Date(previewDay + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-    : 'Aujourd’hui';
-  const territoryEnabled = features.homeTerritory;
+  const territoryEnabled = features.homeTerritory || __DEV__;
   const [sceneVisible, setSceneVisible] = useState(true);
   const viewport = useRef({ top: 0, height: 0, sceneTop: 0, sceneHeight: 0, visible: true });
   const updateVisibility = () => {
     const v = viewport.current;
     if (!v.height || !v.sceneHeight) return;
-    const visible = v.top < v.sceneTop + Math.min(v.sceneHeight, LANDSCAPE_HEIGHT) && v.top + v.height > v.sceneTop;
+    const visible =
+      v.top < v.sceneTop + Math.min(v.sceneHeight, LANDSCAPE_HEIGHT) && v.top + v.height > v.sceneTop;
     if (v.visible !== visible) {
       v.visible = visible;
       setSceneVisible(visible);
@@ -85,15 +80,13 @@ export default function HomeScreen() {
   };
   const territory = useTerritoryOverview({
     enabled: territoryEnabled,
-    previewDay,
     snapped: feed.snappedCenter,
     cellKey: feed.territoryCellKey,
     radiusKm: feed.browseRadiusKm,
     userKey: feed.profile?.id || 'guest',
   });
-  const dated = useNotebookEvents(previewDay ? territory.overview?.ids.today : undefined);
-  const conditions = useTerritoryWeather(territoryEnabled && !previewDay ? feed.snappedCenter : null, territory.now);
-  const gemEnabled = territoryEnabled && !previewDay && Boolean(feed.profile?.id);
+  const conditions = useTerritoryWeather(territoryEnabled ? feed.snappedCenter : null, territory.now);
+  const gemEnabled = territoryEnabled && order.includes('gem') && Boolean(feed.profile?.id);
   const gem = useTerritoryGem({
     enabled: gemEnabled,
     userKey: feed.profile?.id ?? 'guest',
@@ -105,20 +98,37 @@ export default function HomeScreen() {
     albumEnabled: features.eventAlbum,
     userKey: feed.profile?.id ?? 'guest',
     now: territory.now,
-    enabled: territoryEnabled && !previewDay,
+    enabled: territoryEnabled && order.includes('friends'),
     center: feed.snappedCenter,
     radiusKm: feed.browseRadiusKm,
   });
-  const latestIds = [...new Set([...(territory.overview?.ids.recent ?? []), ...(territory.overview?.ids.sinceVisit ?? [])])].slice(0, 8);
-  const featured = [...latestIds, ...feed.rankedEvents.map(e => e.id), feed.nextEvent?.id, gem.event?.id]
-    .filter((id): id is string => !!id);
-  const friends = useHomeFriends(previewDay ? undefined : feed.profile?.id,
-    [...featured, ...feed.poolEvents.map(e => e.id)], signals.memories.map(m => m.authorId).filter(Boolean));
+  const latestIds = [
+    ...new Set([...(territory.overview?.ids.recent ?? []), ...(territory.overview?.ids.sinceVisit ?? [])]),
+  ].slice(0, 8);
+  const featured = [
+    ...latestIds,
+    ...feed.rankedEvents.map((e) => e.id),
+    feed.nextEvent?.id,
+    gem.event?.id,
+  ].filter((id): id is string => !!id);
+  const friends = useHomeFriends(
+    order.includes('friends') ? feed.profile?.id : undefined,
+    [...featured, ...feed.poolEvents.map((e) => e.id)],
+    signals.memories.map((m) => m.authorId).filter(Boolean),
+  );
   const [previewOffset, setPreviewOffset] = useState(0);
-  useFocusEffect(React.useCallback(() => {
-    return () => setPreviewOffset(n => n + 1);
-  }, []));
-  const { rows, preview } = homeFriendContent(friends.activity, signals.memories, feed.poolEvents, featured, territory.now.getTime());
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => setPreviewOffset((n) => n + 1);
+    }, []),
+  );
+  const { rows, preview } = homeFriendContent(
+    friends.activity,
+    signals.memories,
+    feed.poolEvents,
+    featured,
+    territory.now.getTime(),
+  );
   const seenTerritory = useRef('');
   const seenIndex = useRef('');
   const seenGem = useRef('');
@@ -159,9 +169,12 @@ export default function HomeScreen() {
     seenIndex.current = signature;
     const radiusBucket = nearestTerritoryRadius(feed.browseRadiusKm);
     AnalyticsService.track('home_module_impression', { module: 'territory', radius_bucket: radiusBucket });
-    AnalyticsService.track('local_activity_index_viewed', overview.reliability === 'ok'
-      ? { reliability: 'ok', index: overview.index ?? 0, radius_bucket: radiusBucket }
-      : { reliability: 'insufficient', radius_bucket: radiusBucket });
+    AnalyticsService.track(
+      'local_activity_index_viewed',
+      overview.reliability === 'ok'
+        ? { reliability: 'ok', index: overview.index ?? 0, radius_bucket: radiusBucket }
+        : { reliability: 'insufficient', radius_bucket: radiusBucket },
+    );
   }, [feed.browseRadiusKm, feed.territoryCellKey, territory.overview, territoryEnabled]);
 
   useEffect(() => {
@@ -189,11 +202,178 @@ export default function HomeScreen() {
 
   const openMemory = (memory: TerritoryMemory) => {
     AnalyticsService.track('local_memory_opened', { event_id: memory.eventId });
-    const target = memory.kind === 'photo' ? 'postId=' + encodeURIComponent(memory.viewKey) : 'commentId=' + memory.postId;
+    const target =
+      memory.kind === 'photo' ? 'postId=' + encodeURIComponent(memory.viewKey) : 'commentId=' + memory.postId;
     router.push(`/events/${memory.eventId}/album?${target}` as never);
   };
   const widerRadius = feed.wider?.radius;
   const territoryLabel = territoryEnabled && feed.browseCenter ? feed.zoneLabel : null;
+
+  const overview = territory.overview;
+  const metricTile = (id: 'today' | 'free' | 'recent') => {
+    if (!feed.browseCenter) return null;
+    const label = overview
+      ? formatTerritoryCount(overview.counts[id], overview.truncated[id])
+      : territory.error
+        ? 'Réessayer'
+        : '…';
+    return (
+      <HomeMapAction
+        variant="metric"
+        label={label}
+        detail={widgetNames[id]}
+        accessibilityLabel={widgetNames[id] + ' · ' + label}
+        disabled={overview ? !overview.ids[id].length : !territory.error}
+        onPress={() => {
+          if (!overview) {
+            void territory.refresh();
+            return;
+          }
+          AnalyticsService.track('territory_metric_clicked', { metric: id, count: overview.counts[id] });
+          feed.openExactEvents(overview.ids[id], id === 'recent' ? null : 'today');
+        }}
+      />
+    );
+  };
+  const sinceCard = territory.overview && (
+    <NewDiscoveriesBanner
+      count={territory.overview.counts.sinceVisit}
+      truncated={territory.overview.truncated.sinceVisit}
+      onPress={() => {
+        const overview = territory.overview;
+        if (!overview) return;
+        AnalyticsService.track('home_new_discoveries_opened', {
+          metric: 'since_visit',
+          count: overview.counts.sinceVisit,
+        });
+        feed.openExactEvents(overview.ids.sinceVisit, null);
+      }}
+    />
+  );
+  const nextCard = feed.nextEvent && (
+    <NextMomentCard
+      event={feed.nextEvent}
+      distanceLabel={feed.distanceLabelFor(feed.nextEvent)}
+      hearted={feed.isHearted(feed.nextEvent.id)}
+      pending={feed.pendingHearts.has(feed.nextEvent.id)}
+      onPress={() => feed.openEvent(feed.nextEvent!)}
+      onToggleHeart={() => {
+        if (feed.nextEvent) void feed.toggleHeart(feed.nextEvent);
+      }}
+      onOpenAgenda={feed.openAgenda}
+    />
+  );
+  const nearbyCard = feed.browseCenter && (
+    <NearbyMomentsSection
+      radar={territoryEnabled}
+      hints={friends.activity.hints}
+      footer={
+        territoryEnabled && feed.pulse ? (
+          <LocalPulseCard compact pulse={feed.pulse} complete={feed.complete} onExplore={feed.openPulse} />
+        ) : null
+      }
+      slot={feed.slot}
+      events={feed.rankedEvents}
+      totalCount={feed.slotCount}
+      complete={feed.complete}
+      loading={feed.poolLoading}
+      error={feed.poolError}
+      zoneLabel={feed.zoneLabel}
+      radiusKm={feed.browseRadiusKm}
+      onRadiusChange={setRadius}
+      reasonFor={feed.reasonFor}
+      pendingHearts={feed.pendingHearts}
+      onRetry={feed.retry}
+      distanceLabelFor={feed.distanceLabelFor}
+      isHearted={feed.isHearted}
+      canWiden={widerRadius != null}
+      widerCount={feed.wider?.count}
+      alternative={feed.alternative}
+      widerRadius={widerRadius}
+      showNextDays={false}
+      onSlotChange={feed.setSlot}
+      onPressEvent={feed.openEvent}
+      onToggleHeart={(event) => void feed.toggleHeart(event)}
+      onOpenMap={feed.openMapForSlot}
+      onWiden={() => {
+        if (widerRadius != null) feed.expand(widerRadius);
+      }}
+      onNextDays={feed.showNextDays}
+    />
+  );
+  const gemCard = gem.gem && (gem.gem.status === 'sealed' || gem.event) && (
+    <DailyGemCard
+      key={gem.key}
+      radiusKm={gem.gem.radiusKm}
+      event={gem.gem.status === 'revealed' ? gem.event : null}
+      revealing={gem.revealing}
+      hint={gem.event ? friends.activity.hints[gem.event.id] : undefined}
+      distanceLabel={gem.event ? feed.distanceLabelFor(gem.event) : null}
+      onReveal={() => {
+        haptics.light();
+        return gem.reveal().then((result) => {
+          if (!result) {
+            Alert.alert(
+              'Pépite indisponible',
+              'Impossible d’afficher cette sortie. Réessaie dans un instant.',
+            );
+            return false;
+          }
+          AnalyticsService.track('daily_gem_revealed', {
+            radius_bucket: result.radiusKm,
+            replaced: result.replaced,
+          });
+          return true;
+        });
+      }}
+      onOpen={feed.openTerritoryGem}
+    />
+  );
+  const activityCard = feed.snappedCenter && (
+    <TerritoryActivitySection
+      conditions={conditions}
+      visible={sceneVisible}
+      onBounds={(y, height) => {
+        viewport.current.sceneTop = y;
+        viewport.current.sceneHeight = height;
+        updateVisibility();
+      }}
+      overview={territory.overview}
+      loading={territory.loading}
+      error={territory.error}
+      radiusKm={feed.browseRadiusKm}
+      onWiden={setRadius}
+      onRetry={() => {
+        void territory.refresh();
+      }}
+      onOpenInfo={() => {
+        AnalyticsService.track('local_activity_info_opened', {
+          reliability: territory.overview?.reliability ?? 'insufficient',
+        });
+      }}
+    />
+  );
+  const friendsCard = (
+    <TerritoryLifeSection
+      key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
+      memories={signals.memories}
+      memoryError={signals.memoryError}
+      onRetry={signals.retryMemories}
+      userId={feed.profile?.id}
+      loadMore={signals.nextMemories}
+      onChanged={() => {
+        void signals.refresh();
+      }}
+      rows={rows}
+      preview={rotatePreview(preview, previewOffset)}
+      friendIds={friends.activity.authors}
+      onOpenMemory={openMemory}
+      onOpenSocial={(id) => {
+        const event = feed.poolEvents.find((item) => item.id === id);
+        if (event) feed.openEvent(event);
+      }}
+    />
+  );
 
   return (
     <View style={styles.container}>
@@ -201,7 +381,7 @@ export default function HomeScreen() {
         <HomeHeader
           greeting={feed.greeting}
           territoryMode={territoryEnabled}
-          conditions={previewDay ? undefined : conditions}
+          conditions={order.includes('weather') ? undefined : conditions}
           weatherPlace={feed.territorySource === 'gps' ? 'Autour de toi' : territoryLabel}
           avatarUrl={feed.profile?.avatar_url}
           displayName={feed.profile?.display_name}
@@ -220,14 +400,18 @@ export default function HomeScreen() {
         ref={scroll}
         contentContainerStyle={styles.content}
         scrollEventThrottle={100}
-        onLayout={event => {
+        onLayout={(event) => {
           viewport.current.height = event.nativeEvent.layout.height;
           updateVisibility();
         }}
-        onScroll={territoryEnabled ? event => {
-          viewport.current.top = event.nativeEvent.contentOffset.y;
-          updateVisibility();
-        } : undefined}
+        onScroll={
+          territoryEnabled
+            ? (event) => {
+                viewport.current.top = event.nativeEvent.contentOffset.y;
+                updateVisibility();
+              }
+            : undefined
+        }
         refreshControl={
           <RefreshControl
             refreshing={feed.refreshing}
@@ -247,208 +431,106 @@ export default function HomeScreen() {
           {territoryEnabled ? (
             <View style={styles.intro}>
               <TerritoryIntro
-                greeting={book ? dateLabel : buildTerritoryGreeting(feed.profile?.display_name, territory.now)}
+                greeting={buildTerritoryGreeting(feed.profile?.display_name, territory.now)}
                 label={territoryLabel}
                 radiusKm={feed.browseRadiusKm}
                 onRadius={setRadius}
-                onSearch={() => setMenu('choice')}
-                onUseMyPosition={!book && (feed.territorySource === 'manual' || feed.territorySource === 'profile') ? () => {
-                  feed.useMyPosition();
-                  if (!feed.deviceLocated) void feed.requestPermission();
-                } : undefined}
+                onSearch={openSearch}
+                onChoosePlace={() => setMenuOwner(userKey)}
+                onUseMyPosition={
+                  feed.territorySource === 'manual' || feed.territorySource === 'profile'
+                    ? () => {
+                        feed.useMyPosition();
+                        if (!feed.deviceLocated) void feed.requestPermission();
+                      }
+                    : undefined
+                }
               />
-              {feed.expanded && <HomeMapAction variant="textOnly" label="Rétablir mon rayon"
-                accessibilityLabel="Rétablir mon rayon" onPress={feed.restoreRadius} />}
-              {book && <HomeMapAction variant="textOnly" label="Retour à mon accueil"
-                accessibilityLabel="Retour à mon accueil" onPress={() => selectBook(null)} />}
-              {!previewDay && territory.since && territory.overview ? (
-                <NewDiscoveriesBanner
-                  count={territory.overview.counts.sinceVisit}
-                  truncated={territory.overview.truncated.sinceVisit}
-                  onPress={() => {
-                    const overview = territory.overview;
-                    if (!overview) return;
-                    AnalyticsService.track('home_new_discoveries_opened', {
-                      metric: 'since_visit',
-                      count: overview.counts.sinceVisit,
-                    });
-                    feed.openExactEvents(overview.ids.sinceVisit, null);
-                  }}
+              {feed.expanded && (
+                <HomeMapAction
+                  variant="textOnly"
+                  label="Rétablir mon rayon"
+                  accessibilityLabel="Rétablir mon rayon"
+                  onPress={feed.restoreRadius}
                 />
-              ) : null}
-              {!previewDay && territory.overview && !feed.poolLoading ? (
-                <LatestTerritoryEvents
-                  key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
-                  pool={feed.poolEvents}
-                  ids={latestIds}
-                  now={territory.now}
-                  onSelect={(events, index) => setPublications({ events, index, userId: feed.profile?.id })}
-                />
-              ) : null}
+              )}
             </View>
           ) : null}
-          {territoryEnabled && feed.snappedCenter ? (
-            <TerritoryActivitySection
-              dated={!!previewDay}
-              conditions={conditions}
-              visible={sceneVisible}
-              onBounds={(y, height) => {
-                viewport.current.sceneTop = y;
-                viewport.current.sceneHeight = height;
-                updateVisibility();
-              }}
-              overview={territory.overview}
-              loading={territory.loading}
-              error={territory.error}
-              radiusKm={feed.browseRadiusKm}
-              onWiden={setRadius}
-              onRetry={() => { void territory.refresh(); }}
-              onOpenInfo={() => {
-                AnalyticsService.track('local_activity_info_opened', {
-                  reliability: territory.overview?.reliability ?? 'insufficient',
-                });
-              }}
-              onMetric={(metric) => {
-                const overview = territory.overview;
-                if (!overview) return;
-                AnalyticsService.track('territory_metric_clicked', {
-                  metric,
-                  count: overview.counts[metric],
-                });
-                feed.openExactEvents(overview.ids[metric], metric === 'recent' ? null : 'today');
+          {!territoryEnabled && <ContextualHero hero={feed.hero} />}
+          {!feed.browseCenter && (
+            <EmptyState
+              icon={LocationGlyph}
+              title={feed.locationLoading ? 'Choisis ton point de départ' : 'Où as-tu envie de sortir ?'}
+              subtitle="Explore autour de ta position ou choisis une commune."
+              ctaLabel="Rechercher un lieu"
+              onCtaPress={() => setMenuOwner(userKey)}
+              secondaryCtaLabel={feed.locationLoading ? undefined : 'Utiliser ma position'}
+              onSecondaryCtaPress={feed.requestPermission}
+            />
+          )}
+          {territoryEnabled ? (
+            <HomeDashboard
+              key={userKey}
+              order={order}
+              save={saveOrder}
+              slots={{
+                today: metricTile('today'),
+                free: metricTile('free'),
+                recent: metricTile('recent'),
+                since: territory.since && overview && overview.counts.sinceVisit > 0 ? sinceCard : null,
+                next: nextCard,
+                gem: gemCard,
+                nearby: nearbyCard,
+                weather:
+                  conditions.weather !== 'unknown' && feed.browseCenter ? (
+                    <HomeWeatherBadge
+                      conditions={conditions}
+                      compact={false}
+                      paused={false}
+                      place={territoryLabel}
+                    />
+                  ) : null,
+                activity: activityCard,
+                friends: rows.length || signals.memories.length || signals.memoryError ? friendsCard : null,
               }}
             />
-          ) : null}
-          {!territoryEnabled ? <ContextualHero hero={feed.hero} /> : null}
-          {!book && feed.nextEvent ? (
-            <NextMomentCard
-              event={feed.nextEvent}
-              distanceLabel={feed.distanceLabelFor(feed.nextEvent)}
-              hearted={feed.isHearted(feed.nextEvent.id)}
-              pending={feed.pendingHearts.has(feed.nextEvent.id)}
-              onPress={() => feed.openEvent(feed.nextEvent!)}
-              onToggleHeart={() => { if (feed.nextEvent) void feed.toggleHeart(feed.nextEvent); }}
-              onOpenAgenda={feed.openAgenda}
-            />
-          ) : null}
+          ) : (
+            <>
+              {nextCard}
+              {nearbyCard}
+            </>
+          )}
           <PendingSuggestionAccess />
-          {!feed.browseCenter ? <EmptyState
-            icon={LocationGlyph}
-            title={feed.locationLoading ? 'Choisis ton point de départ' : 'Où as-tu envie de sortir ?'}
-            subtitle="Explore autour de ta position ou choisis une commune."
-            ctaLabel="Rechercher un lieu"
-            onCtaPress={territoryEnabled ? () => setMenu('choice') : openSearch}
-            secondaryCtaLabel={feed.locationLoading ? undefined : 'Utiliser ma position'}
-            onSecondaryCtaPress={feed.requestPermission}
-          /> : <NearbyMomentsSection
-            key={previewDay || 'live'}
-            dated={!!previewDay}
-            radar={territoryEnabled}
-            hints={friends.activity.hints}
-            footer={!previewDay && territoryEnabled && feed.pulse ? (
-              <LocalPulseCard compact pulse={feed.pulse} complete={feed.complete} onExplore={feed.openPulse} />
-            ) : null}
-            slot={feed.slot}
-            events={previewDay ? dated.events : feed.rankedEvents}
-            totalCount={previewDay ? territory.overview?.counts.today ?? 0 : feed.slotCount}
-            complete={previewDay ? true : feed.complete}
-            loading={previewDay ? territory.loading || dated.loading : feed.poolLoading}
-            error={previewDay ? territory.error || dated.error : feed.poolError}
-            zoneLabel={feed.zoneLabel}
-            radiusKm={feed.browseRadiusKm}
-            onRadiusChange={setRadius}
-            reasonFor={feed.reasonFor}
-            pendingHearts={feed.pendingHearts}
-            onRetry={previewDay ? territory.error ? territory.refresh : dated.retry : feed.retry}
-            distanceLabelFor={feed.distanceLabelFor}
-            isHearted={feed.isHearted}
-            canWiden={widerRadius != null}
-            widerCount={feed.wider?.count}
-            alternative={feed.alternative}
-            widerRadius={widerRadius}
-            showNextDays={false}
-            onSlotChange={feed.setSlot}
-            onPressEvent={feed.openEvent}
-            onToggleHeart={(event) => void feed.toggleHeart(event)}
-            onOpenMap={feed.openMapForSlot}
-            onWiden={() => { if (widerRadius != null) feed.expand(widerRadius); }}
-            onNextDays={feed.showNextDays}
-          />}
-          {!previewDay && gem.gem && (gem.gem.status === 'sealed' || gem.event) ? (
-            <DailyGemCard
-              key={gem.key}
-              radiusKm={gem.gem.radiusKm}
-              event={gem.gem.status === 'revealed' ? gem.event : null}
-              revealing={gem.revealing}
-              hint={gem.event ? friends.activity.hints[gem.event.id] : undefined}
-              distanceLabel={gem.event ? feed.distanceLabelFor(gem.event) : null}
-              onReveal={() => {
-                haptics.light();
-                return gem.reveal().then((result) => {
-                  if (!result) {
-                    Alert.alert('Pépite indisponible', 'Impossible d’afficher cette sortie. Réessaie dans un instant.');
-                    return false;
-                  }
-                  AnalyticsService.track('daily_gem_revealed', {
-                    radius_bucket: result.radiusKm,
-                    replaced: result.replaced,
-                  });
-                  return true;
-                });
-              }}
-              onOpen={feed.openTerritoryGem}
-            />
-          ) : null}
           {/* Keep the discovery sequence together, then separate it from community content. */}
-          {!previewDay && features.ads && feed.browseCenter && !feed.poolLoading && !feed.poolError && feed.rankedEvents.length > 0 ? (
+          {features.ads &&
+          feed.browseCenter &&
+          !feed.poolLoading &&
+          !feed.poolError &&
+          feed.rankedEvents.length > 0 ? (
             <AdCard slotId="home" inset />
           ) : null}
-          {!previewDay ? (
-            <TerritoryLifeSection
-              key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
-              memories={signals.memories}
-              memoryError={signals.memoryError}
-              onRetry={signals.retryMemories}
-              userId={feed.profile?.id}
-              loadMore={signals.nextMemories}
-              onChanged={() => { void signals.refresh(); }}
-              rows={rows}
-              preview={rotatePreview(preview, previewOffset)}
-              friendIds={friends.activity.authors}
-              onOpenMemory={openMemory}
-              onOpenSocial={id => {
-                const event = feed.poolEvents.find(item => item.id === id);
-                if (event) feed.openEvent(event);
-              }}
-            />
+          {!territoryEnabled && feed.pulse ? (
+            <LocalPulseCard pulse={feed.pulse} complete={feed.complete} onExplore={feed.openPulse} />
           ) : null}
-          {!territoryEnabled && feed.pulse ? <LocalPulseCard pulse={feed.pulse} complete={feed.complete} onExplore={feed.openPulse} /> : null}
           {accountKind === 'professionnel' ? null : (
             <HomeLumiaProposals compact={territoryEnabled} onPress={feed.openProposals} />
           )}
         </View>
       </ScrollView>
-      {menu && <HomeSearchMenu
-        initial={{ center: feed.browseCenter, label: territoryLabel || feed.zoneLabel, radiusKm: feed.browseRadiusKm, day: previewDay || feed.dayKey }}
-        onClose={() => setMenu(null)}
-        search={menu === 'events'}
-        hasLocation={feed.deviceLocated}
-        onSearch={openSearch}
-        onApply={() => {
-          setMenu(null);
-          feed.showSearchResults();
-        }}
-        onSelect={selectBook}
-      />}
-      {publications && publications.userId === feed.profile?.id && (
-        <PublicationViewer
-          selection={publications}
-          hints={friends.activity.hints}
-          isHearted={feed.isHearted}
-          pendingHearts={feed.pendingHearts}
-          onToggleHeart={feed.toggleHeart}
-          onOpen={feed.openEvent}
-          onClose={() => setPublications(null)}
+      {menuOwner === userKey && (
+        <HomeSearchMenu
+          initial={{
+            center: feed.territorySource === 'manual' ? feed.browseCenter : null,
+            label: territoryLabel || feed.zoneLabel,
+            radiusKm: feed.browseRadiusKm,
+          }}
+          onClose={() => setMenuOwner(null)}
+          onSelect={(place) => {
+            feed.restoreRadius();
+            feed.setHomePlace(place);
+            setMenuOwner(null);
+            scroll.current?.scrollTo({ y: 0, animated: false });
+          }}
         />
       )}
       <GuestGateModal

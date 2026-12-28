@@ -24,7 +24,7 @@ type Props = {
   error: string | null;
   radiusKm: number;
   onWiden: (radiusKm: TerritoryRadiusKm) => void;
-  onMetric: (metric: Metric) => void;
+  onMetric?: (metric: Metric) => void;
   onRetry: () => void;
   onOpenInfo?: () => void;
 };
@@ -84,11 +84,11 @@ export function TerritoryActivitySection({
               <Text style={styles.actionLabel}>Élargir à {nextRadius} km</Text>
             </Pressable>
           ) : null}
-          <TerritoryMetricsRow dated={dated}
+          {onMetric && <TerritoryMetricsRow dated={dated}
             counts={overview.counts}
             truncated={overview.truncated}
             onPress={onMetric}
-          />
+          />}
         </View>
       ) : null}
       <LocalActivityInfoSheet dated={dated}

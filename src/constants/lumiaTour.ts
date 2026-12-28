@@ -126,8 +126,8 @@ export function buildLumiaTourSteps(opts: BuildOpts): LumiaTourStep[] {
 
   steps.push({
     id: 'map',
-    title: 'La carte',
-    body: 'Tout ce qui se passe autour de toi, sur le territoire. Filtre, approche-toi, ouvre un moment.',
+    title: 'Recherche',
+    body: 'Choisis une date, un lieu et tes filtres. Passe de la liste à la carte pour explorer les mêmes sorties.',
     target: 'map',
     href: '/(tabs)/map',
   });
