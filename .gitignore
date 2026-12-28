@@ -34,6 +34,7 @@ yarn-error.*
 *.pem
 
 # local env files (never commit secrets)
+scripts/seed-home/.credentials.json
 .env
 .env.*
 !.env.example
