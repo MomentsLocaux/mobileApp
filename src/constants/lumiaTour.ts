@@ -1,5 +1,7 @@
 export type LumiaTourStepId =
   | 'home'
+  | 'widgets'
+  | 'searchViews'
   | 'proposals'
   | 'map'
   | 'favorites'
@@ -12,6 +14,8 @@ export type LumiaTourStepId =
 /** Control to spotlight for a given step. */
 export type LumiaTourTargetId =
   | 'home'
+  | 'widgets'
+  | 'searchViews'
   | 'proposals'
   | 'map'
   | 'favorites'
@@ -39,15 +43,13 @@ export type LumiaTourStep = {
   href?: LumiaTourHref;
 };
 
-import { LUMIA_AVATAR_LOCAL, LUMIA_NAME, LUMIA_TOUR_LOCAL } from '@/constants/lumia';
-
-export { LUMIA_AVATAR_LOCAL, LUMIA_NAME, LUMIA_TOUR_LOCAL };
-
 export const LUMIA_INTRO =
-  'Je suis Lumia. Après ton profil, je te fais un tour rapide de l’app — tu pourras le rejouer dans Paramètres.';
+  'Je suis Lumia. Après la création de ton profil, je te montrerai où trouver tes premiers moments. Tu peux rejouer le tour dans les paramètres.';
 
 export const LUMIA_TOUR_TARGET_RADIUS: Record<LumiaTourTargetId, number> = {
   home: 20,
+  widgets: 20,
+  searchViews: 24,
   proposals: 20,
   map: 20,
   favorites: 20,
@@ -57,13 +59,7 @@ export const LUMIA_TOUR_TARGET_RADIUS: Record<LumiaTourTargetId, number> = {
   headerNotifications: 20,
 };
 
-const LUMIA_TOUR_TAB_TARGETS = new Set<LumiaTourTargetId>([
-  'home',
-  'proposals',
-  'map',
-  'favorites',
-  'menu',
-]);
+const LUMIA_TOUR_TAB_TARGETS = new Set<LumiaTourTargetId>(['home', 'proposals', 'map', 'favorites', 'menu']);
 
 const LUMIA_TOUR_HEADER_TARGETS = new Set<LumiaTourTargetId>([
   'headerProfile',
@@ -99,91 +95,117 @@ export function lumiaTourAndroidScrimInsets(
 type BuildOpts = {
   isProfessionnel: boolean;
   lumiaChat: boolean;
+  dashboard: boolean;
 };
 
-export function buildLumiaTourSteps(opts: BuildOpts): LumiaTourStep[] {
+export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: BuildOpts): LumiaTourStep[] {
   const steps: LumiaTourStep[] = [
     {
       id: 'home',
-      title: opts.isProfessionnel ? 'Ton tableau de bord' : 'L’accueil',
-      body: opts.isProfessionnel
-        ? 'Ici tu suis ta présence. Les moments près de toi restent à un tap.'
-        : 'Ici je te montre les moments près de toi. C’est le point de départ.',
+      title: 'Ton accueil',
       target: 'home',
       href: '/(tabs)',
+      body: dashboard
+        ? 'Ici, tes widgets suivent ta commune et ton rayon. Tu peux chercher une sortie ailleurs sans déplacer ton accueil.'
+        : 'Retrouve les sorties près de toi. Pour explorer une autre ville, ouvre Recherche.',
     },
   ];
-
-  if (!opts.isProfessionnel) {
+  if (dashboard)
+    steps.push({
+      id: 'widgets',
+      title: 'Choisis tes widgets',
+      target: 'widgets',
+      href: '/(tabs)',
+      body: 'Ajoute ou retire des widgets ici. Maintiens une ligne pour la déplacer, puis touche « Enregistrer ».',
+    });
+  if (!isProfessionnel)
     steps.push({
       id: 'proposals',
-      title: 'Les propositions',
-      body: 'Je te glisse des idées à explorer. Swipe, garde, ou passe — à ton rythme.',
+      title: 'Propositions',
       target: 'proposals',
       href: '/(tabs)/proposals',
+      body: 'Fais glisser une affiche à droite pour aimer ou à gauche pour passer. Une simple pression ouvre la fiche.',
     });
-  }
-
-  steps.push({
-    id: 'map',
-    title: 'Recherche',
-    body: 'Choisis une date, un lieu et tes filtres. Passe de la liste à la carte pour explorer les mêmes sorties.',
-    target: 'map',
-    href: '/(tabs)/map',
-  });
-
-  if (!opts.isProfessionnel) {
+  steps.push(
+    {
+      id: 'map',
+      title: 'Recherche',
+      target: 'map',
+      href: '/(tabs)/map',
+      body: 'Choisis un lieu, un rayon et une date. Affine les résultats par catégorie, puis sélectionne ton tri.',
+    },
+    {
+      id: 'searchViews',
+      title: 'De la liste à la carte',
+      target: 'searchViews',
+      href: '/(tabs)/map',
+      body: 'Passe d’une vue à l’autre sans perdre tes filtres. En liste, fais défiler les photos ou touche le titre pour ouvrir la fiche.',
+    },
+  );
+  if (!isProfessionnel)
     steps.push({
       id: 'favorites',
       title: 'Ton agenda',
-      body: 'Les moments que tu notes atterrissent ici, semaine par semaine. Un cœur, et tu les retrouves.',
       target: 'favorites',
       href: '/(tabs)/favorites',
+      body: 'Touche le cœur d’une sortie pour la retrouver à la bonne date. Tu peux ensuite parcourir tes semaines.',
     });
-  }
-
   steps.push({
     id: 'menu',
-    title: 'Le menu',
-    body: 'En bas à droite : paramètres, communauté, et le reste de l’app. Un tap et c’est ouvert.',
+    title: 'Profil et réglages',
     target: 'menu',
     href: '/(tabs)',
+    body: 'Ton portrait en bas à droite ouvre le menu. Retrouve ton profil et les paramètres pour régler tes alertes ou rejouer ce tour.',
   });
-
-  if (!opts.isProfessionnel) {
+  if (!isProfessionnel) {
     steps.push({
       id: 'headerProfile',
       title: 'Ton profil',
-      body: 'En haut à gauche, c’est toi. Tap pour voir et modifier ton profil.',
       target: 'headerProfile',
       href: '/(tabs)',
+      body: 'Ton portrait dans l’en-tête ouvre directement ton profil. Tu peux y modifier tes informations.',
     });
-
-    if (opts.lumiaChat) {
+    if (lumiaChat)
       steps.push({
         id: 'headerChat',
-        title: 'Moi, en haut à droite',
-        body: 'Une question ? Ce petit portrait, c’est moi. Tap dessus et on se parle quand tu veux.',
+        title: 'Une question ?',
         target: 'headerChat',
         href: '/(tabs)',
+        body: 'Touche mon portrait pour discuter avec moi. Demande-moi par exemple une idée pour ce week-end.',
       });
-    }
-
     steps.push({
       id: 'headerNotifications',
-      title: 'Les notifications',
-      body: 'La cloche, en haut à droite. Rien d’important ne te passe sous le nez.',
+      title: 'Tes notifications',
       target: 'headerNotifications',
       href: '/(tabs)',
+      body: 'La cloche regroupe tes notifications. Tu peux les consulter ici quand tu veux.',
     });
   }
-
   steps.push({
     id: 'closing',
     title: 'À toi de jouer',
-    body: 'Explore, glisse, ouvre des moments. L’app est à toi — et je ne suis jamais loin si tu te perds.',
     href: '/(tabs)',
+    body: dashboard
+      ? 'Commence par choisir tes widgets ou ouvre Recherche pour préparer ta prochaine sortie.'
+      : 'Ouvre Recherche pour trouver ta prochaine sortie, en liste ou sur la carte.',
   });
-
   return steps;
+}
+
+/** Leave the highlighted control visible, even with a large text scale. */
+export function tourPanelBounds(
+  height: number,
+  safeTop: number,
+  safeBottom: number,
+  target?: LumiaTourTargetRect,
+) {
+  const top = safeTop + 12;
+  const bottom = safeBottom + 12;
+  if (!target || target.y < 0 || target.y + target.height > height) return { top, bottom };
+  const above = target.y - 12 - top;
+  const below = height - bottom - target.y - target.height - 12;
+  if (Math.max(above, below) < 144) return { top, bottom };
+  return above > below
+    ? { top, bottom: height - target.y + 12 }
+    : { top: target.y + target.height + 12, bottom };
 }

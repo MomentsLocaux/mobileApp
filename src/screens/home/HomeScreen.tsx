@@ -28,8 +28,9 @@ import { PendingSuggestionAccess } from '@/components/home/PendingSuggestionAcce
 import { useHomeFriends } from '@/hooks/useHomeFriends';
 import { AdCard } from '@/components/ads/AdCard';
 import { EmptyState } from '@/components/ui';
-import { features } from '@/config/features';
+import { features, homeDashboardEnabled } from '@/config/features';
 import { colors, spacing } from '@/constants/theme';
+import { useLumiaTourStore } from '@/store/lumiaTourStore';
 import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { useHomeFeed } from '@/hooks/useHomeFeed';
@@ -55,6 +56,10 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
+  const showWidgetsTarget = useLumiaTourStore(state => state.activeTargetId === 'widgets');
+  useEffect(() => {
+    if (showWidgetsTarget) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [showWidgetsTarget]);
   const [menuOwner, setMenuOwner] = useState<string | null>(null);
   const openSearch = () => router.navigate('/(tabs)/map');
   const feed = useHomeFeed();
@@ -65,7 +70,7 @@ export default function HomeScreen() {
     feed.restoreRadius();
     feed.setBrowseRadius(radiusKm);
   };
-  const territoryEnabled = features.homeTerritory || __DEV__;
+  const territoryEnabled = homeDashboardEnabled;
   const [sceneVisible, setSceneVisible] = useState(true);
   const viewport = useRef({ top: 0, height: 0, sceneTop: 0, sceneHeight: 0, visible: true });
   const updateVisibility = () => {

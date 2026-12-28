@@ -14,24 +14,24 @@ type Props = {
   showProfessionnel?: boolean;
 };
 
-const MVP_NEXT = ['Ton quartier', 'Tes envies', 'Tes découvertes'];
+const MVP_NEXT = ['Accueil', 'Recherche', 'Agenda'];
 
 const PARTICULIER_NEXT = [
   'Choisir ton quartier et tes thèmes',
-  'Autoriser les notifications et la position',
+  'Choisir tes alertes et tes préférences de localisation',
   'Ajouter un portrait pour les autres membres',
   'Proposer des moments, seulement si tu le souhaites',
 ];
 
 const PROFESSIONNEL_NEXT = [
   'Préciser ton type d’activité',
-  'Autoriser les notifications et la position',
+  'Choisir tes alertes et tes préférences de localisation',
   'Relier ton agenda existant, si tu en as un',
   'Suivre les réactions à tes moments',
 ];
 
 export const MVP_PROMISE =
-  'Ton quartier, tes envies. Fais de la place aux découvertes près de chez toi.';
+  'Découvre les sorties près de toi, explore d’autres villes et garde tes coups de cœur dans ton agenda.';
 
 /**
  * Welcome — dual door when Diffuseur is on; single discovery pitch otherwise (MVP).
@@ -54,7 +54,7 @@ export function OnboardingWelcomeStep({
         <View style={styles.discoverySteps}>
           {MVP_NEXT.map((line, index) => (
             <View key={line} style={styles.discoveryStep}>
-              <BrandIcon name={(['pin', 'sparkles', 'calendar'] as const)[index]} size={24} />
+              <BrandIcon name={(['home', 'search', 'calendar'] as const)[index]} size={24} />
               <Text style={styles.discoveryLabel}>{line}</Text>
             </View>
           ))}

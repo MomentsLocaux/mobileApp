@@ -5,7 +5,7 @@ type LumiaTourStore = {
   replayRequested: boolean;
   requestReplay: () => void;
   consumeReplay: () => void;
-  /** Android-only: icon highlighted in place. iOS keeps the spotlight hole. */
+  /** Current target controls visibility and measurement across platforms. */
   activeTargetId: LumiaTourTargetId | null;
   setActiveTargetId: (id: LumiaTourTargetId | null) => void;
   /** Laid-out home header height, used so the Android scrim clears that band. */

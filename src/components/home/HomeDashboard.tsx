@@ -1,3 +1,4 @@
+import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
 import React, { useRef, useState } from 'react';
 import {
   Alert,
@@ -31,6 +32,7 @@ type Props = {
 const mini = new Set<Widget>(['today', 'free', 'recent', 'weather']);
 
 export function HomeDashboard({ order, save, slots }: Props) {
+  const widgetsTarget = useLumiaTourTarget('widgets');
   const [editing, setEditing] = useState(false);
   const { fontScale } = useWindowDimensions();
   const ids = visibleWidgets(order, (id) => Boolean(slots[id]));
@@ -42,7 +44,8 @@ export function HomeDashboard({ order, save, slots }: Props) {
   }
   return (
     <>
-      <Pressable style={styles.button} accessibilityRole="button" onPress={() => setEditing(true)}>
+      <Pressable ref={widgetsTarget.ref} onLayout={widgetsTarget.onLayout} collapsable={false}
+        style={styles.button} accessibilityRole="button" onPress={() => setEditing(true)}>
         <Text style={styles.label}>Personnaliser mon accueil</Text>
       </Pressable>
       {rows.map((row) =>

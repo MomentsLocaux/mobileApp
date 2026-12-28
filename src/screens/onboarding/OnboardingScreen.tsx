@@ -920,17 +920,17 @@ export default function OnboardingScreen() {
         {stepId === 'promises' && (
           <View style={styles.welcomeHeader}>
             <Text style={styles.welcomeTitle} accessibilityRole="header">
-              Découvre ce que{'\n'}Moments Locaux t’offre
+              Prends tes repères
             </Text>
             <Text style={styles.welcomeSubtitle}>
-              Ouvre les promesses qui te donnent envie.
+              Essaie ces exemples. Tes choix ici ne seront pas enregistrés.
             </Text>
           </View>
         )}
 
         {stepId === 'promises' && (
           <View key="promises" style={styles.stepContainer}>
-            <OnboardingPromisesStep />
+            <OnboardingPromisesStep professional={isProfessionnel} />
           </View>
         )}
 
@@ -942,7 +942,7 @@ export default function OnboardingScreen() {
             </Text>
             <Text style={styles.welcomeSubtitle}>
               {isReplay
-                ? 'Reprends les étapes : ton nom, ton quartier, tes thèmes et ton portrait.'
+                ? 'Retrouve les nouveautés et ajuste ton profil.'
                 : features.diffuseur
                   ? 'Pour te montrer ce qui se passe près de toi.'
                   : MVP_PROMISE}
@@ -1170,12 +1170,12 @@ export default function OnboardingScreen() {
         {stepId === 'location' && (
           <View key="location" style={styles.stepContainer}>
             <Text style={styles.stepTitle} accessibilityRole="header">
-              {isProfessionnel ? 'Où es-tu basé ?' : 'Où veux-tu explorer ?'}
+              {isProfessionnel ? 'Où es-tu basé ?' : 'Quelle est ta commune ?'}
             </Text>
             <Text style={styles.helper}>
               {isProfessionnel
                 ? 'Tes publications s’ancrent sur ce territoire.'
-                : 'On affiche les moments autour de ce lieu.'}
+                : 'Ce lieu sert de repère à l’accueil quand ta position est indisponible. Tu peux chercher ailleurs dans Recherche.'}
             </Text>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Ville ou quartier</Text>

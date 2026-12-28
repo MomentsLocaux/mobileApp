@@ -1,3 +1,5 @@
+import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
+import { useLumiaTourStore } from '@/store/lumiaTourStore';
 import { DiscoveryList } from '@/components/search/DiscoveryList';
 import { SortControl } from '@/components/filters';
 import { useLocalPreference } from '@/hooks/useLocalPreference';
@@ -148,6 +150,8 @@ export default function MapScreen() {
   const { focus: focusParam } = useLocalSearchParams<{ focus?: string | string[] }>();
   const focus = normalizeMapFocusParam(focusParam);
   const isMapFocused = useIsFocused();
+  const searchViewsTarget = useLumiaTourTarget('searchViews');
+  const showSearchTab = useLumiaTourStore(state => state.activeTargetId === 'map');
   const { requestPermission: requestLocationPermission } = useLocation();
   const reduceMotion = useReduceMotion();
 
@@ -275,11 +279,11 @@ export default function MapScreen() {
   }, [isSheetDragging, sheetDraggingRef]);
 
   useAnimatedReaction(
-    () => listMode ? 1 : resolveMapTabBarProgress(sheetProgress.value),
+    () => listMode || showSearchTab ? 1 : resolveMapTabBarProgress(sheetProgress.value),
     (progress) => {
       tabBarProgress.value = progress;
     },
-    [tabBarProgress, listMode],
+    [tabBarProgress, listMode, showSearchTab],
   );
 
   const userLocation = useMemo(() => {
@@ -1459,7 +1463,7 @@ export default function MapScreen() {
               <Text style={{color: colors.brand.text}}>Retour à ma recherche</Text>
             </TouchableOpacity>
           )}
-          <View style={styles.switchRow}>
+          <View ref={searchViewsTarget.ref} onLayout={searchViewsTarget.onLayout} collapsable={false} style={styles.switchRow}>
             {(['list', 'map'] as const).map(mode => {
               const selected = listMode === (mode === 'list');
               return <TouchableOpacity key={mode} accessibilityRole="tab" accessibilityState={{selected}}

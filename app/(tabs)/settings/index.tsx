@@ -64,7 +64,7 @@ export default function SettingsScreen() {
   const handleReplayLumiaTour = () => {
     Alert.alert(
       'Rejouer le tour Lumia',
-      'Lumia te refait le tour de l’accueil, de la carte et des autres onglets. Tu pourras passer à tout moment.',
+      'Lumia te guide sur l’accueil et dans Recherche, en liste et sur la carte. Tu peux passer le tour à tout moment.',
       [
         { text: 'Annuler', style: 'cancel' },
         {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/hooks';
-import { features } from '@/config/features';
+import { features, homeDashboardEnabled } from '@/config/features';
 import { buildLumiaTourSteps, type LumiaTourStep } from '@/constants/lumiaTour';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import {
@@ -22,6 +22,7 @@ export function useLumiaTour() {
       buildLumiaTourSteps({
         isProfessionnel: accountKind === 'professionnel',
         lumiaChat: features.lumiaChat,
+        dashboard: homeDashboardEnabled,
       }),
     [accountKind],
   );

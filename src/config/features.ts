@@ -100,3 +100,6 @@ export type FeatureFlag = keyof typeof features;
 export function isFeatureEnabled(flag: FeatureFlag): boolean {
   return features[flag];
 }
+
+/** Keep discovery previews and Lumia aligned with the actual Home rollout. */
+export const homeDashboardEnabled = features.homeTerritory || (typeof __DEV__ !== 'undefined' && __DEV__);
