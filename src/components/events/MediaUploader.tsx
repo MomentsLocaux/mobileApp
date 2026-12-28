@@ -33,11 +33,6 @@ export function MediaUploader({
 
   const pickImage = async (onPicked: (uri: string) => void, source: 'library' | 'camera') => {
     if (source === 'library') {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission requise', 'Autorisez l’accès à vos photos pour sélectionner une image.');
-        return;
-      }
       const mediaTypes = [(ImagePicker as any).MediaType?.Images ?? 'images'] as any;
       const result = await ImagePicker.launchImageLibraryAsync({
         allowsEditing: true,

@@ -28,12 +28,9 @@ const buildAsset = (asset: ImagePicker.ImagePickerAsset): ImageAsset => ({
 export const useImagePicker = (): UseImagePickerResult => {
   const [selectedImage, setSelectedImage] = useState<ImageAsset | null>(null);
 
-  const requestPermission = async (type: 'camera' | 'library') => {
+  const requestCameraPermission = async () => {
     try {
-      const { status } =
-        type === 'camera'
-          ? await ImagePicker.requestCameraPermissionsAsync()
-          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
       return status === 'granted';
     } catch (err) {
       console.warn('Permission error', err);
@@ -42,11 +39,6 @@ export const useImagePicker = (): UseImagePickerResult => {
   };
 
   const pickImage = useCallback(async (options?: { aspect?: [number, number]; allowsEditing?: boolean }) => {
-    const ok = await requestPermission('library');
-    if (!ok) {
-      console.warn('Permission to access gallery denied');
-      return null;
-    }
 
     try {
       const mediaTypes = [(ImagePicker as any).MediaType?.Images ?? 'images'] as any;
@@ -72,11 +64,6 @@ export const useImagePicker = (): UseImagePickerResult => {
   }, []);
 
   const pickImages = useCallback(async (options?: { allowsEditing?: boolean; maxSelection?: number }) => {
-    const ok = await requestPermission('library');
-    if (!ok) {
-      console.warn('Permission to access gallery denied');
-      return [];
-    }
 
     try {
       const mediaTypes = [(ImagePicker as any).MediaType?.Images ?? 'images'] as any;
@@ -100,7 +87,7 @@ export const useImagePicker = (): UseImagePickerResult => {
   }, []);
 
   const takePhoto = useCallback(async (options?: { aspect?: [number, number]; allowsEditing?: boolean }) => {
-    const ok = await requestPermission('camera');
+    const ok = await requestCameraPermission();
     if (!ok) {
       console.warn('Permission to access camera denied');
       return null;

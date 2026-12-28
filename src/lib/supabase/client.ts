@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { CONTESTS_ENABLED } from '@/config/contests.flags';
 import { assertAppStorageBucket } from '@/utils/storage-buckets';
 
-const supabaseUrl = Constants.expoConfig?.extra?.supabaseUrl || process.env.EXPO_PUBLIC_SUPABASE_URL;
+export const supabaseUrl = Constants.expoConfig?.extra?.supabaseUrl || process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey =
   Constants.expoConfig?.extra?.supabaseAnonKey || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 

@@ -1,9 +1,4 @@
-/**
- * supabase-js PKCE calls `crypto.getRandomValues` and `crypto.subtle.digest('SHA-256')`.
- * Once `crypto` exists, the verifier no longer falls back to `Math.random`, so a
- * partial object crashes Google sign-in with "getRandomValues is not a function".
- * Both stay in JS so the current dev binary does not need a new native module.
- */
+/** Supabase PKCE requires both a secure random source and a SHA-256 digest. */
 
 function rotr(value: number, bits: number): number {
   return (value >>> bits) | (value << (32 - bits));
@@ -134,15 +129,26 @@ const subtle = {
   },
 };
 
-function getRandomValues<T extends ArrayBufferView>(array: T): T {
-  if (array.byteLength > 65536) {
-    throw new Error('QuotaExceededError');
-  }
-  const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
-  for (let index = 0; index < bytes.length; index += 1) {
-    bytes[index] = Math.floor(Math.random() * 256);
-  }
-  return array;
+type FillBytes = (bytes: Uint8Array) => void;
+
+function nativeRandom(bytes: Uint8Array) {
+  // Lazy loading keeps the rest of the app available on an outdated native build.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const expo: typeof import('expo-crypto') = require('expo-crypto');
+  expo.getRandomValues(bytes);
+}
+
+function secureRandomValues(fill: FillBytes) {
+  return function getRandomValues<T extends ArrayBufferView>(array: T): T {
+    if (array.byteLength > 65536) throw new Error('QuotaExceededError');
+    const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+    try {
+      fill(bytes);
+    } catch {
+      throw new Error('Générateur sécurisé indisponible. Mets à jour l’application puis réessaie.');
+    }
+    return array;
+  };
 }
 
 function defineCryptoMember(target: object, key: 'subtle' | 'getRandomValues', value: unknown): void {
@@ -153,7 +159,7 @@ function defineCryptoMember(target: object, key: 'subtle' | 'getRandomValues', v
   }
 }
 
-export function installWebCrypto(): void {
+export function installWebCrypto(fill: FillBytes = nativeRandom): void {
   if (typeof globalThis.TextEncoder !== 'function') {
     class Utf8Encoder {
       encode(input: string): Uint8Array {
@@ -170,7 +176,7 @@ export function installWebCrypto(): void {
   if (hasDigest && hasRandom) return;
 
   const base = (current ?? {}) as Crypto;
-  if (!hasRandom) defineCryptoMember(base, 'getRandomValues', getRandomValues);
+  if (!hasRandom) defineCryptoMember(base, 'getRandomValues', secureRandomValues(fill));
   if (!hasDigest) defineCryptoMember(base, 'subtle', subtle);
   if (!current) {
     Object.defineProperty(globalThis, 'crypto', { value: base, configurable: true });

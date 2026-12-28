@@ -21,6 +21,9 @@ export function isOwnedAccountStoragePath(bucket: string, path: string, userId: 
     );
   }
 
+  if (bucket === 'event-review') {
+    return parts.length === 2 && parts[0] === userId && /^(poster|contrib)-[a-f0-9-]{36}[.]jpg$/.test(parts[1]);
+  }
   if (bucket === 'event-media') {
     if (parts[0] === 'category-defaults') return false;
     if ((parts[0] === 'event-covers' || parts[0] === 'gallery') && parts[1] === userId && parts.length >= 3) {

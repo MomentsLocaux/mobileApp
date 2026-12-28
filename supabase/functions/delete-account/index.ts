@@ -27,6 +27,9 @@ const isOwnedAccountStoragePath = (bucket: string, path: string, userId: string)
       parts.length >= 3
     );
   }
+  if (bucket === 'event-review') {
+    return parts.length === 2 && parts[0] === userId && /^(poster|contrib)-[a-f0-9-]{36}[.]jpg$/.test(parts[1]);
+  }
   if (bucket === 'event-media') {
     if (parts[0] === 'category-defaults') return false;
     if ((parts[0] === 'event-covers' || parts[0] === 'gallery') && parts[1] === userId && parts.length >= 3) {
@@ -93,6 +96,7 @@ serve(async (req) => {
   const storagePaths: Record<string, Set<string>> = {
     avatar: new Set<string>(),
     'event-media': new Set<string>(),
+    'event-review': new Set<string>(),
   };
   const retainedEventMedia = new Set<string>();
 
@@ -122,6 +126,7 @@ serve(async (req) => {
     }
   };
 
+  await listFolder('event-review', user.id);
   await listFolder('avatar', `avatars/${user.id}`);
   await listFolder('avatar', `profile-covers/${user.id}`);
   await listFolder('event-media', `event-covers/${user.id}`);

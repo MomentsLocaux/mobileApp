@@ -12,10 +12,15 @@ describe('installWebCrypto', () => {
     });
 
     try {
-      installWebCrypto();
+      installWebCrypto((target) => target.fill(7));
       const bytes = new Uint8Array(16);
       const returned = globalThis.crypto.getRandomValues(bytes);
       assert.equal(returned, bytes);
+      assert.ok(bytes.every(value => value === 7));
+      const offset = new Uint8Array(4);
+      globalThis.crypto.getRandomValues(offset.subarray(1, 3));
+      assert.deepEqual([...offset], [0, 7, 7, 0]);
+      assert.throws(() => globalThis.crypto.getRandomValues(new Uint8Array(65537)), /QuotaExceededError/);
       const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc'));
       assert.equal(
         Buffer.from(digest).toString('hex'),
@@ -29,4 +34,19 @@ describe('installWebCrypto', () => {
       });
     }
   });
+});
+
+it('stops if secure randomness fails and preserves an existing implementation', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  try {
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+    installWebCrypto(() => { throw new Error('native unavailable'); });
+    const first = globalThis.crypto.getRandomValues;
+    installWebCrypto(bytes => bytes.fill(1));
+    assert.equal(globalThis.crypto.getRandomValues, first);
+    assert.throws(() => globalThis.crypto.getRandomValues(new Uint8Array(32)), /Générateur sécurisé/);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+    else Reflect.deleteProperty(globalThis, 'crypto');
+  }
 });
