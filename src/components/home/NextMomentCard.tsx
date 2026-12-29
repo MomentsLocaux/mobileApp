@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AgendaIcon } from '@/components/ui/ActionIcons';
@@ -20,6 +21,7 @@ export function NextMomentCard({ event, distanceLabel, hearted, pending, onPress
   return (
     <View style={styles.card}>
       <View style={styles.header}>
+          <WidgetArt id="next" mode="header" />
         <Text style={styles.kicker}>Ton prochain moment</Text>
         <HomeMapAction icon={AgendaIcon} label="Agenda"
           accessibilityLabel="Ouvrir l’agenda à la date de ce moment" onPress={onOpenAgenda} />
@@ -39,6 +41,6 @@ export function NextMomentCard({ event, distanceLabel, hearted, pending, onPress
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: spacing.l },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: spacing.sm },
+  header: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: spacing.sm },
   kicker: { ...typography.h6, fontWeight: '700', color: colors.brand.text, flexShrink: 1 },
 });

@@ -36,6 +36,19 @@ export const widgetNames = {
   friends: 'Mes suivis',
 };
 export type Widget = keyof typeof widgetNames;
+export const widgetDescriptions: Record<Widget, string> = {
+  today: 'Compte les sorties prévues aujourd’hui dans ta zone. Touche le nombre pour les retrouver dans la recherche.',
+  free: 'Retrouve les sorties du jour annoncées comme gratuites dans ta zone.',
+  recent: 'Découvre les événements publiés ces dernières 24 heures, même s’ils ont lieu plus tard.',
+  since: 'Retrouve les nouvelles annonces de ta zone depuis ta dernière visite. Ce widget apparaît quand il y a du nouveau.',
+  next: 'Affiche la prochaine sortie de ton agenda et te donne accès à sa fiche.',
+  gem: 'Ouvre le cadeau pour découvrir la sortie surprise du jour près de chez toi.',
+  nearby: 'Parcours les sorties autour de ta zone et ajuste le rayon ou le créneau horaire.',
+  weather: 'Consulte la météo de ta zone. Touche le widget pour voir les prévisions de la journée.',
+  activity: 'Une jauge te montre à quel point ta zone est animée en fonction des sorties locales.',
+  friends: 'Découvre les moments partagés par la communauté et les sorties qui intéressent tes amis.',
+};
+
 export const allWidgets = Object.keys(widgetNames) as Widget[];
 export const defaultWidgets: Widget[] = ['today', 'free', 'since', 'next', 'gem'];
 export const maxWidgets = 8;

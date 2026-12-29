@@ -1,6 +1,6 @@
 import { useHomeTiming } from '@/hooks/useHomeTiming';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, Text, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandIcon } from '@/components/ui/BrandIcon';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
@@ -29,7 +29,7 @@ import { useHomeFriends } from '@/hooks/useHomeFriends';
 import { AdCard } from '@/components/ads/AdCard';
 import { EmptyState } from '@/components/ui';
 import { features, homeDashboardEnabled } from '@/config/features';
-import { colors, spacing } from '@/constants/theme';
+import { colors, spacing, typography } from '@/constants/theme';
 import { useLumiaTourStore } from '@/store/lumiaTourStore';
 import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
@@ -223,10 +223,9 @@ export default function HomeScreen() {
         ? 'Réessayer'
         : '…';
     return (
-      <HomeMapAction
-        variant="metric"
-        label={label}
-        detail={widgetNames[id]}
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.metric, pressed && { opacity: 0.75 }]}
         accessibilityLabel={widgetNames[id] + ' · ' + label}
         disabled={overview ? !overview.ids[id].length : !territory.error}
         onPress={() => {
@@ -237,7 +236,10 @@ export default function HomeScreen() {
           AnalyticsService.track('territory_metric_clicked', { metric: id, count: overview.counts[id] });
           feed.openExactEvents(overview.ids[id], id === 'recent' ? null : 'today');
         }}
-      />
+      >
+        <Text style={!overview && territory.error ? styles.caption : styles.value}>{label}</Text>
+        <Text style={styles.caption}>{widgetNames[id]}</Text>
+      </Pressable>
     );
   };
   const sinceCard = territory.overview && (
@@ -490,6 +492,7 @@ export default function HomeScreen() {
                   conditions.weather !== 'unknown' && feed.browseCenter ? (
                     <HomeWeatherBadge
                       conditions={conditions}
+                      dashboard
                       compact={false}
                       paused={false}
                       place={territoryLabel}
@@ -556,6 +559,9 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  metric: { flex: 1, justifyContent: 'flex-end', padding: spacing.md, paddingTop: 50 },
+  value: { ...typography.h2, fontSize: 34, lineHeight: 43, color: colors.brand.surface },
+  caption: { ...typography.label, color: colors.brand.surface },
   container: {
     flex: 1,
     backgroundColor: colors.brand.page,

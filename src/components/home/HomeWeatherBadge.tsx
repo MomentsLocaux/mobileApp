@@ -82,8 +82,8 @@ function WeatherDay({ conditions, place }: Props) {
   );
 }
 
-export function HomeWeatherBadge({ conditions, compact, paused, place }: Props & {
-  compact: boolean; paused: boolean;
+export function HomeWeatherBadge({ conditions, compact, paused, place, dashboard }: Props & {
+  compact: boolean; paused: boolean; dashboard?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { light, weather, temperature, running } = conditions;
@@ -96,7 +96,7 @@ export function HomeWeatherBadge({ conditions, compact, paused, place }: Props &
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={'Voir la météo du jour. ' + label}
-        onPress={() => setOpen(true)} disabled={paused} style={styles.target}>
+        onPress={() => setOpen(true)} disabled={paused} style={dashboard ? styles.dashboard : styles.target}>
         <View style={[styles.badge, iconOnly && styles.round]}>
           <Animated.View style={{ transform: sunny
             ? [{ rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '22deg'] }) }]
@@ -105,6 +105,7 @@ export function HomeWeatherBadge({ conditions, compact, paused, place }: Props &
           </Animated.View>
           {!iconOnly ? <Text style={styles.temperature}>{temperature}°</Text> : null}
         </View>
+        {dashboard && <Text style={styles.caption}>Météo locale</Text>}
       </Pressable>
       <TerritoryInfoModal title="Météo du jour" visible={open} onClose={() => setOpen(false)}>
         {open && <WeatherDay conditions={conditions} place={place} />}
@@ -114,6 +115,8 @@ export function HomeWeatherBadge({ conditions, compact, paused, place }: Props &
 }
 
 const styles = StyleSheet.create({
+  dashboard: { flex: 1, gap: spacing.sm, alignItems: 'flex-start', justifyContent: 'flex-end', padding: spacing.md },
+  caption: { ...typography.label, color: colors.brand.surface },
   target: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   badge: {
     height: 34, borderRadius: 17, backgroundColor: colors.brand.surface,

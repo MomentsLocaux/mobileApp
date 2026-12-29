@@ -1,4 +1,5 @@
 import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
+import { WidgetArt } from './WidgetArt';
 import React, { useRef, useState } from 'react';
 import {
   Alert,
@@ -21,6 +22,7 @@ import {
   moveWidget,
   visibleWidgets,
   widgetNames,
+  widgetDescriptions,
   type Widget,
 } from '@/utils/home-preferences';
 
@@ -44,8 +46,14 @@ export function HomeDashboard({ order, save, slots }: Props) {
   }
   return (
     <>
-      <Pressable ref={widgetsTarget.ref} onLayout={widgetsTarget.onLayout} collapsable={false}
-        style={styles.button} accessibilityRole="button" onPress={() => setEditing(true)}>
+      <Pressable
+        ref={widgetsTarget.ref}
+        onLayout={widgetsTarget.onLayout}
+        collapsable={false}
+        style={styles.button}
+        accessibilityRole="button"
+        onPress={() => setEditing(true)}
+      >
         <Text style={styles.label}>Personnaliser mon accueil</Text>
       </Pressable>
       {rows.map((row) =>
@@ -53,6 +61,7 @@ export function HomeDashboard({ order, save, slots }: Props) {
           <View key={row.join('-')} style={styles.tiles}>
             {row.map((id) => (
               <View key={id} style={styles.tile}>
+                <WidgetArt id={id} />
                 {slots[id]}
               </View>
             ))}
@@ -71,6 +80,27 @@ function Action({ label, text, press }: { label: string; text: string; press: ()
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} style={styles.button}>
       <Text style={styles.label}>{text}</Text>
     </Pressable>
+  );
+}
+
+function WidgetTitle({ id, waiting }: { id: Widget; waiting?: boolean }) {
+  const name = widgetNames[id];
+  return (
+    <View style={styles.widgetTitle}>
+      <WidgetArt id={id} mode="preview" />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.label}>{name}</Text>
+        {waiting && <Text style={styles.text}>En attente de contenu</Text>}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={'À quoi sert le widget ' + name + ' ?'}
+        onPress={() => Alert.alert(name, widgetDescriptions[id], [{ text: 'Compris' }])}
+        style={styles.button}
+      >
+        <Text style={styles.help}>?</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -192,8 +222,8 @@ function EditorContent({ order, slots, save, close, screenTop }: EditorProps & {
         onScroll={(e) => {
           offset.current = e.nativeEvent.contentOffset.y;
         }}
-        onLayout={(event) =>
-          event.currentTarget.measureInWindow((_, y, __, height) => {
+        onLayout={() =>
+          scroll.current?.getNativeScrollRef()?.measureInWindow((_, y, __, height) => {
             bounds.current.top = y;
             bounds.current.height = height;
           })
@@ -226,50 +256,52 @@ function EditorContent({ order, slots, save, close, screenTop }: EditorProps & {
                   },
                 ]}
               >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>{name}</Text>
-                  {!slots[id] && <Text style={styles.text}>En attente de contenu</Text>}
+                <WidgetTitle id={id} waiting={!slots[id]} />
+                <View style={styles.controls}>
+                  {i > 0 && (
+                    <Action
+                      label={'Monter ' + name}
+                      text="↑"
+                      press={() => setDraft(moveWidget(draft, i, i - 1))}
+                    />
+                  )}
+                  {i < draft.length - 1 && (
+                    <Action
+                      label={'Descendre ' + name}
+                      text="↓"
+                      press={() => setDraft(moveWidget(draft, i, i + 1))}
+                    />
+                  )}
+                  {draft.length > 1 && (
+                    <Action
+                      label={'Retirer ' + name}
+                      text="−"
+                      press={() => setDraft(draft.filter((x) => x !== id))}
+                    />
+                  )}
                 </View>
-                {i > 0 && (
-                  <Action
-                    label={'Monter ' + name}
-                    text="↑"
-                    press={() => setDraft(moveWidget(draft, i, i - 1))}
-                  />
-                )}
-                {i < draft.length - 1 && (
-                  <Action
-                    label={'Descendre ' + name}
-                    text="↓"
-                    press={() => setDraft(moveWidget(draft, i, i + 1))}
-                  />
-                )}
-                {draft.length > 1 && (
-                  <Action
-                    label={'Retirer ' + name}
-                    text="−"
-                    press={() => setDraft(draft.filter((x) => x !== id))}
-                  />
-                )}
               </View>
             </GestureDetector>
           );
         })}
         <Text style={styles.title}>Ajouter un widget</Text>
-        {draft.length === maxWidgets ? (
+        {draft.length === maxWidgets && (
           <Text style={styles.text}>Retire un widget pour en ajouter un autre.</Text>
-        ) : (
-          allWidgets
-            .filter((id) => !draft.includes(id))
-            .map((id) => (
-              <Action
-                key={id}
-                label={'Ajouter ' + widgetNames[id]}
-                text={'+  ' + widgetNames[id]}
-                press={() => setDraft([...draft, id])}
-              />
-            ))
         )}
+        {allWidgets
+          .filter((id) => !draft.includes(id))
+          .map((id) => (
+            <View key={id} style={styles.row}>
+              <WidgetTitle id={id} />
+              {draft.length < maxWidgets && (
+                <Action
+                  label={'Ajouter ' + widgetNames[id]}
+                  text="+"
+                  press={() => setDraft([...draft, id])}
+                />
+              )}
+            </View>
+          ))}
         <Action
           label="Rétablir la disposition"
           text="Rétablir la disposition"
@@ -308,12 +340,12 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.l },
   tile: {
     flex: 1,
-    minHeight: 112,
+    minHeight: 138,
     backgroundColor: colors.brand.surface,
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'stretch',
-    padding: spacing.sm,
+    overflow: 'hidden',
   },
   button: {
     minHeight: 48,
@@ -325,7 +357,20 @@ const styles = StyleSheet.create({
   label: { ...typography.subtitle, color: colors.brand.text },
   text: { ...typography.body, color: colors.brand.textSecondary },
   title: { ...typography.h2, color: colors.brand.text },
+  widgetTitle: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexBasis: 218 },
+  controls: { flexDirection: 'row', marginLeft: 'auto', flexWrap: 'wrap' },
+  help: {
+    ...typography.subtitle,
+    color: colors.brand.text,
+    backgroundColor: colors.brand.surfaceMuted,
+    textAlign: 'center',
+    minWidth: 28,
+    lineHeight: 28,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   row: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

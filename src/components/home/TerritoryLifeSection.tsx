@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import { homeAction } from './home-action-styles';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -85,6 +86,7 @@ export function TerritoryLifeSection({
       {preview.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.header}>
+          <WidgetArt id="friends" mode="header" />
             <Images size={25} color={colors.primary[800]} />
             <Text style={styles.title} accessibilityRole="header">Derniers moments vécus</Text>
             <HomeMapAction icon={Images} accessibilityLabel="Voir tous les moments vécus" onPress={() => setViewing({ items: memories, index: 0 })} />
@@ -104,6 +106,7 @@ export function TerritoryLifeSection({
       ) : null}
       {memoryError && (
         <View style={styles.header}>
+          <WidgetArt id="friends" mode="header" />
           <Text style={[styles.detail, styles.copy]} accessibilityLiveRegion="polite">
             {memories.length ? 'Actualisation des moments vécus impossible.' : 'Impossible de charger les moments vécus.'}
           </Text>
@@ -117,6 +120,7 @@ export function TerritoryLifeSection({
       )}
       {rows.length > 0 && (
         <View style={styles.header}>
+          <WidgetArt id="friends" mode="header" />
           <Users size={25} color={colors.primary[800]} />
           <Text style={styles.title} accessibilityRole="header">Du côté de tes amis</Text>
         </View>
@@ -142,7 +146,7 @@ export function TerritoryLifeSection({
 
 const styles = StyleSheet.create({
   section: { paddingHorizontal: spacing.l, gap: spacing.xs },
-  header: { gap: spacing.sm, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  header: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, gap: spacing.sm, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   title: { ...typography.h4, fontFamily: typography.h2.fontFamily, fontWeight: '700', letterSpacing: -0.5, color: colors.brand.text, flex: 1 },
   block: { gap: spacing.sm, paddingBottom: spacing.md },
   carousel: { gap: spacing.sm, paddingRight: spacing.sm },

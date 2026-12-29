@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import type { FriendHint } from '@/utils/home-friends';
 import { FriendHintLine } from './FriendHintLine';
 import React, { useState } from 'react';
@@ -71,6 +72,7 @@ export function NearbyMomentsSection({
     <View style={[styles.section, radar && styles.radar]}>
       {radar ? (
         <View style={styles.radarHeader}>
+          <WidgetArt id="nearby" mode="header" />
           <Text style={styles.radarTitle} accessibilityRole="header">Où sortir ?</Text>
           <HomeMapAction accessibilityLabel={mapMomentsCta(totalCount, complete)} onPress={onOpenMap} />
         </View>
@@ -185,7 +187,7 @@ const styles = StyleSheet.create({
   dot: { height: 7, width: 7, borderRadius: 5, backgroundColor: colors.brand.line },
   currentDot: { width: 13, backgroundColor: colors.brand.secondary },
   radar: { gap: spacing.xs, paddingLeft: spacing.l, paddingRight: 0 },
-  radarHeader: { gap: spacing.sm, flexDirection: 'row', alignItems: 'center', marginRight: spacing.l, minHeight: 44 },
+  radarHeader: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, gap: spacing.sm, flexDirection: 'row', alignItems: 'center', marginRight: spacing.l, minHeight: 44 },
   radarTitle: { ...typography.h4, fontFamily: typography.h2.fontFamily, fontWeight: '700', letterSpacing: -0.5, color: colors.brand.text, flex: 1 },
   section: {
     gap: spacing.sm,

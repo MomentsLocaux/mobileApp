@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { HomeMapAction } from './HomeMapAction';
-import { spacing } from '@/constants/theme';
+import { StyleSheet, Pressable, Text } from 'react-native';
+import { WidgetArt } from './WidgetArt';
+import { colors, spacing, typography } from '@/constants/theme';
 import { formatTerritoryCount } from '@/utils/territory-activity';
 
 type Props = {
@@ -16,12 +16,19 @@ export function NewDiscoveriesBanner({ count, truncated, onPress }: Props) {
   const ideas = count === 1 ? '1 nouveauté' : `${label} nouveautés`;
   const title = truncated ? 'Les 80 dernières nouveautés depuis ta visite' : `${ideas} depuis ta dernière visite`;
   return (
-    <View style={styles.banner}>
-      <HomeMapAction variant="wide" label={title} accessibilityLabel={title + '. Voir sur la carte.'} onPress={onPress} />
-    </View>
+    <Pressable
+      style={({ pressed }) => [styles.banner, pressed && { opacity: 0.85 }]}
+      accessibilityRole="button"
+      accessibilityLabel={title + '. Voir sur la carte.'}
+      onPress={onPress}
+    >
+      <WidgetArt id="since" mode="banner" />
+      <Text style={styles.title}>{title}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: { marginHorizontal: spacing.l },
+  banner: { marginHorizontal: spacing.l, padding: spacing.md, minHeight: 82, justifyContent: 'center' },
+  title: { ...typography.subtitle, color: colors.brand.surface, maxWidth: '65%' },
 });

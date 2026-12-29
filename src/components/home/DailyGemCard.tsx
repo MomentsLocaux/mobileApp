@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import { homeAction } from './home-action-styles';
 import type { FriendHint } from '@/utils/home-friends';
 import { FriendHintLine } from './FriendHintLine';
@@ -134,6 +135,7 @@ export function DailyGemCard({ hint, event, revealing, onReveal, onOpen, distanc
         <RevealedGem hint={hint} event={event} distanceLabel={distanceLabel} onOpen={onOpen} />
       ) : (
         <View style={[styles.sealed, stacked && styles.stacked]}>
+          <WidgetArt id="gem" mode="header" />
           <Pressable style={[styles.art, stacked && styles.stackedArt]} accessible={false} disabled={revealing} onPress={start}>
             <Motion.View style={[StyleSheet.absoluteFill, {
               transform: [{ scale: breathe.interpolate({ inputRange: [0,1], outputRange: [1,1.055] }) }],
