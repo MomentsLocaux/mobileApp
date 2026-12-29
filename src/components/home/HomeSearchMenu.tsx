@@ -2,28 +2,34 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { BookOpen, Search } from 'lucide-react-native';
 import { toLocalDateKey } from '@/utils/agenda';
 import { searchDateHorizonEnd } from '@/utils/search-date-horizon';
-import { TerritoryNotebook, type NotebookActions } from './TerritoryNotebook';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, typography } from '@/constants/theme';
 import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
-import { nearestTerritoryRadius, TERRITORY_RADII_KM, type TerritoryPoint } from '@/utils/territory-activity';
+import {
+  nearestTerritoryRadius,
+  TERRITORY_RADII_KM,
+  type TerritoryPoint,
+  type Notebook,
+} from '@/utils/territory-activity';
 import { TerritoryInfoModal } from './TerritoryInfoModal';
 import { HomeMapAction } from './HomeMapAction';
 
 type Place = { center: TerritoryPoint | null; label: string; radiusKm: number };
-type Props = NotebookActions & {
-  mode: 'place' | 'discover';
+type Props = {
+  mode: 'place' | 'discover' | 'explore';
+  onExplore: (book: Notebook) => void;
+  initialDay?: string;
   onSearch: () => void;
   initial: Place;
   onClose: () => void;
   onSelect: (place: Place) => void;
 };
 
-export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, ...actions }: Props) {
-  const [step, setStep] = useState<'place' | 'discover' | 'explore' | 'preview'>(mode);
+export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onExplore, initialDay }: Props) {
+  const [step, setStep] = useState<'place' | 'discover' | 'explore'>(mode);
   const exploring = step === 'explore';
-  const [date, setDate] = useState(() => new Date());
+  const [date, setDate] = useState(() => (initialDay ? new Date(initialDay + 'T12:00:00') : new Date()));
   const [picking, setPicking] = useState(false);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -79,25 +85,17 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, ...
         />
       </TerritoryInfoModal>
     );
-  if (step === 'preview' && place.center)
-    return (
-      <TerritoryInfoModal visible fullScreen title="Ambiance locale" onClose={onClose}>
-        <TerritoryNotebook
-          {...actions}
-          book={{ center: place.center, label: place.label, day, radiusKm }}
-          onClose={onClose}
-          onEdit={() => setStep('explore')}
-          onRadius={setRadius}
-        />
-      </TerritoryInfoModal>
-    );
   return (
     <TerritoryInfoModal
       visible
       title={exploring ? 'L’ambiance d’un lieu' : 'Mon territoire'}
       onClose={onClose}
     >
-      {exploring && <Text style={styles.text}>Cet aperçu ne change pas la zone de ton accueil.</Text>}
+      {exploring && (
+        <Text style={styles.text}>
+          Tes widgets suivront ce lieu le temps de l’exploration. Ta zone habituelle restera enregistrée.
+        </Text>
+      )}
       <Text style={styles.label}>{place.center ? place.label : 'Choisis une commune'}</Text>
       <TextInput
         style={styles.field}
@@ -173,7 +171,9 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, ...
             label="Découvrir l’ambiance"
             accessibilityLabel="Découvrir l’ambiance"
             disabled={!place.center || !!query.trim() || day < toLocalDateKey(today) || day > lastDay}
-            onPress={() => setStep('preview')}
+            onPress={() => {
+              if (place.center) onExplore({ center: place.center, label: place.label, day, radiusKm });
+            }}
           />
         </>
       ) : (

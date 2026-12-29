@@ -86,7 +86,7 @@ export function TerritoryLifeSection({
       {preview.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.header}>
-          <WidgetArt id="friends" mode="header" />
+          <WidgetArt id="memories" mode="header" />
             <Images size={25} color={colors.primary[800]} />
             <Text style={styles.title} accessibilityRole="header">Derniers moments vécus</Text>
             <HomeMapAction icon={Images} accessibilityLabel="Voir tous les moments vécus" onPress={() => setViewing({ items: memories, index: 0 })} />
@@ -106,7 +106,7 @@ export function TerritoryLifeSection({
       ) : null}
       {memoryError && (
         <View style={styles.header}>
-          <WidgetArt id="friends" mode="header" />
+          <WidgetArt id="memories" mode="header" />
           <Text style={[styles.detail, styles.copy]} accessibilityLiveRegion="polite">
             {memories.length ? 'Actualisation des moments vécus impossible.' : 'Impossible de charger les moments vécus.'}
           </Text>

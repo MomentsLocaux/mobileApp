@@ -108,7 +108,7 @@ export function defaultHomeTimeSlot(now: Date = new Date()): HomeTimeSlot {
   const day = now.getDay();
   const hour = now.getHours();
   if ((day === 6 || day === 0) && hour < 17) return 'weekend';
-  if (hour >= 17) return 'tonight';
+  if (hour >= 18) return 'tonight';
   return 'now';
 }
 

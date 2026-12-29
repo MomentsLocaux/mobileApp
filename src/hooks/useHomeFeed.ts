@@ -1,7 +1,7 @@
 import { filtersForCustomDateRange } from '@/utils/search-temporal-choice';
 import type { Notebook } from '@/utils/territory-activity';
 import { useLocalPreference } from './useLocalPreference';
-import { defaultPlace, parseHomePlace, type homeSources } from '@/utils/home-preferences';
+import { defaultPlace, parseHomePlace, explorationWidgets, homeSources, type Widget } from '@/utils/home-preferences';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -56,7 +56,12 @@ const readSnapshot = (): Pool => {
   };
 };
 
-export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
+export function useHomeFeed(configured: Widget[], book: Notebook | null) {
+  const [now, setNow] = useState(() => new Date());
+  const dayKey = toLocalDateKey(now);
+  const previewDay = book && book.day > dayKey ? book.day : undefined;
+  const order = explorationWidgets(configured, !!previewDay);
+  const sources = homeSources(order, !!previewDay);
   const { pool: needsPool, agenda: needsAgenda, radar, themes: needsThemes } = sources;
   const privateKey = [needsAgenda, radar, needsThemes].join(':');
   const router = useRouter();
@@ -64,12 +69,12 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
   const { profile } = useAuth();
   const { currentLocation: fix, permissionGranted, isLoading: locationLoading, error: locationError, requestPermission, refreshLocation } = useLocation();
   const currentLocation = permissionGranted ? fix : null;
-  const [place, setHomePlace, ready] = useLocalPreference(
+  const [savedPlace, setHomePlace, ready] = useLocalPreference(
     'home-place-v1-' + (profile?.id || 'guest'), defaultPlace, parseHomePlace,
   );
+  const place = book ?? savedPlace;
   const hydrated = useDiscoverySnapshotStore(state => state.hydrated) && ready;
   const taxonomy = useTaxonomyStore(state => state.categoriesMap);
-  const [now, setNow] = useState(() => new Date());
   const [slot, setSlot] = useState<HomeTimeSlot>(() => defaultHomeTimeSlot());
   const [pool, setPool] = useState<Pool>(readSnapshot);
   const poolRef = useRef(pool); poolRef.current = pool;
@@ -91,6 +96,10 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
   const inFlight = useRef<{ key: string; promise: Promise<void> } | null>(null);
   const defaultSlotChosen = useRef(false);
   const manualSlot = useRef(false);
+  useEffect(() => {
+    manualSlot.current = false;
+    defaultSlotChosen.current = false;
+  }, [book?.center]);
 
   const profileCity = profile?.city?.trim() || '';
   const residence = useHomeResidence(ready && !place.center && !currentLocation && !locationLoading, userId, profileCity);
@@ -111,12 +120,12 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
   const expanded = expansion?.key === baseKey;
   const browseRadiusKm = expanded ? expansion.radius : baseRadius;
   useEffect(() => { setExpansion(undefined); }, [baseKey]);
-  const key = zoneKey(browseCenter, browseRadiusKm);
+  // An in-flight exploration request must never replace the normal home snapshot.
+  const key = (book ? 'explore:' + book.day + ':' : '') + zoneKey(browseCenter, browseRadiusKm);
   const currentKey = useRef(key); currentKey.current = key;
   useEffect(() => {
     bumpCoverPrefetchGeneration();
   }, [key]);
-  const dayKey = toLocalDateKey(now);
   const poolEvents = useMemo(() => needsPool && pool.key === key ? pool.events.filter(event => isHomeEventEligible(event, now)) : [], [key, now, pool, needsPool]);
   const complete = pool.key === key && pool.complete;
 
@@ -141,7 +150,7 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
           centerLat: browseCenter.latitude, centerLon: browseCenter.longitude, radiusKm: browseRadiusKm, includePast: false,
         })).filter(event => isHomeEventEligible(event, new Date()));
         useEventPreviewStore.getState().rememberEvents(events);
-        if (!expanded) useDiscoverySnapshotStore.getState().setHomeSnapshot({ queryKey: `contextual:${key}`, center: browseCenter, radiusKm: browseRadiusKm, eventIds: events.map(event => event.id), storedAt: Date.now() });
+        if (!book && !expanded) useDiscoverySnapshotStore.getState().setHomeSnapshot({ queryKey: `contextual:${key}`, center: browseCenter, radiusKm: browseRadiusKm, eventIds: events.map(event => event.id), storedAt: Date.now() });
         setPool({ key, events, complete: viewport.events.length < HOME_POOL_LIMIT, fetchedAt: Date.now() });
       } catch {
         if (mounted.current && request === requestRef.current && currentKey.current === key) setPoolError('La mise à jour est indisponible. Tu peux réessayer.');
@@ -154,7 +163,7 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
     })();
     inFlight.current = { key, promise };
     return promise;
-  }, [browseCenter, browseRadiusKm, expanded, hydrated, key, needsPool]);
+  }, [browseCenter, browseRadiusKm, expanded, hydrated, key, needsPool, book]);
 
   useEffect(() => { void loadPool(); }, [loadPool, dayKey]);
 
@@ -213,7 +222,7 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
   const alternative = !slotCount ? alternativeHomeSlot(poolEvents, slot, now, nextEvent?.id) : null;
   const [wider, setWider] = useState<{ key: string; radius: number; count: string }>();
   const probeRadius = nextTerritoryRadius(browseRadiusKm);
-  const probeKey = radar && !alternative && !slotCount && !poolError && !poolLoading &&
+  const probeKey = needsPool && radar && !alternative && !slotCount && !poolError && !poolLoading &&
     pool.key === key && pool.fetchedAt && probeRadius && probeRadius <= HOME_NEARBY_MAX_RADIUS_KM
     ? [key, pool.fetchedAt, slot, nextEvent?.id, userId].join('|') : '';
   const lat = browseCenter?.latitude;
@@ -298,7 +307,9 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
     placeCenter?: Center;
     label?: string;
   }) => {
-    const temporal = filtersForHomeTimeSlot(target);
+    const temporal = previewDay
+      ? filtersForCustomDateRange({ startDate: previewDay, endDate: previewDay })
+      : filtersForHomeTimeSlot(target);
     const live = readLiveHomeZone();
     const center = options?.placeCenter ?? live.center;
     useDiscoveryFiltersStore.getState().applySearchCriteria({
@@ -309,10 +320,10 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
     useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
     publishHomeMapTransfer(center, live.radiusKm);
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
-  }, [publishHomeMapTransfer, readLiveHomeZone, router]);
+  }, [previewDay, publishHomeMapTransfer, readLiveHomeZone, router]);
   const selectionRequest = useRef(0);
-  const openExactEvents = useCallback((ids: string[], preset: DatePreset | null, book?: Notebook) => {
-    if (!ids.length || (!book && !browseCenter)) return;
+  const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
+    if (!ids.length || !browseCenter) return;
     const request = ++selectionRequest.current;
     const requestedUser = userRef.current;
     void EventsService.getEventsByIds(ids).then((events) => {
@@ -323,26 +334,26 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
         Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
         return;
       }
-      const live = book ?? readLiveHomeZone();
+      const live = readLiveHomeZone();
       if (!live.center) {
         Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
         return;
       }
       useEventPreviewStore.getState().rememberEvents(ordered);
       useDiscoveryFiltersStore.getState().applySearchCriteria({
-        when: book ? filtersForCustomDateRange({ startDate: book.day, endDate: book.day }).when : preset ? { preset } : {},
+        when: previewDay ? filtersForCustomDateRange({ startDate: previewDay, endDate: previewDay }).when : preset ? { preset } : {},
         content: { ...EMPTY_CONTENT },
         place: { center: live.center, radiusKm: live.radiusKm, label: live.label },
       }, { status: 'all', applied: true, fromHome: true });
       const revision = useDiscoveryFiltersStore.getState().searchRevision;
-      useTerritoryPinStore.getState().arm(ordered.map((event) => event.id), revision);
+      useTerritoryPinStore.getState().arm(ordered, revision);
       publishHomeMapTransfer(live.center, live.radiusKm, 'list');
       router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
     }).catch(() => {
       if (request !== selectionRequest.current || !navigation.isFocused()) return;
       Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
     });
-  }, [browseCenter, key, navigation, publishHomeMapTransfer, readLiveHomeZone, router]);
+  }, [browseCenter, key, navigation, previewDay, publishHomeMapTransfer, readLiveHomeZone, router]);
   const openProposals = useCallback(() => {
     if (!userId) { setGuestGate('Créer vos propositions'); return; }
     router.push('/(tabs)/proposals' as never);
@@ -390,7 +401,7 @@ export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
     router.push(path as never);
   };
   return {
-    dayKey, profile, greeting: profile?.display_name?.trim() ? `Bonjour ${profile.display_name.trim().split(/\s+/)[0]}` : 'Bonjour',
+    order, sources, previewDay, dayKey, profile, greeting: profile?.display_name?.trim() ? `Bonjour ${profile.display_name.trim().split(/\s+/)[0]}` : 'Bonjour',
     territorySource: territory.source,
     snappedCenter: ready ? territory.snapped : null,
     territoryCellKey: territory.cellKey,

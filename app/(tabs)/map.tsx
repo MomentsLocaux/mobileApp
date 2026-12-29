@@ -124,7 +124,7 @@ import { resolveMapInitialCamera, shouldBootstrapViewportFetch } from '@/utils/m
 import { filterEvents } from '@/utils/filter-events';
 import { sortEvents } from '@/utils/sort-events';
 import { buildMapMarkerCollection } from '@/utils/map-marker-features';
-import { useTerritoryPinStore } from '@/store/territoryPinStore';
+import { selectedEvents, useTerritoryPinStore } from '@/store/territoryPinStore';
 import { isDefaultDiscoveryTemporal } from '@/utils/search-temporal-choice';
 import { useMapDetailTransitionStore } from '@/store/mapDetailTransitionStore';
 import { useEventPreviewStore } from '@/store/eventPreviewStore';
@@ -395,7 +395,7 @@ export default function MapScreen() {
   const loadList = useCallback(() => {
     const pin = useTerritoryPinStore.getState();
     if (pin.revision === revision && pin.ids.length) {
-      const events = useEventPreviewStore.getState().getCachedEvents(pin.ids);
+      const events = selectedEvents(pin, useEventPreviewStore.getState().getCachedEvents(pin.ids));
       if (events.length === pin.ids.length) {
         cancelViewportFetch();
         const results = useMapResultsUIStore.getState();
@@ -1074,7 +1074,7 @@ export default function MapScreen() {
       );
       const pin = useTerritoryPinStore.getState();
       const pinned = pin.ids.length && pin.revision === latest.searchRevision
-        ? cache.getCachedEvents(pin.ids)
+        ? selectedEvents(pin, cache.getCachedEvents(pin.ids))
         : [];
       const seeded = pinned.length
         ? pinned

@@ -9,6 +9,7 @@ import {
 import {
   freezeVisitThreshold,
   localDayStartIso,
+  localDateKey,
   type TerritoryPoint,
 } from '@/utils/territory-activity';
 import { TERRITORY_CACHE_TTL } from '@/utils/territory-cache';
@@ -80,7 +81,8 @@ export function useTerritoryOverview(input: {
 
   const load = useCallback((force = false) => {
     if (!enabled || !visitReady || !snapped || !cellKey) return Promise.resolve();
-    const currentNow = previewDay ? new Date(previewDay + 'T12:00:00') : new Date();
+    const clock = new Date();
+    const currentNow = previewDay && previewDay !== localDateKey(clock) ? new Date(previewDay + 'T12:00:00') : clock;
     setNow(currentNow);
     const dayStart = localDayStartIso(currentNow);
     const cacheKey = `${previewDay ?? 'live'}:${userKey}:${cellKey}:${radiusKm}:${dayStart}:${since ?? ''}`;

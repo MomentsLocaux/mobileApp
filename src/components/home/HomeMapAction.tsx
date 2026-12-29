@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import { homeAction } from './home-action-styles';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -34,6 +35,7 @@ export function HomeMapAction({
           styles.pill, header && styles.small, city && styles.city, metric && styles.metric,
           !disabled && homeAction.raised, !disabled && pressed && homeAction.pressed,
         ]}>
+          {city && <WidgetArt id="pulse" mode="header" />}
           {!metric && variant !== 'textOnly' && (
             <Icon size={city ? 23 : 16} color={colors.primary[800]} strokeWidth={2} />
           )}

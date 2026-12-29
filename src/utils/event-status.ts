@@ -329,3 +329,27 @@ export const getEventLiveWindow = (
 export const isEventLive = (event: EventLike | null | undefined, now: Date = new Date()): boolean => {
   return getEventLiveWindow(event, now).isLive;
 };
+
+/** Test the actual opening slots, including gaps in multi-day events. Upper bound is exclusive. */
+export function hasOpeningBetween(event: EventLike, from: number, until: number): boolean {
+  if (from >= until) return false;
+  if (hasEventScheduleDetails(event.operating_hours)) {
+    const day = new Date(from);
+    day.setHours(0, 0, 0, 0);
+    for (; day.getTime() < until; day.setDate(day.getDate() + 1)) {
+      if (getStructuredSlotsForNow(event.operating_hours, day).some(slot =>
+        toDateWithTime(day, slot.opens).getTime() < until && toDateWithTime(day, slot.closes).getTime() > from,
+      )) return true;
+    }
+    return false;
+  }
+  let parsed = false;
+  for (const line of getTextScheduleLines(event.operating_hours)) {
+    const occurrence = parseFrenchScheduleLine(line);
+    if (!occurrence) continue;
+    parsed = true;
+    const { start, end } = getOccurrenceBounds(occurrence);
+    if (start.getTime() < until && end.getTime() > from) return true;
+  }
+  return !parsed;
+}

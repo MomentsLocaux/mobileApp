@@ -38,7 +38,7 @@ function defineWidget<K extends string>(
   name: string,
   description: string,
   format: 'tile' | 'full',
-  sources: ('pool' | 'agenda' | 'themes' | 'overview' | 'gem' | 'album' | 'social')[] = [],
+  sources: ('schedule' | 'pool' | 'agenda' | 'themes' | 'overview' | 'gem' | 'album' | 'social')[] = [],
 ) {
   return { slot, name, description, format, sources };
 }
@@ -58,12 +58,30 @@ export const widgetRegistry = {
     'full',
     ['overview'],
   ),
-  indicators: defineWidget(
-    'indicators',
-    'Indicateurs des sorties du jour',
-    'Compare les sorties autour de toi maintenant et ce soir.',
-    'full',
-    ['pool'],
+  now: defineWidget(
+    'now',
+    'En ce moment',
+    'Les sorties en cours dans ta zone, selon leurs horaires.',
+    'tile',
+    ['schedule'],
+  ),
+  afternoon: defineWidget(
+    'afternoon',
+    'Cet après-midi',
+    'Les sorties entre midi et 18 h, hors sorties terminées.',
+    'tile',
+    ['schedule'],
+  ),
+  tonight: defineWidget('tonight', 'Ce soir', 'Les sorties encore accessibles de 18 h à minuit.', 'tile', [
+    'schedule',
+  ]),
+  tomorrow: defineWidget('tomorrow', 'Demain', 'Les sorties de demain dans ta zone.', 'tile', ['schedule']),
+  weekend: defineWidget(
+    'weekend',
+    'Ce week-end',
+    'Les sorties du samedi et du dimanche, hors sorties terminées.',
+    'tile',
+    ['schedule'],
   ),
   nearby: defineWidget(
     'nearby',
@@ -93,33 +111,26 @@ export const widgetRegistry = {
     'full',
     ['album'],
   ),
-  challenges: defineWidget(
-    'challenges',
-    'Défis locaux',
-    'Relève un défi découverte avec une sortie de ta zone.',
-    'full',
-    ['pool'],
-  ),
   today: defineWidget(
     'today',
     'Sorties du jour',
-    'Compte les sorties prévues aujourd’hui dans ta zone. Touche le nombre pour les retrouver dans la recherche.',
+    'Les sorties en cours ou à venir aujourd’hui, soirée comprise.',
     'tile',
-    ['overview'],
+    ['schedule'],
   ),
   free: defineWidget(
     'free',
-    'Gratuites',
-    'Retrouve les sorties du jour annoncées comme gratuites dans ta zone.',
+    'Gratuit aujourd’hui',
+    'Les sorties gratuites en cours ou à venir aujourd’hui.',
     'tile',
-    ['overview'],
+    ['schedule'],
   ),
   recent: defineWidget(
     'recent',
     'Nouveautés 24 h',
-    'Découvre les événements publiés ces dernières 24 heures, même s’ils ont lieu plus tard.',
+    'Les événements publiés ces dernières 24 heures, même s’ils ont lieu plus tard.',
     'tile',
-    ['overview'],
+    ['schedule'],
   ),
   since: defineWidget(
     'since',
@@ -159,11 +170,11 @@ export const allWidgets = Object.keys(widgetRegistry) as Widget[];
 export const presets = {
   territory: {
     name: 'Mon territoire',
-    order: ['intro', 'activity', 'indicators', 'nearby', 'gem', 'pulse', 'memories', 'challenges'],
+    order: ['intro', 'activity', 'now', 'tonight', 'nearby', 'gem', 'pulse', 'memories'],
   },
   daily: {
     name: 'Mon quotidien',
-    order: ['intro', 'gem', 'indicators', 'memories', 'pulse', 'challenges', 'activity', 'nearby'],
+    order: ['intro', 'gem', 'now', 'tonight', 'memories', 'pulse', 'activity', 'nearby'],
   },
 } satisfies Record<string, { name: string; order: Widget[] }>;
 export type Preset = keyof typeof presets;
@@ -184,7 +195,9 @@ export function parseLayout(raw: unknown): HomeLayout | null {
   )
     return null;
   const input: unknown[] = old ? raw : data!.order!;
-  const order = [...new Set(input.filter((id): id is Widget => allWidgets.includes(id as Widget)))];
+  // The old two-tile block can now be configured one tile at a time.
+  const expanded = input.flatMap((id) => (id === 'indicators' ? ['now', 'tonight'] : [id]));
+  const order = [...new Set(expanded.filter((id): id is Widget => allWidgets.includes(id as Widget)))];
   if ((input.length && !order.length) || (old && !order.length)) return null;
   if (old) {
     // Previously fixed sections and content bundled inside another widget.
@@ -202,18 +215,35 @@ export function parseLayout(raw: unknown): HomeLayout | null {
   };
 }
 
-export function homeSources(order: Widget[]) {
+export function homeSources(order: Widget[], dated = false) {
   const sources = new Set(order.flatMap((id) => widgetRegistry[id].sources));
   return {
-    pool: sources.has('pool'),
-    overview: sources.has('overview'),
-    themes: sources.has('themes'),
+    schedule: sources.has('schedule'),
+    pool: !dated && sources.has('pool'),
+    overview: sources.has('overview') || (dated && order.includes('nearby')),
+    themes: !dated && sources.has('themes'),
     agenda: sources.has('agenda'),
     radar: order.includes('nearby'),
     album: sources.has('album'),
     social: sources.has('social'),
     gem: sources.has('gem'),
   };
+}
+
+// Future dates use the scheduled catalogue. Never write this projection back to preferences.
+export function explorationWidgets(order: Widget[], dated: boolean): Widget[] {
+  if (!dated) return order;
+  const scheduled: Widget[] = [];
+  for (const id of order) {
+    if (id === 'now' || id === 'tonight') {
+      if (!order.includes('today') && !scheduled.includes('today')) scheduled.push('today');
+      if (!order.includes('free') && !scheduled.includes('free')) scheduled.push('free');
+    } else if (id === 'intro' || id === 'activity' || id === 'nearby' || id === 'today' || id === 'free') {
+      scheduled.push(id);
+    }
+  }
+  if (!scheduled.some((id) => id !== 'intro')) scheduled.push('nearby');
+  return scheduled;
 }
 
 export function moveWidget(order: Widget[], from: number, to: number) {

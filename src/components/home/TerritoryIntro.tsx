@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, ChevronUp, LocateFixed, Search, Settings } from 'lucide-react-native';
@@ -53,6 +54,7 @@ export function TerritoryIntro({
   const Chevron = expanded ? ChevronUp : ChevronDown;
   return (
     <View style={styles.intro}>
+      <WidgetArt id="intro" mode="header" />
       <Text accessibilityRole="header" style={styles.title}>
         {greeting}
       </Text>

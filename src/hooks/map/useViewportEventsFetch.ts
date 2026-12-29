@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import type { FeatureCollection } from 'geojson';
 import type { MapWrapperHandle } from '@/components/map';
 import { useDiscoveryFiltersStore, useMapResultsUIStore } from '@/store';
-import { useTerritoryPinStore } from '@/store/territoryPinStore';
+import { selectedEvents, useTerritoryPinStore } from '@/store/territoryPinStore';
 import type { EventWithCreator } from '@/types/database';
 import type { EventFilters, SortOption, SortOrder } from '@/types/filters';
 import { type EventMapFeatureCollection, type MapBounds, filterFeatureCollectionByEventIds } from '@/types/map-events';
@@ -196,10 +196,11 @@ export function useViewportEventsFetch({
       if (pin.revision !== -1 && pin.revision !== revision) {
         useTerritoryPinStore.getState().clear();
       } else if (pin.ids.length) {
-        const cached = useEventPreviewStore.getState().getCachedEvents(pin.ids);
-        const fromPayload = new Map(events.map((event) => [event.id, event]));
+        const cached = selectedEvents(pin, useEventPreviewStore.getState().getCachedEvents(pin.ids));
+        const fromPayload = new Map(cached.map(event => [event.id, event]));
+        for (const event of events) fromPayload.set(event.id, event);
         const pinned = pin.ids
-          .map((id) => fromPayload.get(id) ?? cached.find((event) => event.id === id))
+          .map((id) => fromPayload.get(id))
           .filter((event): event is EventWithCreator => Boolean(event));
         const canPublishPin = shouldPublishViewportToMap({
           frozen: viewportFrozenRef.current,

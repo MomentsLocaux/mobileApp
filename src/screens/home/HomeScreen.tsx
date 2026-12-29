@@ -1,6 +1,6 @@
 import { useHomeTiming } from '@/hooks/useHomeTiming';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Text, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Text, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandIcon } from '@/components/ui/BrandIcon';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
@@ -10,8 +10,12 @@ import { ContextualHero } from '@/components/home/ContextualHero';
 import { HomeSearchMenu } from '@/components/home/HomeSearchMenu';
 import { HomeMapAction } from '@/components/home/HomeMapAction';
 import { useHomeLayout } from '@/store/homeLayoutStore';
-import { DailyIndicators, DiscoveryChallenge } from '@/components/home/HomeDiscoveryWidgets';
-import { homeSources, widgetRegistry, type Widget } from '@/utils/home-preferences';
+import { useHomeSchedule } from '@/hooks/useHomeSchedule';
+import type { ScheduleMetric } from '@/utils/home-schedule';
+import { ScheduleTile } from '@/components/home/HomeDiscoveryWidgets';
+import { TerritoryNotebook } from '@/components/home/TerritoryNotebook';
+import { useNotebookEvents } from '@/hooks/useNotebookEvents';
+import { type HomeLayout, widgetRegistry, type Widget } from '@/utils/home-preferences';
 import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { HomeWeatherBadge } from '@/components/home/HomeWeatherBadge';
 import { HomeHeader } from '@/components/home/HomeHeader';
@@ -43,33 +47,44 @@ import type { TerritoryMemory } from '@/services/territory-signals.service';
 import { AnalyticsService } from '@/services/analytics.service';
 import { homeFriendContent } from '@/utils/home-friends';
 import { haptics } from '@/utils/haptics';
-import {
-  buildTerritoryGreeting,
-  nearestTerritoryRadius,
-  formatTerritoryCount,
-} from '@/utils/territory-activity';
+import { type Notebook, buildTerritoryGreeting, nearestTerritoryRadius } from '@/utils/territory-activity';
 import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
 
 const LocationGlyph = ({ size = 32 }: { size?: number }) => <BrandIcon name="pin" size={size} />;
 
 export default function HomeScreen() {
+  const { layout, owner } = useHomeLayout(homeDashboardEnabled);
+  return <HomeContent key={owner} layout={layout} userKey={owner} />;
+}
+
+function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string }) {
+  const [book, setBook] = useState<Notebook | null>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const [menu, setMenu] = useState<{ owner: string; mode: 'place' | 'discover' } | null>(null);
+  const [menu, setMenu] = useState<{ owner: string; mode: 'place' | 'discover' | 'explore' } | null>(null);
   const openSearch = () => router.navigate('/(tabs)/map');
   const territoryEnabled = homeDashboardEnabled;
-  const { layout, owner: userKey } = useHomeLayout(territoryEnabled);
-  const order: Widget[] = territoryEnabled ? (layout?.order ?? []) : ['nearby', 'next', 'pulse'];
-  const sources = homeSources(order);
+  const configured: Widget[] = territoryEnabled ? (layout?.order ?? []) : ['nearby', 'next', 'pulse'];
+  const feed = useHomeFeed(configured, book);
+  const { order, sources, previewDay } = feed;
+  const selectBook = (next: Notebook | null) => {
+    feed.restoreRadius();
+    setBook(next);
+    setMenu(null);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  useEffect(() => {
+    if (book && book.day < feed.dayKey) setBook(null);
+  }, [book, feed.dayKey]);
   const activityEnabled = order.includes('activity');
-  const feed = useHomeFeed(sources);
   const startTiming = useHomeTiming(
     !feed.refreshing && (!territoryEnabled || !!layout) && (!sources.pool || !feed.poolLoading),
   );
   const setRadius = (radiusKm: number) => {
     feed.restoreRadius();
-    feed.setBrowseRadius(radiusKm);
+    if (book) setBook({ ...book, radiusKm });
+    else feed.setBrowseRadius(radiusKm);
   };
   const [sceneVisible, setSceneVisible] = useState(true);
   const viewport = useRef({ top: 0, height: 0, sceneTop: 0, sceneHeight: 0, visible: true });
@@ -85,12 +100,17 @@ export default function HomeScreen() {
   };
   const territory = useTerritoryOverview({
     enabled: territoryEnabled && sources.overview,
+    previewDay: book?.day,
     snapped: feed.snappedCenter,
     cellKey: feed.territoryCellKey,
     radiusKm: feed.browseRadiusKm,
     userKey: feed.profile?.id || 'guest',
   });
-  const conditions = useTerritoryWeather(territoryEnabled ? feed.snappedCenter : null, feed.now);
+  const dated = useNotebookEvents(previewDay && sources.radar ? territory.overview?.ids.today : undefined);
+  const conditions = useTerritoryWeather(
+    territoryEnabled && !previewDay ? feed.snappedCenter : null,
+    feed.now,
+  );
   const gemEnabled = territoryEnabled && sources.gem && Boolean(feed.profile?.id);
   const gem = useTerritoryGem({
     enabled: gemEnabled,
@@ -154,7 +174,7 @@ export default function HomeScreen() {
   }, [feed.browseCenter, feed.poolLoading, feed.poolError, feed.rankedEvents.length]);
 
   useEffect(() => {
-    if (!territoryEnabled || !feed.territorySource || !feed.territoryCellKey) return;
+    if (book || !territoryEnabled || !feed.territorySource || !feed.territoryCellKey) return;
     const signature = `${feed.territorySource}:${feed.territoryCellKey}:${feed.browseRadiusKm}`;
     if (seenTerritory.current === signature) return;
     const first = seenTerritory.current === '';
@@ -164,7 +184,7 @@ export default function HomeScreen() {
       source: feed.territorySource,
       radius_bucket: nearestTerritoryRadius(feed.browseRadiusKm),
     });
-  }, [feed.browseRadiusKm, feed.territoryCellKey, feed.territorySource, territoryEnabled]);
+  }, [book, feed.browseRadiusKm, feed.territoryCellKey, feed.territorySource, territoryEnabled]);
 
   useEffect(() => {
     const overview = territory.overview;
@@ -215,31 +235,39 @@ export default function HomeScreen() {
   const territoryLabel = territoryEnabled && feed.browseCenter ? feed.zoneLabel : null;
 
   const overview = territory.overview;
-  const metricTile = (id: 'today' | 'free' | 'recent') => {
+  const schedule = useHomeSchedule(
+    sources.schedule ? feed.browseCenter : null,
+    feed.browseRadiusKm,
+    order,
+    feed.now,
+    previewDay,
+  );
+  const metricTile = (id: ScheduleMetric) => {
     if (!feed.browseCenter) return null;
-    const label = overview
-      ? formatTerritoryCount(overview.counts[id], overview.truncated[id])
-      : territory.error
-        ? 'Réessayer'
-        : '…';
+    const name =
+      previewDay && id === 'today'
+        ? 'Sorties prévues'
+        : previewDay && id === 'free'
+          ? 'Sorties gratuites'
+          : widgetRegistry[id].name;
     return (
-      <Pressable
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.metric, pressed && { opacity: 0.75 }]}
-        accessibilityLabel={widgetRegistry[id].name + ' · ' + label}
-        disabled={overview ? !overview.ids[id].length : !territory.error}
-        onPress={() => {
-          if (!overview) {
-            void territory.refresh();
-            return;
-          }
-          AnalyticsService.track('territory_metric_clicked', { metric: id, count: overview.counts[id] });
-          feed.openExactEvents(overview.ids[id], id === 'recent' ? null : 'today');
+      <ScheduleTile
+        name={name}
+        ids={schedule.ids?.[id]}
+        error={schedule.error}
+        onRetry={schedule.refresh}
+        onOpen={(ids) => {
+          AnalyticsService.track('territory_metric_clicked', { metric: id, count: ids.length });
+          feed.openExactEvents(
+            ids,
+            id === 'today' || id === 'free' || id === 'afternoon' || id === 'now'
+              ? 'today'
+              : id === 'recent'
+                ? null
+                : id,
+          );
         }}
-      >
-        <Text style={!overview && territory.error ? styles.caption : styles.value}>{label}</Text>
-        <Text style={styles.caption}>{widgetRegistry[id].name}</Text>
-      </Pressable>
+      />
     );
   };
   const sinceCard = territory.overview && (
@@ -272,20 +300,21 @@ export default function HomeScreen() {
   );
   const nearbyCard = feed.browseCenter && (
     <NearbyMomentsSection
+      dated={!!previewDay}
       radar={territoryEnabled}
       hints={friends.activity.hints}
       slot={feed.slot}
-      events={feed.rankedEvents}
-      totalCount={feed.slotCount}
-      complete={feed.complete}
-      loading={feed.poolLoading}
-      error={feed.poolError}
+      events={previewDay ? dated.events : feed.rankedEvents}
+      totalCount={previewDay ? (overview?.counts.today ?? 0) : feed.slotCount}
+      complete={previewDay ? !overview?.truncated.today : feed.complete}
+      loading={previewDay ? territory.loading || dated.loading : feed.poolLoading}
+      error={previewDay ? territory.error || dated.error : feed.poolError}
       zoneLabel={feed.zoneLabel}
       radiusKm={feed.browseRadiusKm}
       onRadiusChange={setRadius}
       reasonFor={feed.reasonFor}
       pendingHearts={feed.pendingHearts}
-      onRetry={feed.retry}
+      onRetry={previewDay ? (territory.error ? territory.refresh : dated.retry) : feed.retry}
       distanceLabelFor={feed.distanceLabelFor}
       isHearted={feed.isHearted}
       canWiden={widerRadius != null}
@@ -298,7 +327,10 @@ export default function HomeScreen() {
       onToggleHeart={(event) => void feed.toggleHeart(event)}
       onOpenMap={feed.openMapForSlot}
       onWiden={() => {
-        if (widerRadius != null) feed.expand(widerRadius);
+        if (widerRadius != null) {
+          if (book) setRadius(widerRadius);
+          else feed.expand(widerRadius);
+        }
       }}
       onNextDays={feed.showNextDays}
     />
@@ -333,6 +365,7 @@ export default function HomeScreen() {
   );
   const activityCard = feed.snappedCenter && (
     <TerritoryActivitySection
+      dated={!!previewDay}
       conditions={conditions}
       visible={sceneVisible}
       onBounds={(y, height) => {
@@ -384,14 +417,14 @@ export default function HomeScreen() {
   const intro = (
     <View style={styles.intro}>
       <TerritoryIntro
-        greeting={buildTerritoryGreeting(feed.profile?.display_name, feed.now)}
+        greeting={previewDay ? 'Au programme' : buildTerritoryGreeting(feed.profile?.display_name, feed.now)}
         label={territoryLabel}
         radiusKm={feed.browseRadiusKm}
         onRadius={setRadius}
         {...shortcuts}
-        onChoosePlace={() => setMenu({ owner: userKey, mode: 'place' })}
+        onChoosePlace={() => setMenu({ owner: userKey, mode: book ? 'explore' : 'place' })}
         onUseMyPosition={
-          feed.territorySource === 'manual' || feed.territorySource === 'profile'
+          !book && (feed.territorySource === 'manual' || feed.territorySource === 'profile')
             ? () => {
                 feed.useMyPosition();
                 if (!feed.deviceLocated) void feed.requestPermission();
@@ -421,7 +454,7 @@ export default function HomeScreen() {
         <HomeHeader
           greeting={feed.greeting}
           territoryMode={territoryEnabled}
-          conditions={conditions}
+          conditions={previewDay ? undefined : conditions}
           weatherPlace={feed.territorySource === 'gps' ? 'Autour de toi' : territoryLabel}
           avatarUrl={feed.profile?.avatar_url}
           displayName={feed.profile?.display_name}
@@ -435,6 +468,13 @@ export default function HomeScreen() {
           lumiaTour={headerChatTour}
           notificationsTour={headerNotificationsTour}
         />
+        {book && (
+          <TerritoryNotebook
+            book={book}
+            onEdit={() => setMenu({ owner: userKey, mode: 'explore' })}
+            onClose={() => selectBook(null)}
+          />
+        )}
       </View>
       <ScrollView
         ref={scroll}
@@ -457,6 +497,7 @@ export default function HomeScreen() {
             refreshing={feed.refreshing}
             onRefresh={() => {
               startTiming('refresh');
+              schedule.refresh();
               void feed.refresh();
               void territory.refresh();
               void gem.refresh();
@@ -496,8 +537,11 @@ export default function HomeScreen() {
                   intro,
                   lumia,
                   pulse,
-                  indicators: feed.browseCenter && <DailyIndicators feed={feed} />,
-                  challenges: feed.poolEvents.length > 0 && <DiscoveryChallenge feed={feed} />,
+                  now: metricTile('now'),
+                  afternoon: metricTile('afternoon'),
+                  tonight: metricTile('tonight'),
+                  tomorrow: metricTile('tomorrow'),
+                  weekend: metricTile('weekend'),
                   memories: signals.memories.length || signals.memoryError ? lifeCard(true) : null,
                   today: metricTile('today'),
                   free: metricTile('free'),
@@ -547,21 +591,14 @@ export default function HomeScreen() {
       {menu?.owner === userKey && (
         <HomeSearchMenu
           mode={menu.mode}
-          userKey={userKey}
+          initialDay={book?.day}
+          onExplore={selectBook}
           onSearch={() => {
             setMenu(null);
             router.navigate({ pathname: '/(tabs)/map', params: { criteria: 'open', focus: '' } } as never);
           }}
-          onEvent={(event) => {
-            setMenu(null);
-            feed.openEvent(event);
-          }}
-          onResults={(ids, book) => {
-            setMenu(null);
-            feed.openExactEvents(ids, null, book);
-          }}
           initial={{
-            center: menu.mode === 'discover' || feed.territorySource === 'manual' ? feed.browseCenter : null,
+            center: menu.mode !== 'place' || feed.territorySource === 'manual' ? feed.browseCenter : null,
             label: territoryLabel || feed.zoneLabel,
             radiusKm: feed.browseRadiusKm,
           }}
@@ -593,9 +630,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   loading: { ...typography.body, padding: spacing.md, color: colors.brand.text },
-  metric: { flex: 1, justifyContent: 'flex-end', padding: spacing.md, paddingTop: 50 },
-  value: { ...typography.h2, fontSize: 34, lineHeight: 43, color: colors.brand.surface },
-  caption: { ...typography.label, color: colors.brand.surface },
   container: {
     flex: 1,
     backgroundColor: colors.brand.page,

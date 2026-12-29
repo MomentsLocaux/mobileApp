@@ -1,3 +1,4 @@
+import { WidgetArt } from './WidgetArt';
 import { homeAction } from './home-action-styles';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -17,6 +18,7 @@ export function HomeLumiaProposals({ compact = false, onPress }: Props) {
       onPress={onPress}
       style={({ pressed }) => [styles.card, compact && styles.compact, pressed && homeAction.pressed]}
     >
+      {compact && <WidgetArt id="lumia" mode="header" />}
       <Image source={LUMIA_AVATAR_LOCAL} style={styles.avatar} accessibilityIgnoresInvertColors />
       {compact ? (
         <Text style={[styles.copy, styles.title, styles.link]}>Les idées de {LUMIA_NAME}</Text>

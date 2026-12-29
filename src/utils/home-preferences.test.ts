@@ -1,9 +1,13 @@
+import { selectedEvents, useTerritoryPinStore } from '../store/territoryPinStore';
+import type { EventWithCreator } from '../types/database';
+import { scheduleIds } from './home-schedule';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   allWidgets,
   defaultPlace,
   homeSources,
+  explorationWidgets,
   parseLayout,
   presetLayout,
   presets,
@@ -15,6 +19,20 @@ import {
 import { useDiscoveryFiltersStore } from '../store/discoveryFiltersStore';
 
 describe('personal dashboard', () => {
+  it('keeps the personalized order live and projects future widgets without changing preferences', () => {
+    const order = ['gem', 'free', 'nearby', 'now', 'tonight', 'activity', 'intro'] as const;
+    const configured = [...order];
+    assert.deepEqual(explorationWidgets(configured, false), order);
+    assert.deepEqual(explorationWidgets(configured, true), ['free', 'nearby', 'today', 'activity', 'intro']);
+    assert.deepEqual(configured, order);
+  });
+  it('shows scheduled outings even when all configured widgets are live only', () => {
+    const order = explorationWidgets(['gem', 'pulse'], true);
+    assert.deepEqual(order, ['nearby']);
+    const sources = homeSources(order, true);
+    assert.ok(sources.overview && sources.radar);
+    assert.ok(!sources.pool && !sources.themes);
+  });
   it('keeps Fontoy across searches, repeated widget visits and restoring Strasbourg', () => {
     const home = { center: { latitude: 49.36, longitude: 6 }, label: 'Fontoy', radiusKm: 20 };
     const store = useDiscoveryFiltersStore.getState();
@@ -58,25 +76,29 @@ describe('personal dashboard', () => {
     );
   });
 
+  it('splits the old pair in place and drops the retired widget', () => {
+    const old = { ...presetLayout(), order: ['intro', 'indicators', 'challenges', 'nearby', 'tonight'] };
+    assert.deepEqual(parseLayout(old)?.order, ['intro', 'now', 'tonight', 'nearby']);
+  });
   it('keeps both eight-widget presets stable and independent of drafts', () => {
     const initial = presetLayout();
     assert.deepEqual(initial.order, [
       'intro',
       'activity',
-      'indicators',
+      'now',
+      'tonight',
       'nearby',
       'gem',
       'pulse',
       'memories',
-      'challenges',
     ]);
     assert.deepEqual(presetLayout('daily').order, [
       'intro',
       'gem',
-      'indicators',
+      'now',
+      'tonight',
       'memories',
       'pulse',
-      'challenges',
       'activity',
       'nearby',
     ]);
@@ -135,9 +157,70 @@ describe('personal dashboard', () => {
     assert.equal(homeSources(['pulse']).radar, false);
     assert.equal(homeSources(['next']).pool, false);
     assert.equal(homeSources(['nearby']).agenda, false);
-    assert.equal(homeSources(['free']).overview, true);
+    assert.equal(homeSources(['free']).schedule, true);
     assert.equal(homeSources(['memories']).social, false);
     assert.equal(homeSources(['friends']).album, false);
     assert.ok(Object.values(homeSources(allWidgets)).every(Boolean));
   });
+});
+
+describe('home schedule', () => {
+  const clock = new Date(2026, 8, 24, 14);
+  const event = (id: string, start: string, end: string) => ({
+    id,
+    starts_at: '2026-09-24T' + start,
+    ends_at: '2026-09-24T' + end,
+    operating_hours: null,
+    is_free: true,
+    published_at: null,
+  });
+  it('counts the entire selection even above the radar and API page sizes', () => {
+    const rows = Array.from({ length: 521 }, (_, i) => event(String(i), '18:00', '22:00'));
+    const ids = scheduleIds(rows, clock);
+    assert.equal(ids.tonight.length, 521);
+    assert.equal(ids.now.length, 0);
+    assert.equal(ids.afternoon.length, 0);
+  });
+  it('excludes finished events, counts overlaps and uses the selected local day', () => {
+    const rows = [
+      event('past', '08:00', '12:00'),
+      event('live', '13:30', '15:00'),
+      event('early', '17:00', '17:45'),
+      event('night', '18:00', '22:00'),
+      event('both', '16:00', '19:00'),
+    ];
+    const ids = scheduleIds(rows, clock);
+    assert.deepEqual(ids.today, ['live', 'early', 'night', 'both']);
+    assert.deepEqual(ids.free, ids.today);
+    assert.deepEqual(ids.now, ['live']);
+    assert.deepEqual(ids.afternoon, ['live', 'early', 'both']);
+    assert.deepEqual(ids.tonight, ['night', 'both']);
+    assert.deepEqual(scheduleIds(rows, new Date(2026, 8, 23), '2026-09-24').today.length, 5);
+    assert.deepEqual(scheduleIds(rows, new Date(2026, 8, 24, 18)).afternoon, []);
+  });
+  it('respects opening hours across multiple days and the rolling publication window', () => {
+    const row = {
+      ...event('market', '09:00', '12:00'),
+      ends_at: '2026-09-27T18:00',
+      published_at: '2026-09-24T10:00',
+      operating_hours: [
+        { kind: 'fixed', open_days: [4, 5, 6], slots: [{ opens: '09:00', closes: '12:00' }] },
+      ],
+    };
+    const ids = scheduleIds([row], clock);
+    assert.deepEqual(ids.today, []);
+    assert.deepEqual(ids.tonight, []);
+    assert.deepEqual(ids.tomorrow, ['market']);
+    assert.deepEqual(ids.weekend, ['market']);
+    assert.deepEqual(ids.recent, ['market']);
+    assert.deepEqual(scheduleIds([row], new Date(2026, 8, 25, 11)).recent, []);
+  });
+});
+
+it('retains the complete selection after preview cache eviction and releases it on reset', () => {
+  const events = Array.from({ length: 521 }, (_, index) => ({ id: String(index) }) as EventWithCreator);
+  useTerritoryPinStore.getState().arm(events, 5);
+  assert.deepEqual(selectedEvents(useTerritoryPinStore.getState(), events.slice(-400)), events);
+  useTerritoryPinStore.getState().clear();
+  assert.deepEqual(useTerritoryPinStore.getState().selection, []);
 });
