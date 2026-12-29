@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ChevronDown, ChevronUp, LocateFixed, Search } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, LocateFixed, Search, Settings } from 'lucide-react-native';
 import { LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography } from '@/constants/theme';
 import { TERRITORY_RADII_KM, type TerritoryRadiusKm } from '@/utils/territory-activity';
@@ -12,8 +12,32 @@ type Props = {
   onRadius: (radius: TerritoryRadiusKm) => void;
   onChoosePlace: () => void;
   onSearch: () => void;
+  onSettings: () => void;
   onUseMyPosition?: () => void;
 };
+
+export function HomeShortcuts({ onSearch, onSettings }: Pick<Props, 'onSearch' | 'onSettings'>) {
+  return (
+    <>
+      <Pressable
+        style={styles.icon}
+        accessibilityRole="button"
+        onPress={onSearch}
+        accessibilityLabel="Rechercher une sortie ou explorer un quartier"
+      >
+        <Search size={20} color={colors.brand.text} />
+      </Pressable>
+      <Pressable
+        style={styles.icon}
+        accessibilityRole="button"
+        onPress={onSettings}
+        accessibilityLabel="Réglages de l’accueil"
+      >
+        <Settings size={19} color={colors.brand.text} />
+      </Pressable>
+    </>
+  );
+}
 
 export function TerritoryIntro({
   greeting,
@@ -22,6 +46,7 @@ export function TerritoryIntro({
   onRadius,
   onChoosePlace,
   onSearch,
+  onSettings,
   onUseMyPosition,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -58,14 +83,7 @@ export function TerritoryIntro({
             <LocateFixed size={20} color={colors.brand.text} />
           </Pressable>
         ) : null}
-        <Pressable
-          style={styles.icon}
-          accessibilityRole="button"
-          onPress={onSearch}
-          accessibilityLabel="Ouvrir Recherche"
-        >
-          <Search size={20} color={colors.brand.text} />
-        </Pressable>
+        <HomeShortcuts onSearch={onSearch} onSettings={onSettings} />
       </View>
       {expanded && label ? (
         <>

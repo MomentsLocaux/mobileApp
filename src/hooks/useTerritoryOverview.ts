@@ -83,7 +83,7 @@ export function useTerritoryOverview(input: {
     const currentNow = previewDay ? new Date(previewDay + 'T12:00:00') : new Date();
     setNow(currentNow);
     const dayStart = localDayStartIso(currentNow);
-    const cacheKey = `${userKey}:${cellKey}:${radiusKm}:${dayStart}:${since ?? ''}`;
+    const cacheKey = `${previewDay ?? 'live'}:${userKey}:${cellKey}:${radiusKm}:${dayStart}:${since ?? ''}`;
     const request = ++requestRef.current;
     const rememberVisit = () => {
       const visitKey = `${userKey}:${cellKey}:${radiusKm}`;

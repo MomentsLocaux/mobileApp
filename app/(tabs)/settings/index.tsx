@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
+  LayoutGrid,
   User,
   Bell,
   Lock,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react-native';
 import { LocationIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
-import { features } from '@/config/features';
+import { features, homeDashboardEnabled } from '@/config/features';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import { SettingsSectionCard, SettingsRow } from '@/components/settings/SettingsSectionCard';
@@ -115,6 +116,12 @@ export default function SettingsScreen() {
 
   return (
     <SettingsLayout title="Paramètres">
+      {homeDashboardEnabled && (
+        <SettingsSectionCard title="Accueil" icon={LayoutGrid}>
+          <SettingsRow label="Personnaliser mon accueil" icon={LayoutGrid}
+            onPress={() => router.push('/settings/home' as never)} noBorder />
+        </SettingsSectionCard>
+      )}
       <SettingsSectionCard
         title="Compte"
         icon={User}

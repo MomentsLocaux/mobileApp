@@ -98,6 +98,9 @@ interface Props {
   placeholder?: string;
   hasLocation: boolean;
   standalone?: boolean;
+  compact?: boolean;
+  requestOpen?: boolean;
+  onOpenHandled?: () => void;
   surface: DiscoverySurface;
   onExpandedChange?: (expanded: boolean) => void;
   enableCommunitySearch?: boolean;
@@ -108,6 +111,9 @@ export function SearchBar({
   placeholder = 'Rechercher un événement',
   hasLocation,
   standalone = false,
+  compact = false,
+  requestOpen,
+  onOpenHandled,
   surface,
   onExpandedChange,
   enableCommunitySearch = false,
@@ -537,6 +543,19 @@ export function SearchBar({
     });
   };
 
+  // The home shortcut opens the same editor as a tap on the search tab.
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!requestOpen) {
+      handled.current = false;
+      return;
+    }
+    if (handled.current || !barRef.current) return;
+    handled.current = true;
+    openExpanded();
+    onOpenHandled?.();
+  });
+
   const closeExpanded = () => {
     if (standalone) {
       Keyboard.dismiss();
@@ -751,10 +770,15 @@ export function SearchBar({
   return (
     <View style={standalone ? styles.standalone : styles.wrapper} onAccessibilityEscape={closeExpanded}>
       {!standalone && <Animated.View collapsable={false} style={[styles.collapsedRow, barAnimatedStyle]} ref={barRef}>
-        <Pressable style={styles.searchPill} onPress={openExpanded}>
+        <Pressable
+          style={[styles.searchPill, compact && styles.compactPill]}
+          accessibilityRole="button"
+          accessibilityLabel={isMembersSearch ? collapsedLabel : summaryText || 'Rechercher un événement'}
+          onPress={openExpanded}
+        >
           <Search size={18} color={colors.brand.textSecondary} />
           <Text
-            style={[styles.searchText, !isMembersSearch && summaryText ? styles.searchTextActive : null]}
+            style={[styles.searchText, compact && styles.compactText, !isMembersSearch && summaryText ? styles.searchTextActive : null]}
             numberOfLines={1}
           >
             {collapsedLabel}
@@ -1436,6 +1460,8 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
+  compactPill: { minHeight: 44, paddingHorizontal: spacing.sm },
+  compactText: { ...typography.label, marginLeft: spacing.xs },
   searchText: {
     marginLeft: spacing.sm,
     color: colors.brand.textSecondary,

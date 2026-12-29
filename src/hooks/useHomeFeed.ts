@@ -1,5 +1,7 @@
+import { filtersForCustomDateRange } from '@/utils/search-temporal-choice';
+import type { Notebook } from '@/utils/territory-activity';
 import { useLocalPreference } from './useLocalPreference';
-import { defaultPlace, parseHomePlace } from '@/utils/home-preferences';
+import { defaultPlace, parseHomePlace, type homeSources } from '@/utils/home-preferences';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -54,7 +56,9 @@ const readSnapshot = (): Pool => {
   };
 };
 
-export function useHomeFeed() {
+export function useHomeFeed(sources: ReturnType<typeof homeSources>) {
+  const { pool: needsPool, agenda: needsAgenda, radar, themes: needsThemes } = sources;
+  const privateKey = [needsAgenda, radar, needsThemes].join(':');
   const router = useRouter();
   const navigation = useNavigation();
   const { profile } = useAuth();
@@ -113,7 +117,7 @@ export function useHomeFeed() {
     bumpCoverPrefetchGeneration();
   }, [key]);
   const dayKey = toLocalDateKey(now);
-  const poolEvents = useMemo(() => pool.key === key ? pool.events.filter(event => isHomeEventEligible(event, now)) : [], [key, now, pool]);
+  const poolEvents = useMemo(() => needsPool && pool.key === key ? pool.events.filter(event => isHomeEventEligible(event, now)) : [], [key, now, pool, needsPool]);
   const complete = pool.key === key && pool.complete;
 
   useEffect(() => {
@@ -123,7 +127,7 @@ export function useHomeFeed() {
   }, [hydrated]);
 
   const loadPool = useCallback((force = false): Promise<void> => {
-    if (!browseCenter || !hydrated) return Promise.resolve();
+    if (!needsPool || !browseCenter || !hydrated) return Promise.resolve();
     if (inFlight.current?.key === key) return inFlight.current.promise;
     if (!force && poolRef.current.key === key && isCacheFresh(poolRef.current.fetchedAt, Date.now(), TERRITORY_CACHE_TTL.poolMs)) return Promise.resolve();
     const request = ++requestRef.current;
@@ -150,29 +154,30 @@ export function useHomeFeed() {
     })();
     inFlight.current = { key, promise };
     return promise;
-  }, [browseCenter, browseRadiusKm, expanded, hydrated, key]);
+  }, [browseCenter, browseRadiusKm, expanded, hydrated, key, needsPool]);
 
   useEffect(() => { void loadPool(); }, [loadPool, dayKey]);
 
-  const privateAt = useRef<{ userId: string; at: number } | null>(null);
+  const privateAt = useRef<{ userId: string; privateKey: string; at: number } | null>(null);
   const loadPrivate = useCallback(async (force = false) => {
     if (!userId) return;
-    if (!force && privateAt.current?.userId === userId && isCacheFresh(privateAt.current.at, Date.now(), TERRITORY_CACHE_TTL.privateMs)) return;
+    if (!force && privateAt.current?.userId === userId && privateAt.current.privateKey === privateKey && isCacheFresh(privateAt.current.at, Date.now(), TERRITORY_CACHE_TTL.privateMs)) return;
     const request = ++privateRequest.current;
     const mutation = agendaMutation.current;
     const stillCurrent = () => mounted.current && userRef.current === userId && request === privateRequest.current;
     // Optional sources fail independently; none gates the public feed.
     const results = await Promise.allSettled([
       (async () => {
+        if (!needsAgenda && !radar) return;
         const [interested, participating] = await Promise.all([
           AgendaService.listInterestedEventIds(userId),
-          features.checkin ? AgendaService.listParticipatingEventIds(userId) : Promise.resolve([]),
+          needsAgenda && features.checkin ? AgendaService.listParticipatingEventIds(userId) : Promise.resolve([]),
         ]);
         const ids = [...new Set([...interested, ...participating])];
-        const events = await AgendaService.getEventsByIds(ids);
+        const events = needsAgenda ? await AgendaService.getEventsByIds(ids) : [];
         if (stillCurrent() && mutation === agendaMutation.current) setPrivateData(previous => ({ userId, themes: previous.userId === userId ? previous.themes : [], agenda: events, interestedIds: interested, agendaLoaded: true }));
       })(),
-      PreferencesService.getMine(userId).then(preferences => {
+      needsThemes && PreferencesService.getMine(userId).then(preferences => {
         if (stillCurrent() && mutation === agendaMutation.current) setPrivateData(previous => ({ userId, agenda: previous.userId === userId ? previous.agenda : [], interestedIds: previous.userId === userId ? previous.interestedIds : [], agendaLoaded: previous.userId === userId && previous.agendaLoaded, themes: preferences.preferred_category_slugs }));
       }),
       NotificationsService.getUnreadCount().then(count => { if (stillCurrent()) setNotificationData({ userId, count }); }),
@@ -181,11 +186,11 @@ export function useHomeFeed() {
       mounted.current
       && userRef.current === userId
       && request === privateRequest.current
-      && results.some((result) => result.status === 'fulfilled')
+      && results.every((result) => result.status === 'fulfilled')
     ) {
-      privateAt.current = { userId, at: Date.now() };
+      privateAt.current = { userId, privateKey, at: Date.now() };
     }
-  }, [userId]);
+  }, [userId, needsAgenda, radar, needsThemes, privateKey]);
 
   const loadPoolOnFocus = useRef(loadPool);
   loadPoolOnFocus.current = loadPool;
@@ -201,14 +206,14 @@ export function useHomeFeed() {
 
   const agendaEvents = useMemo(() => privateData.userId === userId && userId ? privateData.agenda : [], [privateData, userId]);
   const categorySlugs = useMemo(() => Object.fromEntries(Object.entries(taxonomy).map(([id, category]) => [id, category.slug])), [taxonomy]);
-  const nextEvent = useMemo(() => selectNextAgendaEvent(agendaEvents, now), [agendaEvents, now]);
+  const nextEvent = useMemo(() => needsAgenda ? selectNextAgendaEvent(agendaEvents, now) : null, [agendaEvents, now, needsAgenda]);
   const rankContext = useMemo(() => ({ now, slot, center: browseCenter, preferredCategorySlugs: privateData.userId === userId && userId ? privateData.themes : [], categorySlugs }), [now, slot, browseCenter, privateData, userId, categorySlugs]);
   const rankedEvents = useMemo(() => rankHomeEvents(poolEvents, { ...rankContext, excludeIds: nextEvent ? [nextEvent.id] : [] }), [poolEvents, rankContext, nextEvent]);
   const slotCount = useMemo(() => countHomeSlotEvents(poolEvents, slot, now), [poolEvents, slot, now]);
   const alternative = !slotCount ? alternativeHomeSlot(poolEvents, slot, now, nextEvent?.id) : null;
   const [wider, setWider] = useState<{ key: string; radius: number; count: string }>();
   const probeRadius = nextTerritoryRadius(browseRadiusKm);
-  const probeKey = !alternative && !slotCount && !poolError && !poolLoading &&
+  const probeKey = radar && !alternative && !slotCount && !poolError && !poolLoading &&
     pool.key === key && pool.fetchedAt && probeRadius && probeRadius <= HOME_NEARBY_MAX_RADIUS_KM
     ? [key, pool.fetchedAt, slot, nextEvent?.id, userId].join('|') : '';
   const lat = browseCenter?.latitude;
@@ -234,12 +239,12 @@ export function useHomeFeed() {
   const pulse = useMemo(() => selectLocalPulse(poolEvents, rankContext), [poolEvents, rankContext]);
 
   useEffect(() => {
-    if ((!poolEvents.length && !pool.fetchedAt) || pool.key !== key || defaultSlotChosen.current || manualSlot.current) return;
+    if (!needsPool || (!poolEvents.length && !pool.fetchedAt) || pool.key !== key || defaultSlotChosen.current || manualSlot.current) return;
     defaultSlotChosen.current = true;
     const preferred = defaultHomeTimeSlot(now);
     const useful = [preferred, 'now', 'tonight', 'tomorrow', 'weekend'] as HomeTimeSlot[];
     setSlot(useful.find(option => countHomeSlotEvents(poolEvents, option, now) > 0) ?? preferred);
-  }, [pool.fetchedAt, pool.key, key, now, poolEvents]);
+  }, [needsPool, pool.fetchedAt, pool.key, key, now, poolEvents]);
 
   const todayCount = poolEvents.filter(event => eventMatchesDatePreset(event, 'today', now)).length;
   const hero = buildHomeHero({ now, nearbyCount: poolEvents.length, todayCount, complete, isAuthenticated: Boolean(userId && privateData.userId === userId && privateData.agendaLoaded), hasSaturdayPlan: hasSaturdayPlan(agendaEvents, now) });
@@ -251,7 +256,7 @@ export function useHomeFeed() {
   const homeFocused = useIsFocused();
   const homeViewSignature = useRef('');
   useEffect(() => {
-    if (!homeFocused || !pool.fetchedAt) return;
+    if (!radar || !homeFocused || !pool.fetchedAt) return;
     const withReason = rankedEvents.filter((event) => homeEventReason(event, rankContext)).length;
     const signature = `${slot}:${rankedEvents.length}:${withReason}`;
     if (homeViewSignature.current === signature) return;
@@ -261,7 +266,7 @@ export function useHomeFeed() {
       card_count: rankedEvents.length,
       cards_with_reason: withReason,
     });
-  }, [homeFocused, pool.fetchedAt, rankContext, rankedEvents, slot]);
+  }, [radar, homeFocused, pool.fetchedAt, rankContext, rankedEvents, slot]);
   const isHearted = useCallback((id: string) => Boolean(userId && privateData.userId === userId && privateData.interestedIds.includes(id)), [privateData, userId]);
 
   const openEvent = useCallback((event: EventWithCreator) => {
@@ -274,10 +279,10 @@ export function useHomeFeed() {
     router.push(`/map-event/${event.id}?origin=home-list` as never);
   }, [rankedEvents, reasonFor, router]);
   useEffect(() => {
-    const visible = [...rankedEvents, ...(nextEvent ? [nextEvent] : [])];
+    const visible = [...(radar ? rankedEvents : []), ...(nextEvent ? [nextEvent] : [])];
     useEventPreviewStore.getState().pinVisibleEvents('home', visible.map(event => event.id));
     visible.forEach(event => prefetchEventMedia(event, { priority: 'visible' }));
-  }, [rankedEvents, nextEvent]);
+  }, [rankedEvents, nextEvent, radar]);
 
   const readLiveHomeZone = useCallback(() => ({
     center: browseCenter, radiusKm: browseRadiusKm, label: zoneLabel,
@@ -306,8 +311,8 @@ export function useHomeFeed() {
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
   }, [publishHomeMapTransfer, readLiveHomeZone, router]);
   const selectionRequest = useRef(0);
-  const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
-    if (!ids.length || !browseCenter) return;
+  const openExactEvents = useCallback((ids: string[], preset: DatePreset | null, book?: Notebook) => {
+    if (!ids.length || (!book && !browseCenter)) return;
     const request = ++selectionRequest.current;
     const requestedUser = userRef.current;
     void EventsService.getEventsByIds(ids).then((events) => {
@@ -318,14 +323,14 @@ export function useHomeFeed() {
         Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
         return;
       }
-      const live = readLiveHomeZone();
+      const live = book ?? readLiveHomeZone();
       if (!live.center) {
         Alert.alert('Liste indisponible', 'Réessaie dans un instant.');
         return;
       }
       useEventPreviewStore.getState().rememberEvents(ordered);
       useDiscoveryFiltersStore.getState().applySearchCriteria({
-        when: preset ? { preset } : {},
+        when: book ? filtersForCustomDateRange({ startDate: book.day, endDate: book.day }).when : preset ? { preset } : {},
         content: { ...EMPTY_CONTENT },
         place: { center: live.center, radiusKm: live.radiusKm, label: live.label },
       }, { status: 'all', applied: true, fromHome: true });
@@ -411,6 +416,7 @@ export function useHomeFeed() {
       prefetchEventMedia(event, { priority: 'visible' });
       router.push(`/map-event/${event.id}?origin=home-list` as never);
     },
+    now, applySlotToMap,
     openMapForSlot: () => applySlotToMap(slot),
     openPulse: () => {
       if (pulse) applySlotToMap(pulse.slot, { placeCenter: pulse.center, label: pulse.city });

@@ -11,6 +11,7 @@ export default function SettingsStackLayout() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Screen name="home" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="permissions" />
       <Stack.Screen name="privacy/policy" />

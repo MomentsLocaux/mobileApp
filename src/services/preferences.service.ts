@@ -1,3 +1,4 @@
+import {parseLayout,type HomeLayout} from '@/utils/home-preferences';
 import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase/client';
 import {
@@ -108,6 +109,32 @@ const normalizePrefs = (row: Record<string, unknown>, userId: string): UserPrefe
 const locationListeners = new Set<(id: string) => void>();
 
 export const PreferencesService = {
+  async readHomeLayout(userId: string) {
+    const { data, error } = await supabase.from('user_preferences')
+      .select('home_layout').eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    const raw = (data as { home_layout?: unknown } | null)?.home_layout;
+    const layout = parseLayout(raw);
+    if (raw != null && !layout) throw new Error('Version de disposition inconnue');
+    return layout;
+  },
+
+  async writeHomeLayout(userId: string, layout: HomeLayout, previous?: number) {
+    // Only insert a missing row. Never overwrite another device's concurrent save.
+    if (previous == null) {
+      const { error } = await supabase.from('user_preferences').upsert(
+        { user_id: userId, home_layout: layout } as never,
+        { onConflict: 'user_id', ignoreDuplicates: true },
+      );
+      if (error) throw error;
+    }
+    const query = supabase.from('user_preferences')
+      .update({ home_layout: layout, updated_at: new Date().toISOString() } as never).eq('user_id', userId);
+    const { error } = await (previous == null ? query.is('home_layout', null)
+      : query.eq('home_layout->>updatedAt', String(previous)));
+    if (error) throw error;
+  },
+
   onLocationPreferenceChange(listener: (userId: string) => void) {
     locationListeners.add(listener);
     return () => { locationListeners.delete(listener); };

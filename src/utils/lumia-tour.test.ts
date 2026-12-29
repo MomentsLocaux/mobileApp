@@ -34,3 +34,10 @@ test('the message avoids the system bars, the active control and invalid measure
   assert.ok(tab.top > 59);
   assert.deepEqual(tourPanelBounds(568, 20, 0, { ...control, y: -400 }), { top: 32, bottom: 12 });
 });
+
+test('the compact search switch stays above the Lumia message on a narrow phone', () => {
+  const switchRect = { x: 224, y: 48, width: 88, height: 44 };
+  assert.equal(LUMIA_TOUR_TARGET_RADIUS.searchViews, switchRect.height / 2);
+  const bounds = tourPanelBounds(568, 44, 20, switchRect);
+  assert.ok(bounds.top > switchRect.y + switchRect.height);
+});

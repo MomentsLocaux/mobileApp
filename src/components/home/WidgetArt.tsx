@@ -6,6 +6,12 @@ import type { Widget } from '@/utils/home-preferences';
 
 // The illustrations are pre-blurred so scrolling never needs a live blur layer.
 const artwork: Record<Widget, ImageSourcePropType> = {
+  intro: require('../../../assets/images/home/widgets/today.png'),
+  pulse: require('../../../assets/images/home/widgets/activity.png'),
+  memories: require('../../../assets/images/home/widgets/friends.png'),
+  challenges: require('../../../assets/images/home/widgets/free.png'),
+  indicators: require('../../../assets/images/home/widgets/today.png'),
+  lumia: require('../../../assets/images/home/widgets/recent.png'),
   today: require('../../../assets/images/home/widgets/today.png'),
   free: require('../../../assets/images/home/widgets/free.png'),
   recent: require('../../../assets/images/home/widgets/recent.png'),

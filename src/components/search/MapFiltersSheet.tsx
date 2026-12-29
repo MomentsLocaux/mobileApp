@@ -109,6 +109,9 @@ export function hasMapActiveFilters(filters: DiscoveryFilters): boolean {
   return activeFilterCount(filters) > 0;
 }
 
+// Build the config on JS. Gesture finalizers run on the UI worklet runtime.
+const pullResetTiming = createEnterTiming(Motion.duration.fast);
+
 export function MapFiltersSheet({
   visible,
   onClose,
@@ -151,7 +154,7 @@ export function MapFiltersSheet({
       if (success && scrollY.value <= 1 && dismissFilterPull(pull.value, event.velocityY, height)) {
         runOnJS(onClose)();
       } else {
-        pull.value = reduceMotion ? 0 : withTiming(0, createEnterTiming(Motion.duration.fast));
+        pull.value = reduceMotion ? 0 : withTiming(0, pullResetTiming);
       }
     }), [dragging, height, nativeScroll, onClose, pull, reduceMotion, scrollY, swipeEnabled]);
   const valueRef = useRef(value);

@@ -49,7 +49,7 @@ export const LUMIA_INTRO =
 export const LUMIA_TOUR_TARGET_RADIUS: Record<LumiaTourTargetId, number> = {
   home: 20,
   widgets: 20,
-  searchViews: 24,
+  searchViews: 22,
   proposals: 20,
   map: 20,
   favorites: 20,
@@ -114,9 +114,9 @@ export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: B
     steps.push({
       id: 'widgets',
       title: 'Choisis tes widgets',
-      target: 'widgets',
+      target: 'headerProfile',
       href: '/(tabs)',
-      body: 'Ajoute ou retire des widgets ici. Maintiens une ligne pour la déplacer, puis touche « Enregistrer ».',
+      body: 'Dans Profil → Réglages, choisis Mon territoire ou Mon quotidien. Maintiens un widget pour le déplacer.',
     });
   if (!isProfessionnel)
     steps.push({
@@ -139,7 +139,7 @@ export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: B
       title: 'De la liste à la carte',
       target: 'searchViews',
       href: '/(tabs)/map',
-      body: 'Passe d’une vue à l’autre sans perdre tes filtres. En liste, fais défiler les photos ou touche le titre pour ouvrir la fiche.',
+      body: 'En haut à droite, les trois lignes affichent la liste et l’icône de carte situe les sorties. Tes filtres restent actifs dans les deux vues.',
     },
   );
   if (!isProfessionnel)

@@ -1,5 +1,10 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { BookOpen, Search } from 'lucide-react-native';
+import { toLocalDateKey } from '@/utils/agenda';
+import { searchDateHorizonEnd } from '@/utils/search-date-horizon';
+import { TerritoryNotebook, type NotebookActions } from './TerritoryNotebook';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, typography } from '@/constants/theme';
 import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
 import { nearestTerritoryRadius, TERRITORY_RADII_KM, type TerritoryPoint } from '@/utils/territory-activity';
@@ -7,13 +12,24 @@ import { TerritoryInfoModal } from './TerritoryInfoModal';
 import { HomeMapAction } from './HomeMapAction';
 
 type Place = { center: TerritoryPoint | null; label: string; radiusKm: number };
-type Props = {
+type Props = NotebookActions & {
+  mode: 'place' | 'discover';
+  onSearch: () => void;
   initial: Place;
   onClose: () => void;
   onSelect: (place: Place) => void;
 };
 
-export function HomeSearchMenu({ initial, onClose, onSelect }: Props) {
+export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, ...actions }: Props) {
+  const [step, setStep] = useState<'place' | 'discover' | 'explore' | 'preview'>(mode);
+  const exploring = step === 'explore';
+  const [date, setDate] = useState(() => new Date());
+  const [picking, setPicking] = useState(false);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const lastDay = searchDateHorizonEnd(today);
+  const day = toLocalDateKey(date);
+  const fieldLabel = exploring ? 'Rechercher une ville ou un quartier' : 'Rechercher une commune';
   const [place, setPlace] = useState(initial);
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<GeocodeResult[]>([]);
@@ -25,10 +41,12 @@ export function HomeSearchMenu({ initial, onClose, onSelect }: Props) {
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const results = await MapboxService.search(term, { types: 'place,locality' });
+        const results = await MapboxService.search(term, {
+          types: exploring ? 'place,locality,neighborhood' : 'place,locality',
+        });
         if (active) {
           setMatches(results);
-          setMessage(results.length ? '' : 'Aucune commune trouvée.');
+          setMessage(results.length ? '' : 'Aucun lieu trouvé.');
         }
       } catch {
         if (active) setMessage('Recherche indisponible. Réessaie dans un instant.');
@@ -38,15 +56,53 @@ export function HomeSearchMenu({ initial, onClose, onSelect }: Props) {
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, exploring]);
 
+  if (step === 'discover')
+    return (
+      <TerritoryInfoModal visible title="Que veux-tu découvrir ?" onClose={onClose}>
+        <HomeMapAction
+          icon={Search}
+          variant="wide"
+          label="Rechercher une sortie"
+          detail="Lieu, dates, catégories et autres critères"
+          accessibilityLabel="Rechercher une sortie par critères"
+          onPress={onSearch}
+        />
+        <HomeMapAction
+          icon={BookOpen}
+          variant="wide"
+          label="Explorer l’ambiance d’un quartier"
+          detail="Activité et sorties d’une zone à la date de ton choix"
+          accessibilityLabel="Explorer l’ambiance d’un quartier"
+          onPress={() => setStep('explore')}
+        />
+      </TerritoryInfoModal>
+    );
+  if (step === 'preview' && place.center)
+    return (
+      <TerritoryInfoModal visible fullScreen title="Ambiance locale" onClose={onClose}>
+        <TerritoryNotebook
+          {...actions}
+          book={{ center: place.center, label: place.label, day, radiusKm }}
+          onClose={onClose}
+          onEdit={() => setStep('explore')}
+          onRadius={setRadius}
+        />
+      </TerritoryInfoModal>
+    );
   return (
-    <TerritoryInfoModal visible title="Mon territoire" onClose={onClose}>
+    <TerritoryInfoModal
+      visible
+      title={exploring ? 'L’ambiance d’un lieu' : 'Mon territoire'}
+      onClose={onClose}
+    >
+      {exploring && <Text style={styles.text}>Cet aperçu ne change pas la zone de ton accueil.</Text>}
       <Text style={styles.label}>{place.center ? place.label : 'Choisis une commune'}</Text>
       <TextInput
         style={styles.field}
-        accessibilityLabel="Rechercher une commune"
-        placeholder="Rechercher une commune"
+        accessibilityLabel={fieldLabel}
+        placeholder={fieldLabel}
         value={query}
         onChangeText={(value) => {
           setQuery(value);
@@ -64,7 +120,7 @@ export function HomeSearchMenu({ initial, onClose, onSelect }: Props) {
             setPlace({
               ...initial,
               center: { latitude: result.latitude, longitude: result.longitude },
-              label: result.city || result.label,
+              label: exploring ? result.label : result.city || result.label,
             });
             setMatches([]);
             setQuery('');
@@ -87,13 +143,48 @@ export function HomeSearchMenu({ initial, onClose, onSelect }: Props) {
           </Pressable>
         ))}
       </View>
-      <HomeMapAction
-        variant="wide"
-        label="Enregistrer"
-        accessibilityLabel="Enregistrer mon territoire"
-        disabled={!place.center || !!query.trim()}
-        onPress={() => onSelect({ ...place, radiusKm })}
-      />
+      {exploring ? (
+        <>
+          <Text style={styles.label}>Date de la visite</Text>
+          {Platform.OS === 'android' && (
+            <Pressable style={styles.row} accessibilityRole="button" onPress={() => setPicking(true)}>
+              <Text style={styles.text}>
+                {date.toLocaleDateString('fr-FR', { dateStyle: 'full' })} · Modifier
+              </Text>
+            </Pressable>
+          )}
+          {(Platform.OS === 'ios' || picking) && (
+            <DateTimePicker
+              value={date}
+              minimumDate={today}
+              maximumDate={new Date(lastDay + 'T23:59:59')}
+              mode="date"
+              locale="fr-FR"
+              display={Platform.OS === 'ios' ? 'compact' : 'default'}
+              onChange={(event, selected) => {
+                setPicking(false);
+                if (event.type === 'set' && selected) setDate(selected);
+              }}
+            />
+          )}
+          <HomeMapAction
+            variant="wide"
+            icon={BookOpen}
+            label="Découvrir l’ambiance"
+            accessibilityLabel="Découvrir l’ambiance"
+            disabled={!place.center || !!query.trim() || day < toLocalDateKey(today) || day > lastDay}
+            onPress={() => setStep('preview')}
+          />
+        </>
+      ) : (
+        <HomeMapAction
+          variant="wide"
+          label="Enregistrer"
+          accessibilityLabel="Enregistrer mon territoire"
+          disabled={!place.center || !!query.trim()}
+          onPress={() => onSelect({ ...place, radiusKm })}
+        />
+      )}
     </TerritoryInfoModal>
   );
 }

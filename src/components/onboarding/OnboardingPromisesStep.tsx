@@ -62,7 +62,7 @@ export function OnboardingPromisesStep({ professional }: { professional: boolean
             ))}
           </View>
           <Text style={styles.body}>
-            Dans « Personnaliser mon accueil », ajoute tes widgets et maintiens une ligne pour la déplacer.
+            Dans Profil → Réglages → Personnaliser mon accueil, choisis ta disposition et déplace tes widgets par appui long.
           </Text>
         </View>
       ) : (

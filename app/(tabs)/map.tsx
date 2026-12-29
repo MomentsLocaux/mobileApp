@@ -47,7 +47,7 @@ import {
   useMapFilterActions,
 } from '@/hooks/map';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Layers, Navigation, SlidersHorizontal } from 'lucide-react-native';
+import { History, Layers, List, Map as MapIcon, Navigation, SlidersHorizontal } from 'lucide-react-native';
 import { BackIcon } from '@/components/ui/ActionIcons';
 import Mapbox from '@rnmapbox/maps';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -147,7 +147,7 @@ const MAP_BOOTSTRAP_REVEAL_MAX_MS = 1800;
 
 export default function MapScreen() {
   const router = useRouter();
-  const { focus: focusParam } = useLocalSearchParams<{ focus?: string | string[] }>();
+  const { focus: focusParam, criteria } = useLocalSearchParams<{ focus?: string | string[]; criteria?: string }>();
   const focus = normalizeMapFocusParam(focusParam);
   const isMapFocused = useIsFocused();
   const searchViewsTarget = useLumiaTourTarget('searchViews');
@@ -1423,12 +1423,40 @@ export default function MapScreen() {
             </FloatingPressable>
             <View style={styles.searchBarWrap}>
               <SearchBar
+                compact
+                placeholder={previousSearch ? 'Lieu…' : 'Rechercher'}
+                requestOpen={isMapFocused && criteria === 'open'}
+                onOpenHandled={() => router.setParams({ criteria: '' } as never)}
                 onApply={handleApplyMapSearch}
                 hasLocation={!!userLocation}
                 surface="map"
                 onExpandedChange={handleSearchExpandedChange}
               />
             </View>
+            {previousSearch && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Restaurer ma recherche précédente"
+                accessibilityHint="Rétablit le lieu, les filtres et le tri précédents."
+                style={styles.historyButton}
+                onPress={() => {
+                  useTerritoryPinStore.getState().clear();
+                  useDiscoveryFiltersStore.getState().restoreSearch();
+                  setOverride(undefined);
+                  const restored = useDiscoveryFiltersStore.getState();
+                  if (mapMounted) {
+                    const center = restored.place.center ?? userLocation;
+                    useMapTransferStore.getState().setHomeTransfer(
+                      center ? { ...center, radiusKm: restored.place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM } : null,
+                      preferredView,
+                    );
+                    requestAnimationFrame(() => enterFocusedMapRef.current());
+                  }
+                }}
+              >
+                <History size={19} color={colors.brand.textSecondary} />
+              </TouchableOpacity>
+            )}
             <FloatingPressable
               style={[styles.filterButton, refineOpen && styles.filterButtonOpen]}
               onPress={toggleRefine}
@@ -1445,43 +1473,40 @@ export default function MapScreen() {
               <SlidersHorizontal size={20} color={colors.brand.text} />
               {hasViewportRefine ? <View style={styles.filterActiveDot} /> : null}
             </FloatingPressable>
-          </View>
-          {previousSearch && (
-            <TouchableOpacity accessibilityRole="button" style={styles.returnButton} onPress={() => {
-              useTerritoryPinStore.getState().clear();
-              useDiscoveryFiltersStore.getState().restoreSearch();
-              setOverride(undefined);
-              const restored = useDiscoveryFiltersStore.getState();
-              if (mapMounted) {
-                const center = restored.place.center ?? userLocation;
-                useMapTransferStore.getState().setHomeTransfer(center ? {
-                  ...center, radiusKm: restored.place.radiusKm ?? DISCOVERY_DEFAULT_RADIUS_KM,
-                } : null, preferredView);
-                requestAnimationFrame(() => enterFocusedMapRef.current());
-              }
-            }}>
-              <Text style={{color: colors.brand.text}}>Retour à ma recherche</Text>
-            </TouchableOpacity>
-          )}
-          <View ref={searchViewsTarget.ref} onLayout={searchViewsTarget.onLayout} collapsable={false} style={styles.switchRow}>
-            {(['list', 'map'] as const).map(mode => {
-              const selected = listMode === (mode === 'list');
-              return <TouchableOpacity key={mode} accessibilityRole="tab" accessibilityState={{selected}}
-                style={[styles.switchOption, selected && styles.selectedOption]}
-                onPress={() => {
-                  if (selected) return;
-                  if (mode === 'list') {
-                    if (unitCardEvent) dismissUnitCardRef.current(true);
-                    resultsSheetRef.current?.collapseToPeek();
-                  }
-                  setOverride(undefined);
-                  saveView(mode);
-                }}>
-                <Text style={{color: selected ? colors.brand.onAccent : colors.brand.text, fontWeight: '600'}}>
-                  {mode === 'list' ? 'Liste' : 'Carte'}
-                </Text>
-              </TouchableOpacity>;
-            })}
+            <View
+              ref={searchViewsTarget.ref}
+              onLayout={searchViewsTarget.onLayout}
+              collapsable={false}
+              style={styles.switchRow}
+            >
+              {(['list', 'map'] as const).map((mode) => {
+                const selected = listMode === (mode === 'list');
+                const Icon = mode === 'list' ? List : MapIcon;
+                return (
+                  <TouchableOpacity
+                    key={mode}
+                    accessibilityRole="tab"
+                    accessibilityLabel={mode === 'list' ? 'Liste' : 'Carte'}
+                    accessibilityState={{ selected }}
+                    style={styles.switchOption}
+                    onPress={() => {
+                      if (selected) return;
+                      if (mode === 'list') {
+                        if (unitCardEvent) dismissUnitCardRef.current(true);
+                        resultsSheetRef.current?.collapseToPeek();
+                      }
+                      setOverride(undefined);
+                      saveView(mode);
+                    }}
+                  >
+                    <View style={[styles.switchFace, selected && styles.selectedOption]}>
+                      <Icon size={19} color={selected ? colors.brand.onAccent : colors.brand.textSecondary}
+                        strokeWidth={selected ? 2.4 : 1.8} />
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         </View>
 
@@ -1806,9 +1831,14 @@ function parseView(value: unknown) {
 
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
-  returnButton: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  switchRow: { flexDirection: 'row', backgroundColor: colors.brand.surfaceMuted, borderRadius: borderRadius.full },
-  switchOption: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.full },
+  historyButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  switchRow: {
+    flexDirection: 'row',
+    backgroundColor: colors.brand.surfaceMuted,
+    borderRadius: borderRadius.full,
+  },
+  switchOption: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  switchFace: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.full },
   selectedOption: { backgroundColor: colors.brand.secondary },
   container: {
     flex: 1,
@@ -1820,16 +1850,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.page,
   },
   searchSlot: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.xs,
     backgroundColor: colors.brand.page,
     zIndex: 20,
   },
   searchHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   mapBackButton: {
     width: 44,
@@ -1839,6 +1868,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   searchBarWrap: {
+    zIndex: 1,
     flex: 1,
     minWidth: 0,
   },
