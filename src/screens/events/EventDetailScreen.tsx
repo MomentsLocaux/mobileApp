@@ -1453,6 +1453,7 @@ export default function EventDetailScreen() {
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, photoParallaxStyle]}>
               <PlaceMediaGallery
                 ref={galleryRef}
+                title={event.title}
                 images={mediaImages}
                 communityImages={communityMediaImages}
                 heroHeight={photoHeight}

@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Check, Images, Sparkles } from 'lucide-react-native';
 import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
+import { DiscoveryEventCard } from '@/components/search/DiscoveryEventCard';
 import { CancelledMoment } from './CancelledMoment';
 import { features } from '@/config/features';
 import { colors, shadows, spacing, typography } from '@/constants/theme';
@@ -40,7 +41,7 @@ type Props = {
   onFilters: () => void;
 };
 
-function Cover({ event, hero = false }: { event: Moment; hero?: boolean }) {
+function Cover({ event }: { event: Moment }) {
   const uri = getEventImageUrls(event)[0];
   const [failed, setFailed] = useState<string>();
   return (
@@ -48,10 +49,10 @@ function Cover({ event, hero = false }: { event: Moment; hero?: boolean }) {
       {uri && failed !== uri ? (
         <EventCoverImage uri={uri} recyclingKey={event.id + uri} variant="list"
           style={StyleSheet.absoluteFill} onError={() => setFailed(uri)} />
-      ) : hero ? (
+      ) : (
         <Image source={require('../../../assets/images/home/territory-gauge-landscape-v2.png')}
           accessible={false} resizeMode="cover" style={styles.landscape} />
-      ) : <Sparkles size={36} color={colors.brand.secondary} />}
+      )}
     </View>
   );
 }
@@ -79,7 +80,7 @@ function NextMoment({ event, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'no
     <View style={styles.hero}>
       <Pressable accessibilityRole="button" onPress={() => onOpen(event)}
         style={({ pressed }) => [styles.photo, pressed && styles.pressed]}>
-        <Cover event={event} hero />
+        <Cover event={event} />
         <LinearGradient colors={['transparent', 'rgba(12,35,26,0.60)', 'rgba(12,35,26,0.94)']} style={StyleSheet.absoluteFill} />
         <View style={styles.countdown}>
           <Sparkles size={15} color={colors.brand.ink} />
@@ -162,31 +163,28 @@ export function AgendaMoments(props: Props) {
         renderItem={({ item }) => {
           const past = isEventPast(item, now);
           const marked = livedIds.has(item.id);
-          const place = getEventLocationLabel(item);
           const status = past ? (marked ? 'Vécu' : 'Passé') : isEventLive(item, now) ? 'En cours' : 'Prévu';
           return (
             <View style={styles.card}>
-              <Pressable accessibilityRole="button" onPress={() => albumMode ? onAlbum(item) : onOpen(item)}
-                style={({ pressed }) => [styles.line, pressed && styles.pressed]}>
-                <View style={[styles.thumb, albumMode && styles.albumThumb]}>
-                  <Cover event={item} />
-                  {albumMode && <View style={styles.stamp}><Images size={17} color={colors.brand.page} /></View>}
-                </View>
-                <View style={styles.copy}>
-                  <Text style={styles.tag}>{albumMode ? 'Album · ' : ''}{status}</Text>
-                  <Text numberOfLines={2} style={styles.title}>{item.title}</Text>
-                  <Text style={styles.meta}>{dateLabel(item)}</Text>
-                  {!!place && <Text style={styles.meta} numberOfLines={1}>{place}</Text>}
-                </View>
-              </Pressable>
-              {!albumMode && (past || features.eventAlbum) && <View style={styles.actions}>
-                {past && <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marked, disabled: saving }}
+              <DiscoveryEventCard
+                event={item}
+                onOpen={albumMode ? onAlbum : onOpen}
+                agendaStatus={albumMode ? 'Album · ' + status : status}
+                action={!albumMode && features.eventAlbum ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={'Voir l’album de ' + item.title}
+                    onPress={() => onAlbum(item)} style={({ pressed }) => [styles.album, pressed && styles.pressed]}>
+                    <Images size={18} color={colors.brand.ink} />
+                    <Text style={styles.action}>Album</Text>
+                  </Pressable>
+                ) : null}
+              />
+              {!albumMode && past && <View style={styles.actions}>
+                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marked, disabled: saving }}
                   accessibilityLabel={'J’y étais · ' + item.title} disabled={saving} onPress={() => onMark(item)}
                   style={({ pressed }) => [styles.pill, marked && styles.selected, pressed && styles.pressed]}>
                   {marked && <Check size={16} color={colors.brand.ink} />}
                   <Text style={styles.action}>J’y étais</Text>
-                </Pressable>}
-                <AlbumButton event={item} onAlbum={onAlbum} />
+                </Pressable>
               </View>}
             </View>
           );
@@ -228,13 +226,9 @@ const styles = StyleSheet.create({
   meta: { ...typography.caption, color: colors.brand.textSecondary, flexShrink: 1 },
   note: { ...typography.bodySmall, color: colors.brand.textSecondary, marginBottom: 14 },
   heading: { ...typography.h5, color: colors.brand.ink, marginBottom: 10 },
-  card: { padding: 12, borderRadius: 20, backgroundColor: colors.brand.surface, marginBottom: 12, ...shadows.sm },
-  thumb: { width: 82, height: 94, borderRadius: 14, overflow: 'hidden' },
-  albumThumb: { width: '36%', height: 116 },
-  stamp: { position: 'absolute', left: 6, bottom: 6, backgroundColor: colors.brand.ink, padding: 6, borderRadius: 12 },
-  copy: { flex: 1, gap: 3 },
-  tag: { ...typography.caption, color: colors.primary[800], fontWeight: '700' },
-  title: { ...typography.h6, color: colors.brand.ink },
+  card: { marginBottom: spacing.lg, paddingBottom: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.brand.line },
+  album: { minHeight: 44, maxWidth: '36%', borderRadius: 22, paddingHorizontal: 10, flexDirection: 'row', gap: 5,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brand.surfaceMuted },
   empty: { gap: 16, alignItems: 'center', paddingHorizontal: 18, paddingVertical: 32 },
   message: { ...typography.body, textAlign: 'center', color: colors.brand.textSecondary },
 });

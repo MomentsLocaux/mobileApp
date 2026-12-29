@@ -122,15 +122,17 @@ function Gallery({ images, photo }: { images: string[]; photo: React.ComponentPr
   );
 }
 
-/** Full-width photography for Recherche → Liste. The map sheet keeps its compact rows. */
-export const DiscoveryEventCard = React.memo(function DiscoveryEventCard({
-  event,
-  liked,
-  onOpen,
-  onShare,
-  onToggleHeart,
-  distance,
-}: DiscoveryEventCardProps) {
+type AgendaCardProps = Pick<DiscoveryEventCardProps, 'event' | 'onOpen'> & {
+  agendaStatus: string;
+  action?: React.ReactNode;
+};
+
+/** Shared photography and metadata for Recherche and Mes moments. */
+export const DiscoveryEventCard = React.memo(function DiscoveryEventCard(
+  props: DiscoveryEventCardProps | AgendaCardProps,
+) {
+  const { event, onOpen } = props;
+  const distance = 'distance' in props ? props.distance : null;
   const categories = useTaxonomyStore((state) => state.categoriesMap);
   const category =
     categories[event.category ?? '']?.slug ||
@@ -167,16 +169,19 @@ export const DiscoveryEventCard = React.memo(function DiscoveryEventCard({
             </Text>
           </View>
         )}
-        <EventHeartButton
-          appearance="overlay"
-          active={liked}
-          style={styles.heart}
-          onPress={() => onToggleHeart(event)}
-          accessibilityLabel={`${liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
-        />
+        {'liked' in props && (
+          <EventHeartButton
+            appearance="overlay"
+            active={props.liked}
+            style={styles.heart}
+            onPress={() => props.onToggleHeart(event)}
+            accessibilityLabel={`${props.liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
+          />
+        )}
       </View>
       <View style={styles.details}>
         <Pressable {...press} accessibilityRole="button" style={styles.copy}>
+          {'agendaStatus' in props && <Text style={styles.statusText}>{props.agendaStatus}</Text>}
           <Text style={styles.title} numberOfLines={2}>
             {event.title}
           </Text>
@@ -190,11 +195,15 @@ export const DiscoveryEventCard = React.memo(function DiscoveryEventCard({
           </View>
           {isMeaningfulPriceLabel(price) && <Text style={styles.price}>{price}</Text>}
         </Pressable>
-        <EventShareButton
-          compact
-          onPress={() => onShare(event)}
-          accessibilityLabel={`Partager ${event.title}`}
-        />
+        {'agendaStatus' in props ? (
+          props.action
+        ) : (
+          <EventShareButton
+            compact
+            onPress={() => props.onShare(event)}
+            accessibilityLabel={`Partager ${event.title}`}
+          />
+        )}
       </View>
     </View>
   );
@@ -219,6 +228,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   categoryText: { ...typography.label, color: colors.brand.text, flexShrink: 1 },
+  statusText: { ...typography.caption, color: colors.primary[800], fontWeight: '700' },
   heart: { position: 'absolute', right: 5, top: 5 },
   dots: {
     position: 'absolute',
