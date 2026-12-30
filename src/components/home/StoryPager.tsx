@@ -28,7 +28,10 @@ type Props<T> = {
   onBack?: () => void;
   locked?: boolean;
   busy?: boolean;
-  renderMedia: (item: T) => React.ReactNode;
+  renderMedia: (item: T, step: (delta: number) => void) => React.ReactNode;
+  onMoving?: (moving: boolean) => void;
+  endPage?: boolean;
+  pageRevision?: number;
   renderCaption: (item: T) => React.ReactNode;
   children: React.ReactNode;
   overlay?: React.ReactNode;
@@ -36,11 +39,12 @@ type Props<T> = {
 
 export function StoryPager<T>({
   title, items, keyFor, index, onIndex, onClose, onBack = onClose,
-  locked, busy, renderMedia, renderCaption, children, overlay,
+  locked, busy, renderMedia, renderCaption, children, overlay, onMoving, endPage, pageRevision = 0,
 }: Props<T>) {
   const change = useRef(onIndex);
   change.current = onIndex;
   const [moving, setMoving] = useState(false);
+  useEffect(() => onMoving?.(moving), [moving, onMoving]);
   const [height, setHeight] = useState(0);
   const focused = useIsFocused();
   const safe = useSafeAreaInsets();
@@ -86,6 +90,13 @@ export function StoryPager<T>({
   const keys = useMemo(() => items.map(keyFor), [items, keyFor]);
   const list = useRef<FlatList<string>>(null);
   const offset = useRef(new Animated.Value(index * width)).current;
+  const previousList = useRef({ width, pageRevision });
+  React.useLayoutEffect(() => {
+    if (previousList.current.width === width && previousList.current.pageRevision === pageRevision) return;
+    previousList.current = { width, pageRevision };
+    offset.setValue(index * width);
+    setMoving(false);
+  }, [offset, index, width, pageRevision]);
   // Some drags settle without a momentum-end event. Bind actions to the visible page.
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 95 }).current;
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: { index: number | null }[] }) => {
@@ -120,7 +131,7 @@ export function StoryPager<T>({
                   {items.length > 1 && <>
                     <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication précédente"
                       disabled={!index} onPress={() => go(index - 1)}><ChevronLeft size={21} color={index ? white : colors.brand.textSecondary} /></Pressable>
-                    <Text style={styles.text}>{index + 1} / {items.length}</Text>
+                    <Text style={styles.text}>{endPage && index === items.length - 1 ? 'Fin' : (index + 1) + ' / ' + (items.length - (endPage ? 1 : 0))}</Text>
                     <Pressable style={styles.icon} accessibilityRole="button" accessibilityLabel="Publication suivante"
                       disabled={index === items.length - 1} onPress={() => go(index + 1)}><ChevronRight size={21} color={index < items.length - 1 ? white : colors.brand.textSecondary} /></Pressable>
                   </>}
@@ -131,7 +142,7 @@ export function StoryPager<T>({
             <View style={styles.viewport} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
               <GestureDetector gesture={pager} touchAction="pan-x">
                 <Animated.FlatList directionalLockEnabled
-                  ref={list} key={width} horizontal pagingEnabled data={keys} initialScrollIndex={index}
+                  ref={list} key={width + ":" + pageRevision} horizontal pagingEnabled data={keys} initialScrollIndex={index}
                   initialNumToRender={2} windowSize={3} maxToRenderPerBatch={2} removeClippedSubviews={false}
                   showsHorizontalScrollIndicator={false} keyExtractor={key => key} scrollEnabled={!locked}
                   getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
@@ -152,7 +163,7 @@ export function StoryPager<T>({
                       ] }]}>
                         <GestureDetector gesture={createDismiss()} touchAction="pan-x">
                           <View collapsable={false} style={StyleSheet.absoluteFill}>
-                            {renderMedia(item)}
+                            {renderMedia(item, delta => go(i + delta))}
                           </View>
                         </GestureDetector>
                         {renderCaption(item)}

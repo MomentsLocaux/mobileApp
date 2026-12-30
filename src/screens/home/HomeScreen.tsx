@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/state/auth';
+import { visibleEventIds } from '@/utils/hidden-events';
 import { useHomeTiming } from '@/hooks/useHomeTiming';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Text, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -20,7 +22,11 @@ import { HomeDashboard } from '@/components/home/HomeDashboard';
 import { HomeWeatherBadge } from '@/components/home/HomeWeatherBadge';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { HomeShortcuts, TerritoryIntro } from '@/components/home/TerritoryIntro';
-import { NewDiscoveriesBanner } from '@/components/home/NewDiscoveriesBanner';
+import { useLatestPublications } from '@/hooks/useLatestPublications';
+import { LatestTerritoryEvents } from '@/components/home/LatestTerritoryEvents';
+import { PublicationViewer, type PublicationSelection } from '@/components/home/PublicationViewer';
+import { HideMomentProvider } from '@/components/search/HideMoment';
+import { PAGE_SIZE } from '@/utils/publications';
 import { DailyGemCard } from '@/components/home/DailyGemCard';
 import { TerritoryLifeSection } from '@/components/home/TerritoryLifeSection';
 import { LANDSCAPE_HEIGHT } from '@/components/home/TerritoryLandscape';
@@ -47,17 +53,22 @@ import type { TerritoryMemory } from '@/services/territory-signals.service';
 import { AnalyticsService } from '@/services/analytics.service';
 import { homeFriendContent } from '@/utils/home-friends';
 import { haptics } from '@/utils/haptics';
-import { type Notebook, buildTerritoryGreeting, nearestTerritoryRadius } from '@/utils/territory-activity';
+import { type Notebook, buildTerritoryGreeting, nextTerritoryRadius, nearestTerritoryRadius } from '@/utils/territory-activity';
 import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
 
 const LocationGlyph = ({ size = 32 }: { size?: number }) => <BrandIcon name="pin" size={size} />;
 
 export default function HomeScreen() {
-  const { layout, owner } = useHomeLayout(homeDashboardEnabled);
-  return <HomeContent key={owner} layout={layout} userKey={owner} />;
+  const { layout, owner, save } = useHomeLayout(homeDashboardEnabled);
+  return <HomeContent key={owner} layout={layout} userKey={owner} save={save} />;
 }
 
-function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string }) {
+function HomeContent({ layout, userKey, save }: {
+  layout?: HomeLayout;
+  userKey: string;
+  save: (draft: HomeLayout) => Promise<void>;
+}) {
+  const [dragging, setDragging] = useState(false);
   const [book, setBook] = useState<Notebook | null>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -87,7 +98,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
     else feed.setBrowseRadius(radiusKm);
   };
   const [sceneVisible, setSceneVisible] = useState(true);
-  const viewport = useRef({ top: 0, height: 0, sceneTop: 0, sceneHeight: 0, visible: true });
+  const viewport = useRef({ top: 0, height: 0, content: 0, sceneTop: 0, sceneHeight: 0, visible: true });
   const updateVisibility = () => {
     const v = viewport.current;
     if (!v.height || !v.sceneHeight) return;
@@ -99,14 +110,16 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
     }
   };
   const territory = useTerritoryOverview({
-    enabled: territoryEnabled && sources.overview,
+    enabled: territoryEnabled && (sources.overview || order.includes('publications')),
     previewDay: book?.day,
     snapped: feed.snappedCenter,
     cellKey: feed.territoryCellKey,
     radiusKm: feed.browseRadiusKm,
     userKey: feed.profile?.id || 'guest',
   });
-  const dated = useNotebookEvents(previewDay && sources.radar ? territory.overview?.ids.today : undefined);
+  const todayIds = React.useMemo(() => territory.overview ? visibleEventIds(territory.overview.ids.today, feed.hiddenIds) : undefined,
+    [territory.overview, feed.hiddenIds]);
+  const dated = useNotebookEvents(previewDay && sources.radar ? todayIds : undefined);
   const conditions = useTerritoryWeather(
     territoryEnabled && !previewDay ? feed.snappedCenter : null,
     feed.now,
@@ -127,19 +140,33 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
     center: feed.snappedCenter,
     radiusKm: feed.browseRadiusKm,
   });
-  const latestIds = [
-    ...new Set([...(territory.overview?.ids.recent ?? []), ...(territory.overview?.ids.sinceVisit ?? [])]),
-  ].slice(0, 8);
+  const visibleMemories = signals.memories.filter((memory) => !feed.hiddenIds.has(memory.eventId));
+  const publicationOwner = useAuthStore(s => s.session?.user.id);
+  const [publications, setPublications] = useState<PublicationSelection | null>(null);
+  const latest = useLatestPublications(
+    order.includes('publications') ? feed.browseCenter : null,
+    feed.browseRadiusKm, feed.now, feed.refreshing, publicationOwner ?? 'guest', feed.hiddenIds,
+  );
+  const latestIds = latest.rows.slice(0, PAGE_SIZE).map(row => row.id);
+  const largerRadius = nextTerritoryRadius(feed.browseRadiusKm);
+  const widenPublications = largerRadius ? () => setRadius(largerRadius) : undefined;
+  const requireAccount = () => router.push('/auth/login' as never);
+  const trackPublications = (metric: string, count: number) =>
+    AnalyticsService.track('home_new_discoveries_opened', { metric, count });
+  const showPublications = () => {
+    trackPublications('publication_list', latest.rows.length);
+    feed.openPublications();
+  };
   const featured = [
     ...latestIds,
     ...(sources.radar ? feed.rankedEvents.map((e) => e.id) : []),
     feed.nextEvent?.id,
-    gem.event?.id,
+    gem.event && !feed.hiddenIds.has(gem.event.id) ? gem.event.id : undefined,
   ].filter((id): id is string => !!id);
   const friends = useHomeFriends(
     sources.social ? feed.profile?.id : undefined,
     [...featured, ...feed.poolEvents.map((e) => e.id)],
-    signals.memories.map((m) => m.authorId).filter(Boolean),
+    visibleMemories.map((m) => m.authorId).filter(Boolean),
   );
   const [previewOffset, setPreviewOffset] = useState(0);
   useFocusEffect(
@@ -149,7 +176,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
   );
   const { rows, preview } = homeFriendContent(
     friends.activity,
-    signals.memories,
+    visibleMemories,
     feed.poolEvents,
     featured,
     feed.now.getTime(),
@@ -214,7 +241,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
   }, [feed.territoryCellKey, gem.gem]);
 
   useEffect(() => {
-    if (!signals.memories.length || !feed.territoryCellKey) return;
+    if (!visibleMemories.length || !feed.territoryCellKey) return;
     const bucket = nearestTerritoryRadius(feed.browseRadiusKm);
     const signature = `${feed.territoryCellKey}:${bucket}:memories`;
     if (seenMemories.current === signature) return;
@@ -223,7 +250,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
       module: 'territory_memories',
       radius_bucket: bucket,
     });
-  }, [feed.browseRadiusKm, feed.territoryCellKey, signals.memories.length]);
+  }, [feed.browseRadiusKm, feed.territoryCellKey, visibleMemories.length]);
 
   const openMemory = (memory: TerritoryMemory) => {
     AnalyticsService.track('local_memory_opened', { event_id: memory.eventId });
@@ -242,7 +269,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
     feed.now,
     previewDay,
   );
-  const metricTile = (id: ScheduleMetric) => {
+  const metricTile = (id: Exclude<ScheduleMetric, 'recent'>) => {
     if (!feed.browseCenter) return null;
     const name =
       previewDay && id === 'today'
@@ -253,7 +280,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
     return (
       <ScheduleTile
         name={name}
-        ids={schedule.ids?.[id]}
+        ids={schedule.ids?.[id]?.filter((key) => !feed.hiddenIds.has(key))}
         error={schedule.error}
         onRetry={schedule.refresh}
         onOpen={(ids) => {
@@ -262,29 +289,12 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
             ids,
             id === 'today' || id === 'free' || id === 'afternoon' || id === 'now'
               ? 'today'
-              : id === 'recent'
-                ? null
-                : id,
+              : id,
           );
         }}
       />
     );
   };
-  const sinceCard = territory.overview && (
-    <NewDiscoveriesBanner
-      count={territory.overview.counts.sinceVisit}
-      truncated={territory.overview.truncated.sinceVisit}
-      onPress={() => {
-        const overview = territory.overview;
-        if (!overview) return;
-        AnalyticsService.track('home_new_discoveries_opened', {
-          metric: 'since_visit',
-          count: overview.counts.sinceVisit,
-        });
-        feed.openExactEvents(overview.ids.sinceVisit, null);
-      }}
-    />
-  );
   const nextCard = feed.nextEvent && (
     <NextMomentCard
       event={feed.nextEvent}
@@ -305,7 +315,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
       hints={friends.activity.hints}
       slot={feed.slot}
       events={previewDay ? dated.events : feed.rankedEvents}
-      totalCount={previewDay ? (overview?.counts.today ?? 0) : feed.slotCount}
+      totalCount={previewDay ? (todayIds?.length ?? 0) : feed.slotCount}
       complete={previewDay ? !overview?.truncated.today : feed.complete}
       loading={previewDay ? territory.loading || dated.loading : feed.poolLoading}
       error={previewDay ? territory.error || dated.error : feed.poolError}
@@ -335,7 +345,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
       onNextDays={feed.showNextDays}
     />
   );
-  const gemCard = gem.gem && (gem.gem.status === 'sealed' || gem.event) && (
+  const gemCard = gem.gem && !(gem.event && feed.hiddenIds.has(gem.event.id)) && (gem.gem.status === 'sealed' || gem.event) && (
     <DailyGemCard
       key={gem.key}
       radiusKm={gem.gem.radiusKm}
@@ -368,11 +378,6 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
       dated={!!previewDay}
       conditions={conditions}
       visible={sceneVisible}
-      onBounds={(y, height) => {
-        viewport.current.sceneTop = y;
-        viewport.current.sceneHeight = height;
-        updateVisibility();
-      }}
       overview={territory.overview}
       loading={territory.loading}
       error={territory.error}
@@ -391,7 +396,7 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
   const lifeCard = (memories: boolean) => (
     <TerritoryLifeSection
       key={JSON.stringify([feed.profile?.id, feed.territoryCellKey, feed.browseRadiusKm])}
-      memories={signals.memories}
+      memories={visibleMemories}
       memoryError={memories && signals.memoryError}
       onRetry={signals.retryMemories}
       userId={feed.profile?.id}
@@ -417,7 +422,6 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
   const intro = (
     <View style={styles.intro}>
       <TerritoryIntro
-        greeting={previewDay ? 'Au programme' : buildTerritoryGreeting(feed.profile?.display_name, feed.now)}
         label={territoryLabel}
         radiusKm={feed.browseRadiusKm}
         onRadius={setRadius}
@@ -479,7 +483,10 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
       <ScrollView
         ref={scroll}
         contentContainerStyle={styles.content}
-        scrollEventThrottle={100}
+        scrollEnabled={!dragging}
+        removeClippedSubviews={false}
+        onContentSizeChange={(_, height) => { viewport.current.content = height; }}
+        scrollEventThrottle={16}
         onLayout={(event) => {
           viewport.current.height = event.nativeEvent.layout.height;
           updateVisibility();
@@ -509,9 +516,12 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
         }
       >
         <View style={[styles.stack, territoryEnabled && styles.territoryStack]}>
-          {territoryEnabled && layout && !order.includes('intro') && (
-            <View style={styles.shortcuts}>
-              <HomeShortcuts {...shortcuts} />
+          {territoryEnabled && layout && (
+            <View style={styles.welcome}>
+              <Text accessibilityRole="header" style={styles.greeting}>
+                {previewDay ? 'Au programme' : buildTerritoryGreeting(feed.profile?.display_name, feed.now)}
+              </Text>
+              {!order.includes('intro') && <HomeShortcuts {...shortcuts} />}
             </View>
           )}
           {!territoryEnabled && <ContextualHero hero={feed.hero} />}
@@ -533,8 +543,32 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
               <HomeDashboard
                 key={userKey}
                 order={order}
+                scroll={scroll}
+                viewport={viewport}
+                onDragging={setDragging}
+                onReorder={previewDay ? undefined : (next) => save({ ...layout, custom: true, order: next })}
+                onActivityBounds={(y, height) => {
+                  viewport.current.sceneTop = y;
+                  viewport.current.sceneHeight = height;
+                  updateVisibility();
+                }}
                 slots={{
                   intro,
+                  publications: feed.browseCenter ? (
+                    <HideMomentProvider user={publicationOwner} guest={requireAccount}
+                      onHidden={() => trackPublications('publication_hidden', 1)}>
+                      <LatestTerritoryEvents
+                        key={JSON.stringify([feed.territoryCellKey, feed.browseRadiusKm])}
+                        ready={latest.ready} rows={latest.rows} now={feed.now} since={territory.since}
+                        isHearted={feed.isHearted} onAll={showPublications} widen={widenPublications}
+                        error={latest.error} onRetry={latest.retry}
+                        onSelect={(events, index, remaining) => {
+                          trackPublications('publication_open', index + 1);
+                          setPublications({ events, index, remaining, userId: publicationOwner });
+                        }}
+                      />
+                    </HideMomentProvider>
+                  ) : null,
                   lumia,
                   pulse,
                   now: metricTile('now'),
@@ -542,11 +576,9 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
                   tonight: metricTile('tonight'),
                   tomorrow: metricTile('tomorrow'),
                   weekend: metricTile('weekend'),
-                  memories: signals.memories.length || signals.memoryError ? lifeCard(true) : null,
+                  memories: visibleMemories.length || signals.memoryError ? lifeCard(true) : null,
                   today: metricTile('today'),
                   free: metricTile('free'),
-                  recent: metricTile('recent'),
-                  since: territory.since && overview && overview.counts.sinceVisit > 0 ? sinceCard : null,
                   next: nextCard,
                   gem: gemCard,
                   nearby: nearbyCard,
@@ -611,6 +643,21 @@ function HomeContent({ layout, userKey }: { layout?: HomeLayout; userKey: string
           }}
         />
       )}
+      {publications && publications.userId === publicationOwner && (
+        <PublicationViewer
+          selection={publications}
+          onAll={showPublications}
+          onWiden={widenPublications}
+          onLumia={lumia ? feed.openProposals : undefined}
+          hidden={feed.hiddenIds}
+          hints={friends.activity.hints}
+          isHearted={feed.isHearted}
+          pendingHearts={feed.pendingHearts}
+          onToggleHeart={feed.toggleHeart}
+          onOpen={feed.openEvent}
+          onClose={() => setPublications(null)}
+        />
+      )}
       <GuestGateModal
         visible={feed.guestGateOpen}
         title={feed.guestGateTitle}
@@ -638,7 +685,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl * 3 + CONTRIBUTION_FAB_STACK_SPACE,
     gap: spacing.md,
   },
-  shortcuts: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.l, gap: 4 },
+  welcome: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.l, gap: 4 },
+  greeting: { ...typography.h2, flex: 1, fontSize: 26, lineHeight: 32, color: colors.brand.text },
   intro: { gap: spacing.xs },
   territoryStack: { gap: spacing.md },
   stack: {

@@ -7,7 +7,6 @@ import { colors, spacing, typography } from '@/constants/theme';
 import { TERRITORY_RADII_KM, type TerritoryRadiusKm } from '@/utils/territory-activity';
 
 type Props = {
-  greeting: string;
   label: string | null;
   radiusKm: number;
   onRadius: (radius: TerritoryRadiusKm) => void;
@@ -41,7 +40,6 @@ export function HomeShortcuts({ onSearch, onSettings }: Pick<Props, 'onSearch' |
 }
 
 export function TerritoryIntro({
-  greeting,
   label,
   radiusKm,
   onRadius,
@@ -55,9 +53,6 @@ export function TerritoryIntro({
   return (
     <View style={styles.intro}>
       <WidgetArt id="intro" mode="header" />
-      <Text accessibilityRole="header" style={styles.title}>
-        {greeting}
-      </Text>
       <View style={styles.row}>
         <Pressable
           style={styles.place}
@@ -125,7 +120,6 @@ export function TerritoryIntro({
 
 const styles = StyleSheet.create({
   intro: { paddingHorizontal: spacing.l, gap: 2 },
-  title: { ...typography.h2, fontSize: 26, lineHeight: 32, color: colors.brand.text },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   place: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, flexShrink: 1 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

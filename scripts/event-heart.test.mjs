@@ -38,6 +38,7 @@ function fixture(initial = on) {
     getHeartState: async () => { calls.push(['read']); return { ...server }; },
   };
   const heart = loadModule('src/utils/event-heart.ts', {
+    '@/store/discoveryViews': { markDiscoveryView() {} },
     '@/services/social.service': { SocialService: service },
     '@/state/auth': { useAuthStore: { getState: () => ({ session: userId ? { user: { id: userId } } : null }) } },
     '@/store/likesStore': { useLikesStore: likes },

@@ -1,3 +1,4 @@
+import { markDiscoveryView } from '@/store/discoveryViews';
 import { SocialService } from '@/services/social.service';
 import { useAuthStore } from '@/state/auth';
 import { useFavoritesStore } from '@/store/favoritesStore';
@@ -30,6 +31,7 @@ function mutateHeart(userId: string, event: EventWithCreator, action: () => Prom
       const state = await action();
       if (!isCurrentUser(userId)) throw new Error('La session a changé.');
       syncHeartStores(event, state);
+      if (state.isFavorite || state.isLiked) markDiscoveryView(event.id, 'heart');
       return state;
     } catch (error) {
       // Both writes have settled before reading, including partial failures.

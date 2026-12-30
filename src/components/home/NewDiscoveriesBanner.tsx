@@ -22,7 +22,7 @@ export function NewDiscoveriesBanner({ count, truncated, onPress }: Props) {
       accessibilityLabel={title + '. Voir sur la carte.'}
       onPress={onPress}
     >
-      <WidgetArt id="since" mode="banner" />
+      <WidgetArt id="publications" mode="banner" />
       <Text style={styles.title}>{title}</Text>
     </Pressable>
   );

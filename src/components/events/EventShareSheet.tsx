@@ -1,3 +1,4 @@
+import { markDiscoveryView } from '@/store/discoveryViews';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -171,6 +172,7 @@ function EventShareSheet({
     try {
       const conversationId = row.conversationId || await MessagingService.openConversation(row.userId);
       await MessagingService.sendMessage(conversationId, internalEventShareMessage(event.title, event.id));
+      markDiscoveryView(event.id, 'share');
       onClose();
       const name = encodeURIComponent(row.name);
       setTimeout(() => {

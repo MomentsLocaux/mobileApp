@@ -51,6 +51,13 @@ export const widgetRegistry = {
     'full',
     [],
   ),
+  publications: defineWidget(
+    'publications',
+    'Quoi de neuf ?',
+    'Les contours colorés signalent les sorties à découvrir. Touche une photo pour les parcourir ou maintiens le titre pour déplacer le widget.',
+    'full',
+    ['social'],
+  ),
   activity: defineWidget(
     'activity',
     'Indice d’activité locale',
@@ -125,20 +132,6 @@ export const widgetRegistry = {
     'tile',
     ['schedule'],
   ),
-  recent: defineWidget(
-    'recent',
-    'Nouveautés 24 h',
-    'Les événements publiés ces dernières 24 heures, même s’ils ont lieu plus tard.',
-    'tile',
-    ['schedule'],
-  ),
-  since: defineWidget(
-    'since',
-    'Depuis ta visite',
-    'Retrouve les nouvelles annonces de ta zone depuis ta dernière visite. Ce widget apparaît quand il y a du nouveau.',
-    'full',
-    ['overview'],
-  ),
   next: defineWidget(
     'next',
     'Ma prochaine sortie',
@@ -170,17 +163,31 @@ export const allWidgets = Object.keys(widgetRegistry) as Widget[];
 export const presets = {
   territory: {
     name: 'Mon territoire',
-    order: ['intro', 'activity', 'now', 'tonight', 'nearby', 'gem', 'pulse', 'memories'],
+    order: ['publications', 'intro', 'activity', 'now', 'tonight', 'nearby', 'gem', 'pulse', 'memories'],
   },
   daily: {
     name: 'Mon quotidien',
-    order: ['intro', 'gem', 'now', 'tonight', 'memories', 'pulse', 'activity', 'nearby'],
+    order: ['publications', 'intro', 'gem', 'now', 'tonight', 'memories', 'pulse', 'activity', 'nearby'],
   },
 } satisfies Record<string, { name: string; order: Widget[] }>;
 export type Preset = keyof typeof presets;
-export type HomeLayout = { version: 2; base: Preset; custom: boolean; order: Widget[]; updatedAt: number };
+export type HomeLayout = {
+  version: 2;
+  catalogVersion?: number;
+  base: Preset;
+  custom: boolean;
+  order: Widget[];
+  updatedAt: number;
+};
 export function presetLayout(base: Preset = 'territory'): HomeLayout {
-  return { version: 2, base, custom: false, order: [...presets[base].order], updatedAt: 0 };
+  return {
+    version: 2,
+    catalogVersion: 3,
+    base,
+    custom: false,
+    order: [...presets[base].order],
+    updatedAt: 0,
+  };
 }
 
 export function parseLayout(raw: unknown): HomeLayout | null {
@@ -196,7 +203,10 @@ export function parseLayout(raw: unknown): HomeLayout | null {
     return null;
   const input: unknown[] = old ? raw : data!.order!;
   // The old two-tile block can now be configured one tile at a time.
-  const expanded = input.flatMap((id) => (id === 'indicators' ? ['now', 'tonight'] : [id]));
+  const merged = input.flatMap((id) =>
+    id === 'recent' || id === 'since' ? (input.includes('publications') ? [] : ['publications']) : [id],
+  );
+  const expanded = merged.flatMap((id) => (id === 'indicators' ? ['now', 'tonight'] : [id]));
   const order = [...new Set(expanded.filter((id): id is Widget => allWidgets.includes(id as Widget)))];
   if ((input.length && !order.length) || (old && !order.length)) return null;
   if (old) {
@@ -206,7 +216,20 @@ export function parseLayout(raw: unknown): HomeLayout | null {
     if (order.includes('friends')) order.splice(order.indexOf('friends'), 0, 'memories');
     order.push('lumia');
   }
+  // Older dashboards could not opt out of publications. Respect later removals and empty layouts.
+  if ((data?.catalogVersion ?? 1) < 2 && order.length && !order.includes('publications')) {
+    order.splice(order.indexOf('intro') + 1, 0, 'publications');
+  }
   const layout = presetLayout(data?.base === 'daily' ? 'daily' : 'territory');
+  if (
+    !old &&
+    data?.custom === false &&
+    (data.catalogVersion ?? 1) < 3 &&
+    order[0] === 'intro' &&
+    order[1] === 'publications'
+  ) {
+    order.splice(0, 2, 'publications', 'intro');
+  }
   return {
     ...layout,
     order: [...new Set(order)],
@@ -255,4 +278,29 @@ export function moveWidget(order: Widget[], from: number, to: number) {
 
 export function visibleWidgets(order: Widget[], available: (id: Widget) => boolean) {
   return [...new Set(order)].filter(available);
+}
+
+type WidgetBox = { x: number; y: number; width: number; height: number };
+
+// Distance to the rectangle keeps tall cards selectable along their whole height.
+export function widgetAtPoint(
+  visible: Widget[],
+  boxes: Partial<Record<Widget, WidgetBox>>,
+  x: number,
+  y: number,
+) {
+  let nearest: Widget | undefined;
+  let best = Infinity;
+  for (const id of visible) {
+    const box = boxes[id];
+    if (!box || !box.height) continue;
+    const dx = Math.max(box.x - x, 0, x - box.x - box.width);
+    const dy = Math.max(box.y - y, 0, y - box.y - box.height);
+    const distance = dx * dx + dy * dy;
+    if (distance < best) {
+      nearest = id;
+      best = distance;
+    }
+  }
+  return nearest;
 }

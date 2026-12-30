@@ -45,6 +45,7 @@ interface MapWrapperProps {
   onMapBackgroundPress?: () => void;
   onUserMapGestureStart?: () => void;
   activeEventId?: string;
+  hiddenEventIds?: ReadonlySet<string>;
   children?: React.ReactNode;
   styleURL?: string;
   mapPadding?: { top: number; right: number; bottom: number; left: number };
@@ -98,6 +99,7 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
       onMapBackgroundPress,
       onUserMapGestureStart,
       activeEventId,
+      hiddenEventIds,
       children,
       styleURL,
       mapPadding,
@@ -118,14 +120,18 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
     latitude: initialRegion.latitude,
     zoom: initialRegion.zoom,
   });
-  const mapHeightPxRef = useRef(0);
+  const mapSizeRef = useRef({ width: 0, height: 0 });
   const bottomOverlayPxRef = useRef(bottomOverlayPx);
   bottomOverlayPxRef.current = bottomOverlayPx;
   const pendingUserInteractionRef = useRef(false);
   const userTouchDragRef = useRef(false);
   const touchStartPosRef = useRef({ x: 0, y: 0 });
   const suppressNextBackgroundPressRef = useRef(false);
-  const [eventsShape, setEventsShape] = useState<FeatureCollection>(EMPTY_FEATURE_COLLECTION);
+  const [rawShape, setEventsShape] = useState<FeatureCollection>(EMPTY_FEATURE_COLLECTION);
+  const eventsShape = useMemo(() => hiddenEventIds?.size ? {
+    ...rawShape,
+    features: rawShape.features.filter(feature => !hiddenEventIds.has(String(feature.properties?.id ?? feature.id))),
+  } : rawShape, [hiddenEventIds, rawShape]);
   const [styleReady, setStyleReady] = useState(false);
 
   // Style reload (standard ↔ satellite) remounts native layers — wait before attaching ours.
@@ -174,7 +180,8 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
   const insetVisibleBounds = useCallback(
     (raw: { sw: [number, number]; ne: [number, number] }) =>
       insetMapBoundsForBottomOverlay(raw, {
-        mapHeightPx: mapHeightPxRef.current,
+        mapWidthPx: mapSizeRef.current.width,
+        mapHeightPx: mapSizeRef.current.height,
         overlayBottomPx: bottomOverlayPxRef.current,
       }),
     []
@@ -454,10 +461,10 @@ const MapWrapperInner = forwardRef<MapWrapperHandle, MapWrapperProps>(
     <View
       style={styles.container}
       onLayout={(event) => {
-        const height = event.nativeEvent.layout.height;
-        const previous = mapHeightPxRef.current;
-        mapHeightPxRef.current = height;
-        if (previous === height || !lastRawBoundsRef.current) return;
+        const { width, height } = event.nativeEvent.layout;
+        const previous = mapSizeRef.current;
+        mapSizeRef.current = { width, height };
+        if ((previous.width === width && previous.height === height) || !lastRawBoundsRef.current) return;
         const next = insetVisibleBounds(lastRawBoundsRef.current);
         if (!hasBoundsChanged(next)) return;
         lastBoundsRef.current = next;

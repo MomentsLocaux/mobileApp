@@ -13,6 +13,7 @@ import {
   presets,
   widgetRegistry,
   moveWidget,
+  widgetAtPoint,
   parseHomePlace,
   visibleWidgets,
 } from './home-preferences';
@@ -80,9 +81,31 @@ describe('personal dashboard', () => {
     const old = { ...presetLayout(), order: ['intro', 'indicators', 'challenges', 'nearby', 'tonight'] };
     assert.deepEqual(parseLayout(old)?.order, ['intro', 'now', 'tonight', 'nearby']);
   });
-  it('keeps both eight-widget presets stable and independent of drafts', () => {
+  it('restores publications once without undoing a later removal or resetting custom order', () => {
+    const old = {
+      version: 2,
+      base: 'daily',
+      custom: true,
+      order: ['weather', 'intro', 'nearby'],
+      updatedAt: 42,
+    };
+    const restored = parseLayout(old)!;
+    assert.deepEqual(restored.order, ['weather', 'intro', 'publications', 'nearby']);
+    assert.equal(restored.updatedAt, 42);
+    assert.deepEqual(parseLayout(restored), restored);
+    assert.deepEqual(parseLayout({ ...restored, order: old.order })?.order, old.order);
+    assert.deepEqual(parseLayout({ ...old, order: [] })?.order, []);
+    assert.deepEqual(parseLayout({ ...old, order: ['activity'] })?.order, ['publications', 'activity']);
+  });
+  it('loads publications independently of radar and hides them for a future visit', () => {
+    const sources = homeSources(['publications']);
+    assert.ok(!sources.overview && sources.social && !sources.pool && !sources.radar);
+    assert.deepEqual(explorationWidgets(['publications', 'today'], true), ['today']);
+  });
+  it('keeps both dashboard presets stable and independent of drafts', () => {
     const initial = presetLayout();
     assert.deepEqual(initial.order, [
+      'publications',
       'intro',
       'activity',
       'now',
@@ -93,6 +116,7 @@ describe('personal dashboard', () => {
       'memories',
     ]);
     assert.deepEqual(presetLayout('daily').order, [
+      'publications',
       'intro',
       'gem',
       'now',
@@ -102,7 +126,7 @@ describe('personal dashboard', () => {
       'activity',
       'nearby',
     ]);
-    assert.equal(moveWidget(initial.order, 0, 2)[2], 'intro');
+    assert.equal(moveWidget(initial.order, 0, 2)[2], 'publications');
     assert.equal(moveWidget(initial.order, 0, -1), initial.order);
     assert.deepEqual(initial.order, presets.territory.order);
     assert.deepEqual(parseLayout(JSON.parse(JSON.stringify(initial))), initial);
@@ -111,6 +135,7 @@ describe('personal dashboard', () => {
   it('migrates v1, including previously embedded content, without capping a custom dashboard', () => {
     assert.deepEqual(parseLayout(['free', 'free', 'obsolete', 'today', 'nearby', 'friends'])?.order, [
       'intro',
+      'publications',
       'free',
       'today',
       'nearby',
@@ -134,8 +159,8 @@ describe('personal dashboard', () => {
   it('keeps disabled widgets hidden and restores unavailable ones in place', () => {
     const order = presetLayout().order;
     assert.deepEqual(
-      visibleWidgets(['recent', 'since', 'next'], (id) => id !== 'next'),
-      ['recent', 'since'],
+      visibleWidgets(['today', 'free', 'next'], (id) => id !== 'next'),
+      ['today', 'free'],
     );
     assert.deepEqual(
       visibleWidgets(['next'], (id) => id === 'nearby'),
@@ -223,4 +248,32 @@ it('retains the complete selection after preview cache eviction and releases it 
   assert.deepEqual(selectedEvents(useTerritoryPinStore.getState(), events.slice(-400)), events);
   useTerritoryPinStore.getState().clear();
   assert.deepEqual(useTerritoryPinStore.getState().selection, []);
+});
+
+it('targets both columns and tall widgets, preserving temporarily unavailable widgets on drop', () => {
+  const boxes = {
+    today: { x: 16, y: 0, width: 156, height: 140 },
+    free: { x: 180, y: 0, width: 156, height: 140 },
+    nearby: { x: 0, y: 154, width: 352, height: 500 },
+  };
+  const ids = ['today', 'free', 'nearby'] as const;
+  assert.equal(widgetAtPoint([...ids], boxes, 170, 90), 'today');
+  assert.equal(widgetAtPoint([...ids], boxes, 222, 90), 'free');
+  assert.equal(widgetAtPoint([...ids], boxes, 221, 158), 'nearby');
+  assert.equal(widgetAtPoint([...ids], boxes, 221, 680), 'nearby');
+  assert.equal(widgetAtPoint(['free'], boxes, 20, 40), 'free');
+  assert.deepEqual(moveWidget(['today', 'gem', 'free', 'nearby'], 0, 2), ['gem', 'free', 'today', 'nearby']);
+});
+
+it('merges discovery widgets in place once and respects a later manual removal', () => {
+  const legacy = { ...presetLayout(), custom: true, catalogVersion: 2 };
+  const merged = parseLayout({ ...legacy, order: ['weather', 'recent', 'today', 'since'] })!;
+  assert.deepEqual(merged.order, ['weather', 'publications', 'today']);
+  assert.deepEqual(parseLayout(merged), merged);
+  assert.deepEqual(parseLayout({ ...legacy, order: ['recent', 'intro', 'publications', 'since'] })?.order, [
+    'intro',
+    'publications',
+  ]);
+  assert.deepEqual(parseLayout({ ...merged, order: ['weather'] })?.order, ['weather']);
+  assert.deepEqual(parseLayout({ ...legacy, order: [] })?.order, []);
 });

@@ -18,7 +18,6 @@ type Props = {
   dated?: boolean;
   conditions: TerritoryWeather;
   visible: boolean;
-  onBounds: (y: number, height: number) => void;
   overview: TerritoryOverview | null;
   loading: boolean;
   error: string | null;
@@ -30,7 +29,7 @@ type Props = {
 };
 
 export function TerritoryActivitySection({
-  dated, conditions, visible, onBounds,
+  dated, conditions, visible,
   overview,
   loading,
   error,
@@ -45,7 +44,7 @@ export function TerritoryActivitySection({
   const insufficient = overview?.reliability === 'insufficient';
 
   return (
-    <View onLayout={({ nativeEvent: { layout } }) => onBounds(layout.y, layout.height)}>
+    <View>
       {loading && !overview ? (
         <View style={styles.skeleton} accessibilityRole="progressbar" accessibilityLabel="Calcul du territoire" />
       ) : null}

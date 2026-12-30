@@ -105,30 +105,27 @@ export function shrinkMapBoundsToMaxDiameter(
 
 const MAX_BOTTOM_OVERLAY_COVER_RATIO = 0.85;
 
-/**
- * Shrink the south edge of a north-up bbox so events under a bottom overlay
- * (peek / sheet) are not part of the viewport fetch.
- */
+const MAP_EDGE_MARGIN = 18;
+
+/** The map already starts below the search header. Inset the area above the sheet. */
 export function insetMapBoundsForBottomOverlay(
   bounds: MapBounds,
-  options: { mapHeightPx: number; overlayBottomPx: number }
+  options: { mapWidthPx: number; mapHeightPx: number; overlayBottomPx: number }
 ): MapBounds {
-  const mapHeightPx = options.mapHeightPx;
-  const overlayBottomPx = options.overlayBottomPx;
-  if (!(mapHeightPx > 0) || !(overlayBottomPx > 0)) return bounds;
+  const { mapWidthPx, mapHeightPx, overlayBottomPx } = options;
+  if (!(mapWidthPx > 0 && mapHeightPx > 0)) return bounds;
 
-  const coverRatio = Math.min(overlayBottomPx / mapHeightPx, MAX_BOTTOM_OVERLAY_COVER_RATIO);
-  if (!(coverRatio > 0)) return bounds;
-
+  const coverRatio = Math.min(Math.max(0, overlayBottomPx / mapHeightPx), MAX_BOTTOM_OVERLAY_COVER_RATIO);
+  const lonSpan = bounds.ne[0] - bounds.sw[0];
   const latSpan = bounds.ne[1] - bounds.sw[1];
-  if (!(latSpan > 0)) return bounds;
+  if (!(lonSpan > 0 && latSpan > 0)) return bounds;
 
-  const nextSouth = bounds.sw[1] + latSpan * coverRatio;
-  if (nextSouth >= bounds.ne[1]) return bounds;
-
+  // Keep the search window non-empty even during compact layout transitions.
+  const dx = lonSpan * Math.min(MAP_EDGE_MARGIN / mapWidthPx, 0.25);
+  const dy = latSpan * Math.min(MAP_EDGE_MARGIN / mapHeightPx, (1 - coverRatio) / 4);
   return {
-    ne: bounds.ne,
-    sw: [bounds.sw[0], nextSouth],
+    ne: [bounds.ne[0] - dx, bounds.ne[1] - dy],
+    sw: [bounds.sw[0] + dx, bounds.sw[1] + latSpan * coverRatio + dy],
   };
 }
 

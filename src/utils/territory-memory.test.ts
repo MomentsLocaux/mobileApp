@@ -17,6 +17,10 @@ test('stories and reviews target their own thread without a photo', () => {
   assert.equal(parseMemory({ ...row, kind: 'story', body: '  ' }), null);
   assert.equal(parseMemory({ ...row, kind: 'review', rating: 4 })?.rating, 4);
   assert.equal(parseMemory({ ...row, kind: 'review', rating: 7 }), null);
+  const starsOnly = parseMemory({ ...row, kind: 'review', rating: 5, body: null });
+  assert.equal(starsOnly?.rating, 5);
+  assert.equal(starsOnly?.body, '');
+  assert.equal(starsOnly?.eventTitle, 'Concert');
 });
 
 test('the preview varies authors and events, paging keeps all unique publications in order', () => {

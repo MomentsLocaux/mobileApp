@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes défis • Moments Locaux</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1a3329;background:#e8f5e9;font:15px/1.45 'Plus Jakarta Sans',system-ui,sans-serif}main{max-width:430px;min-height:100vh;margin:auto;background:#f4fbf6;padding:24px 18px 34px}button{font:inherit;font-weight:650;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;border-radius:22px}button:active{opacity:.72}button:focus-visible{outline:3px solid #536bb0}header,.row,.foot,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-1px}h2{font-size:19px;letter-spacing:-.4px}small,.sub{color:#506d5f;font-size:13px}.round{width:44px;background:white;border:1px solid #cee3d4;font-size:18px}nav{background:#e5f1e7;border-radius:24px;padding:4px;gap:4px;margin:18px 0}nav button{flex:1;min-height:38px;font-size:14px}nav [aria-pressed=true],.cta{background:#8ac329}.hero{position:relative;overflow:hidden;padding:20px;border-radius:26px;background:linear-gradient(115deg,#183d30,#316a4e);color:white;min-height:174px}.hero p{font-size:14px;max-width:calc(100% - 88px);margin:7px 0 16px}.hero h2{color:#e1f7b7;max-width:70%;font-size:22px}.hero img{position:absolute;width:min(25vw,90px);right:14px;top:15px;border-radius:50%;border:5px solid #ffffff30}.hero .road{position:absolute;inset:auto -12px -40px auto;background:#cbe88d20;width:156px;height:164px;transform:rotate(32deg);border-radius:68px}.bar{height:7px;background:#ffffff42;border-radius:12px;overflow:hidden;margin-top:8px}.bar i{display:block;background:#baf269;height:100%}.hero .foot{font-size:12px}.section{margin:22px 0 12px}.card{width:100%;display:flex;align-items:center;text-align:left;background:white;gap:12px;border:1px solid #dfece4;border-radius:22px;padding:15px 12px;margin:10px 0;box-shadow:0 6px 16px #27453208}.card b{font-size:15px}.card small{display:block;font-weight:450;margin-top:3px}.card .copy{flex:1}.icon{display:grid;place-items:center;flex:none;width:50px;height:54px;border-radius:18px;background:var(--pale);color:var(--ink)}svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.score{color:#356323;font-size:13px;white-space:nowrap}.ticks{display:flex;gap:4px;margin:9px 0 1px}.ticks i{display:block;height:5px;border-radius:8px;background:#e6eee7;flex:1}.ticks .on{background:var(--ink)}.note{display:block;text-align:center;margin:15px auto 0}.link{color:#426121;font-size:13px;text-decoration:underline}dialog{width:min(390px,94%);border:0;border-radius:28px;padding:23px;color:inherit}dialog::backdrop{background:#102e24a0}dialog p{margin:15px 0}dialog h2{margin-top:12px}.cta{width:100%;padding:12px}.medal{background:#f1f8d5;border:1px solid #d2e7af;border-radius:22px;padding:18px;margin:12px 0}.medal p{margin-top:6px}.live{font-size:13px;color:#416b2e;margin:10px 0}.prototype{text-align:center;border-top:1px dashed #c3d6c9;margin-top:25px;padding-top:12px}.prototype button{font-size:12px}.prototype small{display:block;font-weight:600;letter-spacing:.8px} [hidden]{display:none!important}
+</style>
+<main>
+<header><h1>Mes défis</h1><button class="round" onclick="info()" aria-label="Comment ça marche ?">?</button></header>
+<nav><button id="week" aria-pressed="true" onclick="tab(false)">Cette semaine</button><button id="book" aria-pressed="false" onclick="tab(true)">Mon carnet</button></nav>
+<section id="active">
+<div class="hero"><span class="road"></span><img src="../assets/images/lumia-avatar.png" alt="Lumia"><h2 id="heading"></h2><p id="promise"></p><div class="foot"><strong id="summary"></strong><span>Jusqu’à dimanche</span></div><div class="bar"><i id="progress"></i></div></div>
+<div class="row section"><h2>À toi de jouer</h2><small>Au choix</small></div>
+<div id="cards"></div>
+<p class="live" role="status" id="status"></p>
+<small class="note">Tout se passe dans l’app. Tu peux avancer à ton rythme, sans partager ta position.</small>
+</section>
+<section id="collection" hidden><h2>Mes illustrations</h2><div id="reward"></div><p class="sub">Ton carnet est privé. Les illustrations gagnées restent ici, même si tu fais une pause.</p></section>
+<div class="prototype"><small>MAQUETTE · DONNÉES DE DÉMONSTRATION</small><button class="link" id="area" onclick="quiet=!quiet;reset()">Simuler une zone peu active</button> <button class="link" onclick="reset()">Recommencer</button></div>
+</main>
+<dialog id="sheet" aria-labelledby="modalTitle"><div class="row"><span id="symbol"></span><button class="round" aria-label="Fermer" onclick="sheet.close()">×</button></div><h2 id="modalTitle"></h2><div id="description"></div><button class="cta" id="action"></button></dialog>
+<script>
+const el=id=>document.getElementById(id);
+const art=[
+'<path d="M5 6q6-3 11 1 5-4 11-1v20q-6-3-11 0-5-3-11 0zM16 7v19M8 11l4 1M20 12l4-1M8 16l4 1"/>',
+'<circle cx="11" cy="12" r="7"/><rect x="14" y="12" width="13" height="14" rx="4"/><path d="M10 24H5l3-6"/>',
+'<rect x="4" y="6" width="24" height="22" rx="5"/><path d="M10 3v6M22 3v6M4 13h24M11 20l3 3 6-6"/>'
+];
+const tones=[['#efe9ff','#7752a3'],['#ffefd8','#a95820'],['#e3f3cb','#46741c']];
+const regular=[
+['Premier regard','Découvre 3 nouveautés','Lis trois publications différentes pendant au moins deux secondes chacune ou ouvre leurs fiches. Un balayage rapide ne compte pas.','Quoi de neuf ?',3],
+['Change de registre','Explore 2 catégories','Ouvre les fiches de deux sorties de catégories différentes. Les deux catégories doivent être identifiées.','Recherche',2],
+['Mon week-end','Prépare ta prochaine sortie','Choisis « Ce week-end » dans Recherche et ouvre une fiche dans les résultats.','Recherche',1]
+];
+const light=[
+['Curiosité locale','Découvre la carte','Passe de la liste à la carte dans Recherche et explore une autre zone manuellement. Aucun accès GPS requis.','Recherche',1],
+['À ton image','Personnalise ton accueil','Déplace un widget ou ajoute une tuile de ton choix. La disposition doit être enregistrée.','Personnaliser mon accueil',1],
+['Un temps pour toi','Choisis une date','Valide une recherche sur une date future de ton choix. Une recherche sans résultat compte aussi.','Recherche',1]
+];
+let quiet=false,done=[];
+function tab(book){el('active').hidden=book;el('collection').hidden=!book;el('week').setAttribute('aria-pressed',!book);el('book').setAttribute('aria-pressed',book)}
+const tasks=()=>quiet?light:regular;
+const icon=i=>'<span class="icon"><svg viewBox="0 0 32 32" aria-hidden="true">'+art[i]+'</svg></span>';
+const tone=i=>'--pale:'+tones[i][0]+';--ink:'+tones[i][1];
+function reset(){done=quiet?[0,0,0]:[2,1,1];el('status').textContent='';el('area').textContent=quiet?'Simuler une zone active':'Simuler une zone peu active';tab(false);render()}
+function render(){
+const count=tasks().filter((t,i)=>done[i]>=t[4]).length;
+el('heading').textContent=count>=2?'Bravo, c’est gagné !':'Le jardin secret';
+el('promise').textContent=count>=2?'Ton illustration t’attend dans ton carnet.':'Choisis deux défis pour gagner cette illustration.';
+el('summary').textContent=Math.min(2,count)+' sur 2 '+(count===1?'réalisé':'réalisés');
+el('progress').style.width=Math.min(100,count*50)+'%';
+el('cards').innerHTML=tasks().map(([name,label,,,goal],i)=>'<button class="card" style="'+tone(i)+'" onclick="detail('+i+')">'+icon(i)+'<span class="copy"><b>'+name+'</b><small>'+label+'</small><span class="ticks">'+Array.from({length:goal},(_,j)=>'<i class="'+(j<done[i]?'on':'')+'"></i>').join('')+'</span></span><span class="score">'+(done[i]===goal?'✓ Fait':done[i]+' / '+goal)+'</span></button>').join('');
+el('reward').innerHTML='<div class="medal">'+(count>=2?'<svg style="width:100%;height:130px;color:#316a4e" viewBox="0 0 240 130"><path fill="#cee7a5" d="M0 90Q70 28 130 82Q180 42 240 84V129H0Z"/><circle fill="#ffc775" cx="178" cy="30" r="21"/><path fill="#fffdf3" d="M92 75V45L120 20L148 45V75Z"/><path fill="#ed9364" d="M86 46L120 15L154 46Z"/><path d="M111 75V56H129V75M120 75Q170 95 92 128M35 92V38M212 91V52"/><ellipse fill="#78ac5b" cx="35" cy="40" rx="18" ry="31"/><ellipse fill="#8abd69" cx="212" cy="57" rx="14" ry="24"/></svg>':'')+'<h2>Le jardin secret</h2><p>'+(count>=2?'Illustration gagnée cette semaine':'Réalise deux défis pour révéler le paysage.')+'</p></div>';
+}
+function show(title,body,label,fn){el('modalTitle').textContent=title;el('description').innerHTML=body;el('action').textContent=label;el('action').onclick=()=>{el('sheet').close();fn()};el('sheet').showModal()}
+function info(){el('symbol').innerHTML='';show('À chacun son rythme','<p>Trois idées chaque lundi. Deux suffisent pour compléter la semaine. Chaque défi est facultatif.</p><p>Tu n’as rien à acheter, à publier ou à faire valider. Les défis ne demandent ni déplacement ni géolocalisation.</p>','Compris',()=>{})}
+function detail(i){const [name,,rule,target,goal]=tasks()[i];el('symbol').style.cssText=tone(i);el('symbol').innerHTML=icon(i);const complete=done[i]>=goal;show(name,'<p>'+rule+'</p><p class="sub">Dans l’application, le bouton ouvre « '+target+' ». La progression se met à jour automatiquement.</p>',complete?'Compris':'Simuler une action valide',()=>{if(!complete){done[i]++;render();el('status').textContent=name+' · '+done[i]+' sur '+goal}})}
+reset()
+</script></html>

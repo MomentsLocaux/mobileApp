@@ -1,3 +1,5 @@
+import { useHiddenEvents } from '@/store/hiddenEventsStore';
+import { visibleEvents } from '@/utils/hidden-events';
 import { filtersForCustomDateRange } from '@/utils/search-temporal-choice';
 import type { Notebook } from '@/utils/territory-activity';
 import { useLocalPreference } from './useLocalPreference';
@@ -57,13 +59,15 @@ const readSnapshot = (): Pool => {
 };
 
 export function useHomeFeed(configured: Widget[], book: Notebook | null) {
+  const { ids: hiddenIds } = useHiddenEvents();
   const [now, setNow] = useState(() => new Date());
   const dayKey = toLocalDateKey(now);
   const previewDay = book && book.day > dayKey ? book.day : undefined;
   const order = explorationWidgets(configured, !!previewDay);
   const sources = homeSources(order, !!previewDay);
   const { pool: needsPool, agenda: needsAgenda, radar, themes: needsThemes } = sources;
-  const privateKey = [needsAgenda, radar, needsThemes].join(':');
+  const needsHearts = radar || order.includes('publications');
+  const privateKey = [needsAgenda, needsHearts, needsThemes].join(':');
   const router = useRouter();
   const navigation = useNavigation();
   const { profile } = useAuth();
@@ -126,7 +130,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
   useEffect(() => {
     bumpCoverPrefetchGeneration();
   }, [key]);
-  const poolEvents = useMemo(() => needsPool && pool.key === key ? pool.events.filter(event => isHomeEventEligible(event, now)) : [], [key, now, pool, needsPool]);
+  const poolEvents = useMemo(() => needsPool && pool.key === key ? pool.events.filter(event => !hiddenIds.has(event.id) && isHomeEventEligible(event, now)) : [], [key, now, pool, needsPool, hiddenIds]);
   const complete = pool.key === key && pool.complete;
 
   useEffect(() => {
@@ -177,7 +181,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     // Optional sources fail independently; none gates the public feed.
     const results = await Promise.allSettled([
       (async () => {
-        if (!needsAgenda && !radar) return;
+        if (!needsAgenda && !needsHearts) return;
         const [interested, participating] = await Promise.all([
           AgendaService.listInterestedEventIds(userId),
           needsAgenda && features.checkin ? AgendaService.listParticipatingEventIds(userId) : Promise.resolve([]),
@@ -199,7 +203,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     ) {
       privateAt.current = { userId, privateKey, at: Date.now() };
     }
-  }, [userId, needsAgenda, radar, needsThemes, privateKey]);
+  }, [userId, needsAgenda, needsHearts, needsThemes, privateKey]);
 
   const loadPoolOnFocus = useRef(loadPool);
   loadPoolOnFocus.current = loadPool;
@@ -215,7 +219,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
 
   const agendaEvents = useMemo(() => privateData.userId === userId && userId ? privateData.agenda : [], [privateData, userId]);
   const categorySlugs = useMemo(() => Object.fromEntries(Object.entries(taxonomy).map(([id, category]) => [id, category.slug])), [taxonomy]);
-  const nextEvent = useMemo(() => needsAgenda ? selectNextAgendaEvent(agendaEvents, now) : null, [agendaEvents, now, needsAgenda]);
+  const nextEvent = useMemo(() => needsAgenda ? selectNextAgendaEvent(visibleEvents(agendaEvents, hiddenIds), now) : null, [agendaEvents, now, needsAgenda, hiddenIds]);
   const rankContext = useMemo(() => ({ now, slot, center: browseCenter, preferredCategorySlugs: privateData.userId === userId && userId ? privateData.themes : [], categorySlugs }), [now, slot, browseCenter, privateData, userId, categorySlugs]);
   const rankedEvents = useMemo(() => rankHomeEvents(poolEvents, { ...rankContext, excludeIds: nextEvent ? [nextEvent.id] : [] }), [poolEvents, rankContext, nextEvent]);
   const slotCount = useMemo(() => countHomeSlotEvents(poolEvents, slot, now), [poolEvents, slot, now]);
@@ -237,14 +241,14 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
         const at = new Date();
         const candidates = filterEvents(viewport.events, {
           centerLat: lat, centerLon: lon, radiusKm: probeRadius, includePast: false,
-        }).filter(event => event.id !== nextEvent?.id && isHomeEventEligible(event, at));
+        }).filter(event => !hiddenIds.has(event.id) && event.id !== nextEvent?.id && isHomeEventEligible(event, at));
         const count = countHomeSlotEvents(candidates, slot, at);
         setWider(count ? { key: probeKey, radius: probeRadius,
           count: String(count) + (viewport.events.length >= HOME_POOL_LIMIT ? '+' : '') } : undefined);
       }).catch(() => { if (!cancelled) setWider(undefined); });
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [lat, lon, nextEvent?.id, probeKey, probeRadius, slot]);
+  }, [lat, lon, nextEvent?.id, probeKey, probeRadius, slot, hiddenIds]);
   const pulse = useMemo(() => selectLocalPulse(poolEvents, rankContext), [poolEvents, rankContext]);
 
   useEffect(() => {
@@ -321,6 +325,17 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     publishHomeMapTransfer(center, live.radiusKm);
     router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
   }, [previewDay, publishHomeMapTransfer, readLiveHomeZone, router]);
+  const openPublications = () => {
+    const live = readLiveHomeZone();
+    if (!live.center) return;
+    const search = useDiscoveryFiltersStore.getState();
+    search.applySearchCriteria({ when: {}, content: { ...EMPTY_CONTENT }, place: live },
+      { status: 'all', applied: true, fromHome: true });
+    search.setSort('map', 'created', 'desc');
+    useTerritoryPinStore.getState().arm([], useDiscoveryFiltersStore.getState().searchRevision);
+    publishHomeMapTransfer(live.center, live.radiusKm, 'list');
+    router.push({ pathname: '/(tabs)/map', params: { focus: '' } } as never);
+  };
   const selectionRequest = useRef(0);
   const openExactEvents = useCallback((ids: string[], preset: DatePreset | null) => {
     if (!ids.length || !browseCenter) return;
@@ -401,7 +416,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     router.push(path as never);
   };
   return {
-    order, sources, previewDay, dayKey, profile, greeting: profile?.display_name?.trim() ? `Bonjour ${profile.display_name.trim().split(/\s+/)[0]}` : 'Bonjour',
+    hiddenIds, order, sources, previewDay, dayKey, profile, greeting: profile?.display_name?.trim() ? `Bonjour ${profile.display_name.trim().split(/\s+/)[0]}` : 'Bonjour',
     territorySource: territory.source,
     snappedCenter: ready ? territory.snapped : null,
     territoryCellKey: territory.cellKey,
@@ -434,7 +449,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     },
     openAgenda, toggleHeart, widen: () => setHomePlace({ ...place, radiusKm: Math.min(browseRadiusKm + 20, HOME_NEARBY_MAX_RADIUS_KM) }),
     showNextDays: () => { manualSlot.current = true; setSlot(nextHomeTimeSlot(slot) ?? 'tomorrow'); },
-    refresh, openExactEvents, useMyPosition: () => {
+    refresh, openExactEvents, openPublications, useMyPosition: () => {
       setExpansion(undefined);
       setHomePlace({ center: null, radiusKm: baseRadius });
       if (currentLocation) void refreshLocation();

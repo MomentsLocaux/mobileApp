@@ -46,7 +46,7 @@ export function useTerritoryOverview(input: {
   previewDay?: string;
 }) {
   const { enabled, snapped, cellKey, radiusKm, userKey, previewDay } = input;
-  const [overview, setOverview] = useState<TerritoryOverview | null>(null);
+  const [snapshot, setSnapshot] = useState<{ key: string; data: TerritoryOverview }>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visit, setVisit] = useState(visitNumber);
@@ -56,12 +56,12 @@ export function useTerritoryOverview(input: {
   const requestRef = useRef(0);
   const territoryKey = cellKey ? `${userKey}:${cellKey}:${radiusKm}${previewDay ? ':' + previewDay : ''}` : '';
 
+  const overview = enabled && snapshot?.key === territoryKey ? snapshot.data : null;
   const visitReady = enabled && Boolean(territoryKey) && readyKey === territoryKey;
 
   useEffect(() => {
     requestRef.current++;
     setReadyKey('');
-    setOverview(null);
     setError(null);
     setSince(null);
     if (!enabled || !territoryKey) return;
@@ -99,7 +99,7 @@ export function useTerritoryOverview(input: {
     };
     const cached = overviewCache.get(cacheKey);
     if (!force && cached && Date.now() - cached.at < CACHE_MS) {
-      setOverview(cached.data);
+      setSnapshot({ key: territoryKey, data: cached.data });
       rememberVisit();
       setError(null);
       setLoading(false);
@@ -120,7 +120,7 @@ export function useTerritoryOverview(input: {
         if (request !== requestRef.current) return;
         overviewCache.set(cacheKey, { at: Date.now(), data });
         if (overviewCache.size > 32) overviewCache.delete([...overviewCache.keys()][0]);
-        setOverview(data);
+        setSnapshot({ key: territoryKey, data });
         rememberVisit();
       })
       .catch((reason: unknown) => {
@@ -130,7 +130,7 @@ export function useTerritoryOverview(input: {
       .finally(() => {
         if (request === requestRef.current) setLoading(false);
       });
-  }, [cellKey, enabled, radiusKm, since, snapped, userKey, visitReady, previewDay]);
+  }, [cellKey, enabled, radiusKm, since, snapped, userKey, visitReady, previewDay, territoryKey]);
 
   useEffect(() => {
     void load();
@@ -159,7 +159,7 @@ export function useTerritoryOverview(input: {
   }, [enabled, previewDay]);
 
   return {
-    overview: visitReady ? overview : null,
+    overview,
     loading: enabled && Boolean(snapped) && (!visitReady || loading || (!overview && !error)),
     error,
     since,

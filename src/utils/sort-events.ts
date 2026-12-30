@@ -150,8 +150,8 @@ export function sortEvents(
       break;
     case 'created':
       sorted.sort((a, b) => {
-        const dateA = getTimestamp(a.created_at);
-        const dateB = getTimestamp(b.created_at);
+        const dateA = getTimestamp(a.published_at || a.created_at);
+        const dateB = getTimestamp(b.published_at || b.created_at);
         return order === 'asc' ? dateA - dateB : dateB - dateA;
       });
       break;

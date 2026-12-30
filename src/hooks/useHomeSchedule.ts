@@ -13,16 +13,12 @@ async function load(
   radius: number,
   day: number,
   until: number,
-  recent: boolean,
   signal: AbortSignal,
 ) {
   const bounds = getBoundsFromRadiusKm(lat, lon, radius * 1.03);
   const from = new Date(day).toISOString();
   const to = new Date(until).toISOString();
   const dates = `and(starts_at.lt.${to},or(ends_at.gte.${from},and(ends_at.is.null,starts_at.gte.${from})))`;
-  const filter = recent
-    ? `${dates},published_at.gte.${new Date(Date.now() - 86400000).toISOString()}`
-    : dates;
   const rows: ScheduleRow[] = [];
   let cursor = '';
   while (true) {
@@ -38,7 +34,7 @@ async function load(
       .lte('latitude', bounds.ne[1])
       .gte('longitude', bounds.sw[0])
       .lte('longitude', bounds.ne[0])
-      .or(filter)
+      .or(dates)
       .order('id')
       .limit(500);
     if (cursor) query = query.gt('id', cursor);
@@ -68,8 +64,7 @@ export function useHomeSchedule(
     order.includes('tomorrow') ? nextEnd : 0,
     order.includes('weekend') ? weekendEnd : 0,
   );
-  const recent = order.includes('recent');
-  const key = [lat, lon, radius, day, until, recent].join(':');
+  const key = [lat, lon, radius, day, until].join(':');
   const focused = useIsFocused();
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<{ key: string; rows: ScheduleRow[] | null }>();
@@ -78,7 +73,7 @@ export function useHomeSchedule(
     if (!focused || lat == null || lon == null) return;
     const controller = new AbortController();
     const signal = controller.signal;
-    void load(lat, lon, radius, day, until, recent, signal)
+    void load(lat, lon, radius, day, until, signal)
       .then((rows) => {
         if (!signal.aborted) setResult({ key, rows });
       })
@@ -86,7 +81,7 @@ export function useHomeSchedule(
         if (!signal.aborted) setResult({ key, rows: null });
       });
     return () => controller.abort();
-  }, [lat, lon, radius, day, until, recent, period, attempt, key, focused]);
+  }, [lat, lon, radius, day, until, period, attempt, key, focused]);
   const rows = result?.key === key ? result.rows : undefined;
   const ids = useMemo(() => (rows ? scheduleIds(rows, clock, previewDay) : null), [rows, clock, previewDay]);
   return { ids, error: rows === null, refresh: () => retry((n) => n + 1) };

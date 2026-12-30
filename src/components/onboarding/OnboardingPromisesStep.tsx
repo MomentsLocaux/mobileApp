@@ -62,7 +62,7 @@ export function OnboardingPromisesStep({ professional }: { professional: boolean
             ))}
           </View>
           <Text style={styles.body}>
-            Dans Profil → Réglages → Personnaliser mon accueil, choisis ta disposition et déplace tes widgets par appui long.
+            Parcours « Quoi de neuf ? » pour repérer les nouvelles sorties. Maintiens un widget pour le déplacer ou le retirer. Personnalise ton accueil dans les réglages.
           </Text>
         </View>
       ) : (

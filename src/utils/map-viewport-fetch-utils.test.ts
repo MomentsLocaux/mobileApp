@@ -1,3 +1,4 @@
+import type { MapBounds } from '@/types/map-events';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -176,23 +177,24 @@ describe('map viewport fetch helpers', () => {
     assert.ok(Math.abs(scaled.ne[1] - scaled.sw[1] - 1.8) < 1e-10);
   });
 
-  it('raises the south edge so a bottom sheet overlay is outside the fetch bbox', () => {
-    const bounds = {
-      sw: [6, 48] as [number, number],
-      ne: [7, 49] as [number, number],
-    };
-    const inset = insetMapBoundsForBottomOverlay(bounds, {
-      mapHeightPx: 800,
-      overlayBottomPx: 80,
-    });
-    assert.equal(inset.sw[0], 6);
-    assert.equal(inset.ne[0], 7);
-    assert.equal(inset.ne[1], 49);
-    assert.ok(Math.abs(inset.sw[1] - (48 + 80 / 800)) < 1e-10);
-    assert.deepEqual(
-      insetMapBoundsForBottomOverlay(bounds, { mapHeightPx: 800, overlayBottomPx: 0 }),
-      bounds
-    );
+  it('reserves 18 points on every edge above the sheet without changing the raw camera bounds', () => {
+    const bounds = { sw: [6, 48], ne: [7, 50] } satisfies MapBounds;
+    const size = { mapWidthPx: 400, mapHeightPx: 800 };
+    const inset = insetMapBoundsForBottomOverlay(bounds, { ...size, overlayBottomPx: 80 });
+    assert.deepEqual(inset.ne, [6.955, 49.955]);
+    assert.equal(inset.sw[0], 6.045);
+    assert.ok(Math.abs(inset.sw[1] - 48.245) < 1e-10);
+    assert.deepEqual(bounds, { sw: [6, 48], ne: [7, 50] });
+    const noSheet = insetMapBoundsForBottomOverlay(bounds, { ...size, overlayBottomPx: 0 });
+    assert.deepEqual(noSheet.sw, [6.045, 48.045]);
+  });
+
+  it('keeps valid bounds before layout and in a very small map area', () => {
+    const bounds = { sw: [6, 48], ne: [7, 50] } satisfies MapBounds;
+    const size = { mapWidthPx: 0, mapHeightPx: 100, overlayBottomPx: 90 };
+    assert.deepEqual(insetMapBoundsForBottomOverlay(bounds, size), bounds);
+    const inset = insetMapBoundsForBottomOverlay(bounds, { ...size, mapWidthPx: 30 });
+    assert.ok(inset.ne[0] > inset.sw[0] && inset.ne[1] > inset.sw[1]);
   });
 
   it('does not treat a client timeout as a missing RPC', () => {

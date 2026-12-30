@@ -207,6 +207,7 @@ const EVENT_CARD_SELECT = `
   cover_url,
   comments_count,
   media_count,
+  published_at,
   created_at,
   updated_at,
   status,

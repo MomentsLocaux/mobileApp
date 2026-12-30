@@ -1,3 +1,5 @@
+import { DAY, PAGE_SIZE, publicationPosition, publicationQueue, publicationSubtitle } from './publications';
+import { visibleEventIds, visibleEvents } from './hidden-events';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { EventWithCreator } from '../types/database';
@@ -214,4 +216,68 @@ it('only suggests available times and skips cancelled and already featured momen
   assert.equal(alternativeHomeSlot([tomorrow], 'now', NOW)?.key, 'tomorrow');
   assert.equal(alternativeHomeSlot([tomorrow], 'now', NOW, tomorrow.id), null);
   assert.equal(selectNextAgendaEvent([cancelled], NOW), null);
+});
+
+it('masque par identifiant sans modifier les favoris et rétablit l’ordre après réaffichage', () => {
+  const events = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const ids = events.map((e) => e.id);
+  const hidden = new Set(['a', 'c']);
+  assert.deepEqual(visibleEvents(events, hidden), [events[1]]);
+  assert.deepEqual(visibleEventIds(ids, hidden), ['b']);
+  hidden.delete('a');
+  assert.deepEqual(visibleEventIds(ids, hidden), ['a', 'b']);
+  hidden.clear();
+  assert.equal(visibleEvents(events, hidden), events);
+  assert.deepEqual(visibleEventIds(ids, hidden), ['a', 'b', 'c']);
+});
+
+describe('Quoi de neuf ?', () => {
+  const at = NOW.getTime();
+  const row = (id: string, days: number) => ({ id, published_at: new Date(at - days * DAY).toISOString() });
+  const batch = (days: number, length: number) => Array.from({length}, (_,i) => row(days+'-'+i, days));
+  it('uses the 7-day window first and preserves publication order on equal dates', () => {
+    const rows = [...batch(7, 23), row('older',8)];
+    const queue = publicationQueue(rows, {'7-0':at}, at);
+    assert.equal(PAGE_SIZE, 20);
+    assert.deepEqual(queue.slice(0,20), rows.slice(1,21));
+    assert.equal(queue.length,24);
+    assert.equal(new Set(queue.map(item => item.id)).size,24);
+    assert.equal(queue.at(-1)?.id,'7-0');
+  });
+  it('expands to 15 and 30 days and adds older outings only below five', () => {
+    for(const days of [15,30]) {
+      const rows = [row('seen',1), ...batch(days,20),row('old',45)];
+      const queue=publicationQueue(rows,{seen:at},at);
+      assert.equal(queue[0].id, days+'-0');
+      assert.equal(queue.length,21);
+    }
+    const quiet = [...batch(30,4),row('last',60),row('expired',61),row('future',-1)];
+    assert.equal(publicationQueue(quiet,{},at).length,5);
+    assert.equal(publicationQueue([row('fifth',1),...quiet],{},at).length,5);
+  });
+  it('counts only unseen items after the prior visit and preserves the current order',()=>{
+    const rows=[row('a',1),row('b',2),row('c',10)];
+    const since=row('visit',4).published_at;
+    assert.equal(publicationSubtitle(rows,{a:at},since),'1 nouveauté depuis ta dernière visite');
+    assert.equal(publicationSubtitle(rows,{a:at,b:at},since),'Encore une sortie à découvrir');
+    assert.equal(publicationSubtitle(rows,{a:at,b:at,c:at},since),'Tu es à jour dans ton coin !');
+    assert.deepEqual(rows.map(item=>item.id),['a','b','c']);
+  });
+});
+
+describe('masquage pendant la lecture des nouveautés', () => {
+  const rows = ['a', 'b', 'c', 'd'].map(id => ({ id }));
+  it('avance sans revenir à la première fiche, y compris si plusieurs fiches disparaissent', () => {
+    const page = publicationPosition(rows, 1, new Set(['b', 'c']));
+    assert.equal(page.events[page.index].id, 'd');
+    assert.deepEqual(page.positions, [0, 3]);
+    assert.equal(publicationPosition(rows, 3, new Set(['a'])).index, 2);
+  });
+  it('atteint la fin même si tout est masqué et reprend à la prochaine page', () => {
+    const hidden = new Set(rows.map(item => item.id));
+    const page = publicationPosition(rows, 3, hidden);
+    assert.equal(page.index, page.events.length);
+    const more = publicationPosition([...rows, {id:'e'}], 3, hidden);
+    assert.equal(more.events[more.index].id, 'e');
+  });
 });

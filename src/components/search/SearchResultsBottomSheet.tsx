@@ -1,3 +1,4 @@
+import { HideSwipe } from './HideMoment';
 import React, { forwardRef, useImperativeHandle, useMemo, useRef, useCallback } from 'react';
 import {
   View,
@@ -762,11 +763,13 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
         const heading = mapEventDateHeading(item, sortedEvents[index - 1], sortBy);
         return <View style={styles.rowWrap}>
           {heading ? <Text accessibilityRole="header" style={styles.dateHeading}>{heading}</Text> : null}
-          <MapDiscoveryEventCard event={item} variant="feed" stats={statsByEventId[item.id]}
-            liked={Boolean(isHearted?.(item.id))} pending={pendingIds.has(item.id)}
-            active={item.id === activeEventId} distance={distanceFor(item)}
-            onOpen={onOpenDetails} onHighlight={(event) => onHighlightEvent(event, { focusMap: false })}
-            onToggleHeart={handleToggleHeart} onShare={shareEvent} />
+          <HideSwipe event={item}>
+            <MapDiscoveryEventCard event={item} variant="feed" stats={statsByEventId[item.id]}
+              liked={Boolean(isHearted?.(item.id))} pending={pendingIds.has(item.id)}
+              active={item.id === activeEventId} distance={distanceFor(item)}
+              onOpen={onOpenDetails} onHighlight={(event) => onHighlightEvent(event, { focusMap: false })}
+              onToggleHeart={handleToggleHeart} onShare={shareEvent} />
+          </HideSwipe>
           {listAdIndexSet.has(index) ? <AdCard slotId={`list-${index}`} /> : null}
         </View>;
       },
@@ -879,16 +882,18 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
 
         {showSingleDetail && (
           <View style={[styles.singleContainer, { paddingBottom: bottomContentInset }]}>
-            <MapDiscoveryEventCard
-              event={events[0]}
-              variant="feed"
-              stats={statsByEventId[events[0].id]}
-              liked={Boolean(isHearted?.(events[0].id))}
-              onOpen={onOpenDetails}
-              onToggleHeart={handleToggleHeart}
-              onShare={shareEvent}
-              distance={distanceFor(events[0])}
-            />
+            <HideSwipe event={events[0]} key={events[0].id}>
+              <MapDiscoveryEventCard
+                event={events[0]}
+                variant="feed"
+                stats={statsByEventId[events[0].id]}
+                liked={Boolean(isHearted?.(events[0].id))}
+                onOpen={onOpenDetails}
+                onToggleHeart={handleToggleHeart}
+                onShare={shareEvent}
+                distance={distanceFor(events[0])}
+              />
+            </HideSwipe>
           </View>
         )}
 

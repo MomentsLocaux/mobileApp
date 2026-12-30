@@ -1,3 +1,4 @@
+import { HideSwipe } from './HideMoment';
 import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,7 +23,7 @@ import {
   isMeaningfulPriceLabel,
 } from '@/utils/event-card-display';
 import { formatEventCardRangeLine } from '@/utils/event-card-meta';
-import { prefetchEventMedia } from '@/utils/prefetch-event-media';
+import { useMomentPress } from './useMomentPress';
 
 export type DiscoveryEventCardProps = {
   event: EventWithCreator;
@@ -37,6 +38,7 @@ function Photo({
   uri,
   width,
   fallback,
+  color,
   event,
   onOpen,
   position,
@@ -44,22 +46,20 @@ function Photo({
   uri?: string;
   width?: number;
   fallback: React.ReactNode;
+  color: string;
   event: EventWithCreator;
   onOpen: DiscoveryEventCardProps['onOpen'];
   position: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const press = usePressUnlessMoved(() => onOpen(event));
+  const { handlers, outline, hide } = useMomentPress(event, onOpen, 22, color);
   return (
     <Pressable
-      {...press}
+      {...handlers}
       accessibilityRole="button"
       accessibilityLabel={event.title + position}
+      accessibilityHint={hide ? 'Appui long pour masquer ce moment.' : undefined}
       style={[styles.photo, { width: width ?? '100%' }]}
-      onPressIn={(touch) => {
-        press.onPressIn(touch);
-        prefetchEventMedia(event, { priority: 'visible' });
-      }}
     >
       {uri && !failed ? (
         <EventCoverImage
@@ -72,6 +72,7 @@ function Photo({
       ) : (
         fallback
       )}
+      {outline}
     </Pressable>
   );
 }
@@ -147,65 +148,69 @@ export const DiscoveryEventCard = React.memo(function DiscoveryEventCard(
   const location = [getEventLocationLabel(event), distance].filter(Boolean).join(' · ');
   const date = formatEventCardRangeLine(event);
   const press = usePressUnlessMoved(() => onOpen(event));
-  const photo = { event, onOpen, position: '', fallback: <Icon size={56} color={color} /> };
+  const photo = { event, onOpen, color, position: '', fallback: <Icon size={56} color={color} /> };
   return (
-    <View testID={`discovery-event-${event.id}`} style={styles.card}>
-      <View style={[styles.media, { backgroundColor: color + '18' }]}>
-        {images.length > 1 ? (
-          <Gallery key={images.join('|')} images={images} photo={photo} />
-        ) : (
-          <Photo {...photo} key={images[0]} uri={images[0]} />
-        )}
-        <LinearGradient
-          pointerEvents="none"
-          colors={[colors.brand.ink + '55', 'transparent']}
-          style={styles.shade}
-        />
-        {!!label && (
-          <View pointerEvents="none" style={styles.category}>
-            <Icon color={color} size={16} />
-            <Text style={styles.categoryText} numberOfLines={1}>
-              {label}
-            </Text>
-          </View>
-        )}
-        {'liked' in props && (
-          <EventHeartButton
-            appearance="overlay"
-            active={props.liked}
-            style={styles.heart}
-            onPress={() => props.onToggleHeart(event)}
-            accessibilityLabel={`${props.liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
+    <HideSwipe event={event} enabled={images.length <= 1}>
+      <View testID={`discovery-event-${event.id}`} style={styles.card}>
+        <View style={[styles.media, { backgroundColor: color + '18' }]}>
+          {images.length > 1 ? (
+            <Gallery key={images.join('|')} images={images} photo={photo} />
+          ) : (
+            <Photo {...photo} key={images[0]} uri={images[0]} />
+          )}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[colors.brand.ink + '55', 'transparent']}
+            style={styles.shade}
           />
-        )}
-      </View>
-      <View style={styles.details}>
-        <Pressable {...press} accessibilityRole="button" style={styles.copy}>
-          {'agendaStatus' in props && <Text style={styles.statusText}>{props.agendaStatus}</Text>}
-          <Text style={styles.title} numberOfLines={2}>
-            {event.title}
-          </Text>
-          <View style={styles.meta}>
-            <DateIcon size={16} color={colors.brand.forest} />
-            <Text style={styles.date}>{date}</Text>
+          {!!label && (
+            <View pointerEvents="none" style={styles.category}>
+              <Icon color={color} size={16} />
+              <Text style={styles.categoryText} numberOfLines={1}>
+                {label}
+              </Text>
+            </View>
+          )}
+          {'liked' in props && (
+            <EventHeartButton
+              appearance="overlay"
+              active={props.liked}
+              style={styles.heart}
+              onPress={() => props.onToggleHeart(event)}
+              accessibilityLabel={`${props.liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
+            />
+          )}
+        </View>
+        <HideSwipe event={event} enabled={images.length > 1}>
+          <View style={styles.details}>
+            <Pressable {...press} accessibilityRole="button" style={styles.copy}>
+              {'agendaStatus' in props && <Text style={styles.statusText}>{props.agendaStatus}</Text>}
+              <Text style={styles.title} numberOfLines={2}>
+                {event.title}
+              </Text>
+              <View style={styles.meta}>
+                <DateIcon size={16} color={colors.brand.forest} />
+                <Text style={styles.date}>{date}</Text>
+              </View>
+              <View style={styles.meta}>
+                <LocationIcon size={16} color={colors.brand.textSecondary} />
+                <Text style={styles.location}>{location}</Text>
+              </View>
+              {isMeaningfulPriceLabel(price) && <Text style={styles.price}>{price}</Text>}
+            </Pressable>
+            {'agendaStatus' in props ? (
+              props.action
+            ) : (
+              <EventShareButton
+                compact
+                onPress={() => props.onShare(event)}
+                accessibilityLabel={`Partager ${event.title}`}
+              />
+            )}
           </View>
-          <View style={styles.meta}>
-            <LocationIcon size={16} color={colors.brand.textSecondary} />
-            <Text style={styles.location}>{location}</Text>
-          </View>
-          {isMeaningfulPriceLabel(price) && <Text style={styles.price}>{price}</Text>}
-        </Pressable>
-        {'agendaStatus' in props ? (
-          props.action
-        ) : (
-          <EventShareButton
-            compact
-            onPress={() => props.onShare(event)}
-            accessibilityLabel={`Partager ${event.title}`}
-          />
-        )}
+        </HideSwipe>
       </View>
-    </View>
+    </HideSwipe>
   );
 });
 

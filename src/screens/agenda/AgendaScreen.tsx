@@ -1,3 +1,4 @@
+import { HiddenMoments } from '@/components/agenda/HiddenMoments';
 import { AnalyticsService } from '@/services/analytics.service';
 import { AgendaMoments } from '@/components/agenda/AgendaMoments';
 import { readLivedIds, setLived } from '@/services/agenda-memories';
@@ -71,12 +72,13 @@ type Props = {
   presentation?: 'tab' | 'modal';
 };
 
-type HubTab = 'moments' | 'agenda' | 'following';
+type HubTab = 'moments' | 'agenda' | 'following' | 'hidden';
 
 const HUB_TABS = [
   { value: 'moments' as const, label: 'Mes moments' },
   { value: 'agenda' as const, label: 'Calendrier' },
   { value: 'following' as const, label: 'Suivis' },
+  { value: 'hidden' as const, label: 'Masqués' },
 ];
 
 export default function AgendaScreen(props: Props) {
@@ -525,7 +527,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
             <View style={styles.iconButtonGhost} />
           )}
           <Text style={styles.title}>Mon agenda</Text>
-          {hubTab !== 'following' ? <TouchableOpacity
+          {hubTab !== 'following' && hubTab !== 'hidden' ? <TouchableOpacity
             testID="agenda-filters-open"
             style={[styles.filterButton, activeAgendaFilterCount > 0 && styles.filterButtonActive]}
             accessibilityRole="button"
@@ -549,7 +551,9 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
             <Text style={styles.albumText}>Agenda incomplet · Réessayer</Text>
           </TouchableOpacity>
         )}
-        {hubTab === 'moments' ? (
+        {hubTab === 'hidden' && !isModal ? (
+          <HiddenMoments onOpen={openEvent} />
+        ) : hubTab === 'moments' ? (
           <AgendaMoments events={personalEvents} livedIds={livedIds} now={now}
             filtered={activeAgendaFilterCount > 0} refreshing={refreshing} saving={savingMemory}
             onRefresh={() => { setRefreshing(true); setNow(new Date()); void load(); }}

@@ -44,7 +44,7 @@ export function useHorizontalCarouselPressLock() {
 }
 
 /** Press handlers that ignore the tap which ends a horizontal swipe. */
-export function usePressUnlessMoved(onPress: () => void) {
+export function usePressUnlessMoved(onPress: () => void, onLongPress?: () => void) {
   const startRef = useRef<PressPoint | null>(null);
   const movedRef = useRef(false);
   const onPressRef = useRef(onPress);
@@ -52,13 +52,14 @@ export function usePressUnlessMoved(onPress: () => void) {
   onPressRef.current = onPress;
 
   const markMovedIfNeeded = useCallback((event: GestureResponderEvent) => {
-    if (movedRef.current) return;
+    if (movedRef.current) return true;
     if (shouldIgnorePressAfterMove({
       start: startRef.current,
       end: readPressPoint(event),
     })) {
       movedRef.current = true;
     }
+    return movedRef.current;
   }, []);
 
   const onPressIn = useCallback((event: GestureResponderEvent) => {
@@ -82,5 +83,13 @@ export function usePressUnlessMoved(onPress: () => void) {
     onPressRef.current();
   }, [carouselLock]);
 
-  return { onPressIn, onTouchMove: markMovedIfNeeded, onPress: handlePress };
+  const handleLongPress = (event: GestureResponderEvent) => {
+    markMovedIfNeeded(event);
+    if (movedRef.current || carouselLock?.current) return;
+    movedRef.current = true;
+    onLongPress?.();
+  };
+  return { onPressIn, onTouchMove: markMovedIfNeeded, onPress: handlePress,
+    onLongPress: onLongPress ? handleLongPress : undefined };
+
 }

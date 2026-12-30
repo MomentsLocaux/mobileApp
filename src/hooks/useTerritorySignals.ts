@@ -104,7 +104,7 @@ export function useTerritorySignals({ enabled, albumEnabled, userKey, center, ra
     };
     const cached = key ? cache.get(key) : null;
     if (cached && key && isCacheFresh(cached.memoriesAt, Date.now(), TERRITORY_CACHE_TTL.memoriesMs)) setSnapshot(cached);
-    else setSnapshot(null);
+    else setSnapshot(previous => previous?.key === key ? previous : null);
     const interaction = InteractionManager.runAfterInteractions(start);
     const fallback = setTimeout(start, 400);
     const listener = AppState.addEventListener('change', (state) => {

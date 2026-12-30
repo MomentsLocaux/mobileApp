@@ -37,10 +37,14 @@ export async function shareEventExternally(event: ShareableEvent): Promise<void>
     return;
   }
   AnalyticsService.track('event_share_opened');
-  await Share.share({
+  const result = await Share.share({
     message: getEventShareMessage(event.title, event.id),
     title: event.title.trim() || 'Moments Locaux',
   });
+  if (result.action === Share.sharedAction) {
+    const { markDiscoveryView } = await import('@/store/discoveryViews');
+    markDiscoveryView(event.id, 'share');
+  }
 }
 
 export async function sharePublishedEvent(event: ShareableEvent): Promise<void> {

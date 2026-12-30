@@ -20,6 +20,8 @@ type Props = {
   rating: number | null;
   onChangeRating: (rating: number | null) => void;
   onFocus?: () => void;
+  onBlur?: () => void;
+  onLayout?: () => void;
 };
 
 export function AlbumDiscussionComposer({
@@ -32,9 +34,11 @@ export function AlbumDiscussionComposer({
   rating,
   onChangeRating,
   onFocus,
+  onBlur,
+  onLayout,
 }: Props) {
   return (
-    <View style={styles.card}>
+    <View style={styles.card} onLayout={onLayout}>
       <Text style={styles.title}>Écrire un commentaire</Text>
       {onMemoryChange && !rating && (
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: memory }}
@@ -76,9 +80,11 @@ export function AlbumDiscussionComposer({
         placeholder={memory ? 'Raconte ton moment…' : ratingsEnabled ? 'Partage une discussion ou un avis' : 'Partage une discussion'}
         placeholderTextColor={colors.brand.textSecondary}
         multiline
+        scrollEnabled
         maxLength={1000}
         textAlignVertical="top"
         onFocus={onFocus}
+        onBlur={onBlur}
         accessibilityLabel="Commentaire"
       />
       <Button
@@ -126,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   input: {
-    minHeight: 88,
+    height: 88,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.md,

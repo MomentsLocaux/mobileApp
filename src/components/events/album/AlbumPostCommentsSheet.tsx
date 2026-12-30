@@ -130,6 +130,7 @@ export function AlbumPostCommentsSheet({
   const touchStartX = useSharedValue(0);
   const canSend = Boolean(draft.trim()) && !submitting && !loading && !retry;
   const sheetBottom = Platform.OS === 'android' ? (androidKeyboardOverlap ?? 0) : keyboardInset;
+  const keyboardOpen = Platform.OS === 'android' ? androidKeyboardOverlap !== null : keyboardInset > 0;
   const uri = imageUris[index] || imageUris[0];
   const commentCount = comments.length;
 
@@ -248,11 +249,17 @@ export function AlbumPostCommentsSheet({
   );
 
   const panel = commentsOpen ? (
-    <Animated.View style={[styles.sheetWrap, inline && { top: expanded || sheetBottom > 0 ? '10%' : '40%' }, { bottom: sheetBottom }, sheetStyle]}>
+    <Animated.View style={[
+      styles.sheetWrap,
+      inline && { top: expanded ? '10%' : '40%' },
+      keyboardOpen && { top: '10%' },
+      { bottom: sheetBottom },
+      sheetStyle,
+    ]}>
       <View
         style={[
           styles.sheet,
-          { paddingBottom: sheetBottom > 0 ? spacing.sm : Math.max(insets.bottom, spacing.sm) },
+          { paddingBottom: keyboardOpen ? spacing.sm : Math.max(insets.bottom, spacing.sm) },
         ]}
       >
         <GestureDetector gesture={headerPan}>

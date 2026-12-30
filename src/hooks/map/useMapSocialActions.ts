@@ -54,6 +54,7 @@ export function useMapSocialActions({
   return {
     handleToggleHeart,
     guestGate,
+    requireHideAccount: useCallback(() => setGuestGate('Masquer un moment'), []),
     closeGuestGate: () => setGuestGate(null),
   };
 }

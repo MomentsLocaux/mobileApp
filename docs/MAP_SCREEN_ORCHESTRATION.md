@@ -54,7 +54,7 @@ Si la sheet est au snap **full (92 %)** et que l’utilisateur ouvre l’overfil
 
 `refreshAfter` est **opt-in** (`refreshAfter === true`). Focus marker et refit sheet passent `false`. Handoff Home, search apply et recenter passent `true`.
 
-Le bbox de fetch **n’inclut pas** la bande recouverte par la sheet : `getVisibleBounds` est inset vers le nord de `sheetCoverPx / mapHeight` (peek 104 px, full selon le snap). Helper `insetMapBoundsForBottomOverlay`.
+Le bandeau de recherche se situe au-dessus de la carte. Pour les requêtes de la carte, `insetMapBoundsForBottomOverlay` exclut la hauteur du tiroir (`sheetCoverPx`) puis réserve 18 points sur les quatre côtés de la zone restante. Les bornes brutes de la caméra restent inchangées.
 
 ---
 

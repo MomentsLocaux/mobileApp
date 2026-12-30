@@ -51,7 +51,7 @@ export const parseMemory = (value: unknown): TerritoryMemory | null => {
   if (row.kind != null && !['story', 'photo', 'review'].includes(String(row.kind))) return null;
   const kind = row.kind === 'story' || row.kind === 'review' ? row.kind : 'photo';
   const viewKey = kind === 'photo' ? asViewKey(row.view_key) : 'comment:' + postId;
-  if (kind !== 'photo' && !asText(row.body)) return null;
+  if (kind === 'story' && !asText(row.body)) return null;
   if (kind === 'review' && (!Number.isInteger(row.rating) || Number(row.rating) < 1 || Number(row.rating) > 5)) return null;
   const title = asText(row.title);
   const imageUrl = asText(row.image_url);

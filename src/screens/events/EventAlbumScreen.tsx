@@ -6,6 +6,9 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -14,6 +17,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Motion } from '@/constants/motion';
+import { useAndroidKeyboardOverlap } from '@/hooks/useAndroidKeyboardOverlap';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { screenHeaderStyles } from '@/components/ui/ScreenHeader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -127,6 +131,9 @@ export default function EventAlbumScreen() {
   const [activeAlbumPostId, setActiveAlbumPostId] = useState<string | null>(null);
   const [commentCountByPost, setCommentCountByPost] = useState<Record<string, number>>({});
   const listRef = useRef<FlatList<ListItem>>(null);
+  const reduceMotion = useReduceMotion();
+  const androidOverlap = useAndroidKeyboardOverlap();
+  const composerFocused = useRef(false);
   const reactionQueue = useRef<Promise<void>>(Promise.resolve());
   const reactionStateRef = useRef<Record<string, AlbumPostReactionState>>({});
   const focusedPostRef = useRef(false);
@@ -357,7 +364,21 @@ export default function EventAlbumScreen() {
     });
   }, [focusedPostId, items, loading]);
 
+  // The keyboard, mention suggestions and rating controls can all resize the
+  // available area after focus. Align the bottom of the card, including Publish.
+  const composerIndex = items.findIndex(item => item.kind === 'composer');
+  const revealComposer = useCallback(() => {
+    if (!composerFocused.current || composerIndex < 0 || activeTabRef.current !== 'comments') return;
+    listRef.current?.scrollToIndex({
+      index: composerIndex,
+      viewPosition: 1,
+      viewOffset: -spacing.sm,
+      animated: !reduceMotion,
+    });
+  }, [composerIndex, reduceMotion]);
+
   const handleTabChange = useCallback((nextTab: EventAlbumTab) => {
+    if (nextTab !== 'comments') composerFocused.current = false;
     activeTabRef.current = nextTab;
     setTab(nextTab);
     requestAnimationFrame(() => {
@@ -530,7 +551,6 @@ export default function EventAlbumScreen() {
     // A mention or a home card can open the album without a detail screen underneath.
     router.replace(`/events/${id}` as never);
   };
-  const reduceMotion = useReduceMotion();
   const scrollY = useSharedValue(0);
   const headerHeight = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -608,7 +628,7 @@ export default function EventAlbumScreen() {
     );
   }
 
-  const renderItem = ({ item, index }: { item: ListItem; index: number }) => {
+  const renderItem = ({ item }: { item: ListItem; index: number }) => {
     if (item.kind === 'tabs') {
       return <EventAlbumTabBar value={tab} onChange={handleTabChange} />;
     }
@@ -678,15 +698,12 @@ export default function EventAlbumScreen() {
           rating={discussionRating}
           onChangeRating={setDiscussionRating}
           onFocus={() => {
-            requestAnimationFrame(() => {
-              listRef.current?.scrollToIndex({
-                index,
-                viewPosition: 0,
-                viewOffset: 72,
-                animated: true,
-              });
-            });
+            composerFocused.current = true;
+            // A newly opening keyboard will resize the list and trigger onLayout.
+            if (Keyboard.isVisible()) revealComposer();
           }}
+          onBlur={() => { composerFocused.current = false; }}
+          onLayout={() => { if (composerFocused.current) requestAnimationFrame(revealComposer); }}
         />
       );
     }
@@ -796,6 +813,7 @@ export default function EventAlbumScreen() {
             animated: false,
           });
         }}
+        onLayout={revealComposer}
         stickyHeaderIndices={[1]}
         style={styles.list}
         ListHeaderComponent={
@@ -826,7 +844,15 @@ export default function EventAlbumScreen() {
 
   return (
     <>
-      {renderAlbum(list)}
+      {renderAlbum(
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          enabled={tab === 'comments'}
+          style={[styles.listHost, tab === 'comments' && { paddingBottom: androidOverlap ?? 0 }]}
+        >
+          {list}
+        </KeyboardAvoidingView>,
+      )}
       {profile?.id ? (
         <EventPhotoContributionModal
           visible={contributionOpen}
@@ -902,7 +928,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
   },
+  listHost: { flex: 1 },
   list: {
+    flex: 1,
     backgroundColor: colors.brand.surface,
   },
   listContent: {

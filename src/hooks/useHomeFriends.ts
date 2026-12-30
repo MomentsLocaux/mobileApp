@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase/client';
@@ -9,11 +9,10 @@ const empty = parseFriendActivity(null);
 
 export function useHomeFriends(userId: string | undefined, events: string[], authors: string[]) {
   const [snapshot, setSnapshot] = useState<{ key: string; data: FriendActivity }>();
-  const [revision, setRevision] = useState(0);
+  const refresh = useRef<() => void>(() => {});
   const key = features.socialPeers && userId && (events.length || authors.length)
-    ? JSON.stringify([userId, [...new Set(events)].slice(0, 144).sort(), [...new Set(authors)].slice(0, 12).sort(), revision]) : '';
+    ? JSON.stringify([userId, [...new Set(events)].slice(0, 144).sort(), [...new Set(authors)].slice(0, 12).sort()]) : '';
   useFocusEffect(useCallback(() => {
-    setSnapshot(undefined);
     if (!key) return;
     const [viewer, p_events, p_authors] = JSON.parse(key);
     let active = true;
@@ -29,12 +28,13 @@ export function useHomeFriends(userId: string | undefined, events: string[], aut
         if (active && current === request) setSnapshot(undefined);
       }
     }
+    refresh.current = () => void load();
     const timer = setTimeout(() => void load(), 200);
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') void load();
       else { request++; setSnapshot(undefined); }
     });
-    return () => { active = false; clearTimeout(timer); listener.remove(); };
+    return () => { active = false; refresh.current = () => {}; clearTimeout(timer); listener.remove(); };
   }, [key]));
-  return { activity: key && key === snapshot?.key ? snapshot.data : empty, refresh: () => setRevision(n => n + 1) };
+  return { activity: key && key === snapshot?.key ? snapshot.data : empty, refresh: () => refresh.current() };
 }

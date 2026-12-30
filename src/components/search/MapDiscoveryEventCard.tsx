@@ -1,3 +1,4 @@
+import { useMomentPress } from './useMomentPress';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import type { EventWithCreator } from '@/types/database';
@@ -17,9 +18,7 @@ import {
   getEventSocialProofLabel, isMeaningfulPriceLabel,
 } from '@/utils/event-card-display';
 import { getEventCardDateStamp } from '@/utils/event-card-meta';
-import { prefetchEventMedia } from '@/utils/prefetch-event-media';
 import { useAuth } from '@/hooks';
-import { usePressUnlessMoved } from '@/hooks/usePressUnlessMoved';
 
 export type MapDiscoveryEventCardProps = {
   event: EventWithCreator;
@@ -135,23 +134,15 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
     <Text style={styles.stampDate} maxFontSizeMultiplier={1.3}>{stamp.primary}</Text>
     {stamp.secondary ? <Text style={[styles.stampTime, spotlight && stamp.kind === 'time' && styles.spotlightTime]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{stamp.secondary}</Text> : null}
   </View>;
-  const openPress = usePressUnlessMoved(() => onOpen(event));
-  const open = openPress.onPress;
-  const markPressStart = openPress.onPressIn;
-  const markPressMove = openPress.onTouchMove;
+  const { handlers, outline, hide } = useMomentPress(event, onOpen, feed ? (framed ? 14 : 16) : 0, categoryColor, onHighlight);
   const kicker = [label, location].filter(Boolean).join(' · ');
   if (feed) {
     return (
       <View testID={`map-event-feed-${event.id}`} style={[styles.listing, carousel && styles.listingCarousel, framed && styles.listingFramed]}>
         <View style={[styles.listingMedia, framed && styles.listingMediaFramed, { backgroundColor: `${categoryColor}18` }]}>
           <Pressable
-            onPress={open}
-            onPressIn={(press) => {
-              markPressStart(press);
-              prefetchEventMedia(event, { priority: 'visible' });
-            }}
-            onTouchMove={markPressMove}
-            onLongPress={onHighlight ? () => onHighlight(event) : undefined}
+            {...handlers}
+            accessibilityHint={hide ? 'Appui long pour masquer ce moment.' : undefined}
             accessibilityRole="button"
             accessibilityLabel={`Voir ${event.title}`}
             style={styles.mediaFill}
@@ -161,6 +152,7 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
             ) : <CategoryIcon size={36} color={categoryColor} />}
           </Pressable>
           <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { borderWidth: active ? 2.5 : 1.5, borderColor: categoryColor, borderRadius: framed ? 14 : 16 }]} />
+          {outline}
           {framed ? (
             <View pointerEvents="box-none" style={styles.framedActions}>
               <EventHeartButton
@@ -196,7 +188,7 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
           )}
           {badge && !framed ? <View style={styles.listingBadge} pointerEvents="none"><Text style={styles.listingBadgeText} numberOfLines={1}>{badge}</Text></View> : null}
         </View>
-        <Pressable onPress={open} onPressIn={(press) => { markPressStart(press); prefetchEventMedia(event, { priority: 'visible' }); }} onTouchMove={markPressMove} accessibilityRole="button" accessibilityLabel={`Détails : ${event.title}`} accessibilityHint={stamp.label} style={[styles.listingCopy, framed && styles.listingCopyFramed]}>
+        <Pressable {...handlers} onLongPress={hide && !framed ? handlers.onLongPress : undefined} accessibilityRole="button" accessibilityLabel={`Détails : ${event.title}`} accessibilityHint={stamp.label} style={[styles.listingCopy, framed && styles.listingCopyFramed]}>
           <View style={styles.listingTop}>
             <Text style={styles.listingKicker} numberOfLines={1} maxFontSizeMultiplier={1.3}>{kicker}</Text>
             {(likers.length > 0 || extraLikes > 0) ? (
@@ -229,13 +221,8 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
   const media = (
     <View style={[spotlight ? styles.spotlightMedia : [styles.rowMedia, { width: rowSize, height: rowSize }], { backgroundColor: `${categoryColor}18` }]}>
       <Pressable
-        onPress={open}
-        onPressIn={(press) => {
-          markPressStart(press);
-          prefetchEventMedia(event, { priority: 'visible' });
-        }}
-        onTouchMove={markPressMove}
-        onLongPress={onHighlight ? () => onHighlight(event) : undefined}
+        {...handlers}
+        accessibilityHint={hide ? 'Appui long pour masquer ce moment.' : undefined}
         accessibilityRole="button"
         accessibilityLabel={`Voir ${event.title}`}
         style={styles.mediaFill}
@@ -249,6 +236,7 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
         ) : null}
       </Pressable>
       <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { borderWidth: 1.5, borderColor: categoryColor }]} />
+      {outline}
       <EventHeartButton
         appearance="overlay"
         active={liked}
@@ -264,7 +252,7 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
       {media}
       <View testID="event-card-body" style={[styles.body, spotlight ? styles.spotlightBody : { height: rowSize }]}>
         <View style={styles.heading}>
-          <Pressable onPress={open} onPressIn={(press) => { markPressStart(press); prefetchEventMedia(event, { priority: 'visible' }); }} onTouchMove={markPressMove} accessibilityRole="button" accessibilityLabel={`Détails : ${event.title}`} accessibilityHint={stamp.label} style={styles.titleTarget}>
+          <Pressable {...handlers} onLongPress={hide && !framed ? handlers.onLongPress : undefined} accessibilityRole="button" accessibilityLabel={`Détails : ${event.title}`} accessibilityHint={stamp.label} style={styles.titleTarget}>
             <Text style={styles.location} numberOfLines={1} maxFontSizeMultiplier={1.3}>{location}</Text>
             <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.3}>{event.title}</Text>
           </Pressable>

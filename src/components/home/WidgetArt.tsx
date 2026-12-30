@@ -6,6 +6,7 @@ import type { Widget } from '@/utils/home-preferences';
 
 // The illustrations are pre-blurred so scrolling never needs a live blur layer.
 const artwork: Record<Widget, ImageSourcePropType> = {
+  publications: require('../../../assets/images/home/widgets/publications.png'),
   intro: require('../../../assets/images/home/widgets/intro.png'),
   pulse: require('../../../assets/images/home/widgets/pulse.png'),
   memories: require('../../../assets/images/home/widgets/memories.png'),
@@ -17,11 +18,9 @@ const artwork: Record<Widget, ImageSourcePropType> = {
   lumia: require('../../../assets/images/home/widgets/lumia.png'),
   today: require('../../../assets/images/home/widgets/today.png'),
   free: require('../../../assets/images/home/widgets/free.png'),
-  recent: require('../../../assets/images/home/widgets/recent.png'),
   weather: require('../../../assets/images/home/widgets/weather.png'),
   next: require('../../../assets/images/home/widgets/next.png'),
   nearby: require('../../../assets/images/home/widgets/nearby.png'),
-  since: require('../../../assets/images/home/widgets/since.png'),
   activity: require('../../../assets/images/home/widgets/activity.png'),
   friends: require('../../../assets/images/home/widgets/friends.png'),
   gem: require('../../../assets/images/home/widgets/gem.png'),

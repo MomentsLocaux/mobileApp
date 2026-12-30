@@ -1,3 +1,7 @@
+import { usePublicationDates } from '@/hooks/map/usePublicationDates';
+import { visibleEvents } from '@/utils/hidden-events';
+import { useHiddenEvents } from '@/store/hiddenEventsStore';
+import { HideMomentProvider } from '@/components/search/HideMoment';
 import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
 import { useLumiaTourStore } from '@/store/lumiaTourStore';
 import { DiscoveryList } from '@/components/search/DiscoveryList';
@@ -46,11 +50,12 @@ import {
   useMapLocationBootstrap,
   useMapFilterActions,
 } from '@/hooks/map';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { HomeReturnContext } from '@/components/navigation/useHomeReturnFade';
+import { useNavigation, useRouter, useLocalSearchParams } from 'expo-router';
 import { History, Layers, List, Map as MapIcon, Navigation, SlidersHorizontal } from 'lucide-react-native';
 import { BackIcon } from '@/components/ui/ActionIcons';
 import Mapbox from '@rnmapbox/maps';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MapWrapper,
@@ -147,6 +152,8 @@ const MAP_BOOTSTRAP_REVEAL_MAX_MS = 1800;
 
 export default function MapScreen() {
   const router = useRouter();
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const returnHome = React.useContext(HomeReturnContext);
   const { focus: focusParam, criteria } = useLocalSearchParams<{ focus?: string | string[]; criteria?: string }>();
   const focus = normalizeMapFocusParam(focusParam);
   const isMapFocused = useIsFocused();
@@ -176,7 +183,9 @@ export default function MapScreen() {
   const bottomSheetIndex = useMapResultsUIStore((s) => s.bottomSheetIndex);
   const setBottomSheetIndex = useMapResultsUIStore((s) => s.setBottomSheetIndex);
   const sheetStatus = useMapResultsUIStore((s) => s.sheetStatus);
-  const sheetEvents = useMapResultsUIStore((s) => s.sheetEvents);
+  const { ids: hiddenIds, user: hideOwner } = useHiddenEvents();
+  const allSheetEvents = useMapResultsUIStore((s) => s.sheetEvents);
+  const sheetEvents = useMemo(() => visibleEvents(allSheetEvents, hiddenIds), [allSheetEvents, hiddenIds]);
   const visibleEventCount = useMapResultsUIStore((s) => s.visibleEventCount);
   const activeEventId = useMapResultsUIStore((s) => s.activeEventId);
   const viewportFetchError = useMapResultsUIStore((s) => s.viewportFetchError);
@@ -558,7 +567,7 @@ export default function MapScreen() {
   const favoritesSet = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
   const likesSet = useMemo(() => new Set(likedEventIds), [likedEventIds]);
 
-  const { handleToggleHeart, guestGate, closeGuestGate } = useMapSocialActions({
+  const { handleToggleHeart, guestGate, closeGuestGate, requireHideAccount } = useMapSocialActions({
     profileId: profile?.id,
     likesSet,
     favoritesSet,
@@ -847,6 +856,15 @@ export default function MapScreen() {
   }, [finishUnitCardExit, reduceMotion, unitCardEvent, unitCardModeProgress, unitCardTravel, unitCycleGeneration]);
 
   dismissUnitCardRef.current = beginUnitCardDismissal;
+  useEffect(() => {
+    if (unitCardEvent && hiddenIds.has(unitCardEvent.id)) {
+      beginUnitCardDismissal(true);
+    } else if (activeEventId && hiddenIds.has(activeEventId)) {
+      const ui = useMapResultsUIStore.getState();
+      if (ui.sheetStatus !== 'singleEvent') ui.closeSheet();
+      else if (!ui.restoreViewportFromFrozen()) ui.displayViewportResults([]);
+    }
+  }, [unitCardEvent, activeEventId, hiddenIds, beginUnitCardDismissal]);
 
   const unitCardNeighbors = useMemo(() => {
     if (!unitCardEvent) return { left: null, right: null };
@@ -1354,11 +1372,12 @@ export default function MapScreen() {
 
   // Sort at paint time so the sheet list follows SortControl even if the
   // viewport reapply path does not republish (frozen sheet / missing RPC cache).
+  const datedEvents = usePublicationDates(sheetEvents, sortBy === 'created' && isMapFocused);
   const displaySheetEvents = useMemo(
-    () => sortEvents(sheetEvents, sortBy, sortCenter, sortOrder),
-    [sheetEvents, sortBy, sortCenter, sortOrder]
+    () => sortEvents(datedEvents, sortBy, sortCenter, sortOrder),
+    [datedEvents, sortBy, sortCenter, sortOrder]
   );
-  const displayPeekCount = visibleEventCount;
+  const displayPeekCount = Math.max(0, visibleEventCount - (allSheetEvents.length - sheetEvents.length));
   const openUnitEventDetails = useCallback(() => {
     if (!unitCardEvent) return;
     useMapDetailTransitionStore.getState().prepare({
@@ -1407,13 +1426,14 @@ export default function MapScreen() {
 
   return (
     <GestureHandlerRootView style={styles.container}>
+      <HideMomentProvider user={hideOwner} guest={requireHideAccount}>
       <AppBackground />
       <View style={styles.screenRoot}>
         <View style={[styles.searchSlot, { paddingTop: insets.top + spacing.xs }]}>
           <View style={styles.searchHeaderRow}>
             <FloatingPressable
               style={styles.mapBackButton}
-              onPress={() => router.navigate('/(tabs)' as any)}
+              onPress={() => returnHome(navigation)}
               accessibilityRole="button"
               accessibilityLabel="Revenir à l’accueil"
               accessibilityHint="Affiche l’écran d’accueil"
@@ -1527,6 +1547,7 @@ export default function MapScreen() {
           <View style={styles.mapLayer}>
             <MapWrapper
               ref={mapRef}
+              hiddenEventIds={hiddenIds}
               initialRegion={mapCenter}
               userLocation={userLocation}
               onFeaturePress={handleFeaturePress}
@@ -1821,6 +1842,7 @@ export default function MapScreen() {
           router.push('/auth/login' as any);
         }}
       />
+      </HideMomentProvider>
     </GestureHandlerRootView>
   );
 }

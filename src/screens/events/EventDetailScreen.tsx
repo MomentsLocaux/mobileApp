@@ -1,3 +1,4 @@
+import { markDiscoveryView } from '@/store/discoveryViews';
 import { offerAgenda, rememberAgendaIntent } from '@/services/agenda-intent';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -12,6 +13,8 @@ import {
   Linking,
   Pressable,
   PixelRatio,
+  Platform,
+  Animated as NativeAnimated,
   StatusBar,
   useWindowDimensions,
   AppState,
@@ -20,7 +23,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, Edit, Trash2 } from 'lucide-react-native';
 import {
@@ -72,7 +75,10 @@ import { haptics } from '@/utils/haptics';
 import { EventsService } from '../../services/events.service';
 import { useAuth } from '../../hooks';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
-import { getCategoryLabel } from '../../constants/categories';
+import { getCategoryColor, getCategoryLabel } from '../../constants/categories';
+import { pickCategoryMetaSlug } from '@/constants/category-visuals';
+import { HideMomentProvider } from '@/components/search/HideMoment';
+import { useMomentPress } from '@/components/search/useMomentPress';
 import { formatResolvedEventTagLabel, getEventPriceLabel, getVisibleEventTags, imageIdentity, inscriptionPracticalRow, isMeaningfulPriceLabel } from '../../utils/event-card-display';
 import type { EventMediaSubmission, EventWithCreator } from '../../types/database';
 import { useComments } from '@/hooks/useComments';
@@ -126,6 +132,25 @@ import {
 
 const DESCRIPTION_PREVIEW_LINES = 5;
 MapboxGL.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN || '');
+
+function EventPhotoTarget({ event, height, open, color, screenOutline }: {
+  event: EventWithCreator;
+  height: number;
+  open: () => void;
+  color: string;
+  screenOutline: NativeAnimated.Value;
+}) {
+  const { handlers } = useMomentPress(event, open, 0, color, undefined, screenOutline);
+  return (
+    <Pressable
+      {...handlers}
+      style={{ height }}
+      accessibilityRole="imagebutton"
+      accessibilityLabel="Voir les photos de l’événement"
+      accessibilityHint="Appui long pour masquer ce moment."
+    />
+  );
+}
 
 const normalizeImageUrl = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
@@ -288,6 +313,8 @@ export default function EventDetailScreen() {
   const { isLiked } = useLikesStore();
   useTaxonomy();
   const tagsMap = useTaxonomyStore((s) => s.tagsMap);
+  const categories = useTaxonomyStore((s) => s.categoriesMap);
+  const screenOutline = useRef(new NativeAnimated.Value(0)).current;
 
   const transitionContext = useMapDetailTransitionStore((state) => state.context);
   const isDismissableSheetOrigin = origin === 'home-list' || origin === 'notification';
@@ -323,6 +350,7 @@ export default function EventDetailScreen() {
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismissCommitted = useSharedValue(0);
   const seededIdRef = useRef(id);
+  const navigation = useNavigation();
   const galleryRef = useRef<PlaceMediaGalleryHandle>(null);
   const scrollY = useSharedValue(0);
   const scrollOffsetRef = useRef(0);
@@ -568,6 +596,7 @@ export default function EventDetailScreen() {
   useEffect(() => {
     if (!id || authLoading) return;
     void trackEventView(id);
+    markDiscoveryView(id, 'detail');
   }, [id, authLoading, trackEventView]);
 
   useEffect(() => {
@@ -1435,6 +1464,14 @@ export default function EventDetailScreen() {
     );
   }
 
+  const category = event.category && categories[event.category]
+    ? event.category
+    : pickCategoryMetaSlug(event.category_meta) || event.category || '';
+  const outlineColor = getCategoryColor(category);
+  const cornerRadius = Platform.OS === 'ios' && insets.bottom > 0
+    ? Math.max(insets.top, insets.left, insets.right, insets.bottom)
+    : 0;
+
   return (
     <>
       <Animated.View style={[styles.dismissableScreen, screenStyle]}>
@@ -1484,12 +1521,21 @@ export default function EventDetailScreen() {
                 setAddPhotoGone((current) => (current === addGone ? current : addGone));
               }}
             >
-        <Pressable
-          onPress={() => galleryRef.current?.openHero()}
-          style={{ height: photoPeek }}
-          accessibilityRole="imagebutton"
-          accessibilityLabel="Voir les photos de l’événement"
-        />
+        <HideMomentProvider
+          user={session?.user.id}
+          guest={() => openGuestGate('Masquer un moment')}
+          onHidden={() => {
+            if (mountedRef.current && navigation.isFocused()) handleBack();
+          }}
+        >
+          <EventPhotoTarget
+            event={event}
+            height={photoPeek}
+            open={() => galleryRef.current?.openHero()}
+            color={outlineColor}
+            screenOutline={screenOutline}
+          />
+        </HideMomentProvider>
         <View style={styles.drawer}>
           <View style={styles.drawerHandle} />
           <View style={styles.content}>
@@ -1942,6 +1988,17 @@ export default function EventDetailScreen() {
             </Animated.View>
           </View>
           </View>
+          <NativeAnimated.View
+            pointerEvents="none"
+            accessible={false}
+            style={[styles.screenOutline, {
+              opacity: screenOutline,
+              borderColor: outlineColor,
+              borderRadius: cornerRadius,
+            }]}
+          >
+            <View style={[styles.outlineContrast, { borderRadius: Math.max(0, cornerRadius - 4) }]} />
+          </NativeAnimated.View>
         </Animated.View>
 
       <NavigationOptionsSheet
@@ -2024,6 +2081,18 @@ export default function EventDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  screenOutline: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 22,
+    borderWidth: 4,
+    borderCurve: 'continuous',
+  },
+  outlineContrast: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.brand.surface,
+    borderCurve: 'continuous',
+  },
   dismissableScreen: {
     flex: 1,
     overflow: 'hidden',

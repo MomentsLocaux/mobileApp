@@ -116,7 +116,7 @@ export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: B
       title: 'Choisis tes widgets',
       target: 'headerProfile',
       href: '/(tabs)',
-      body: 'Dans Profil → Réglages, choisis Mon territoire ou Mon quotidien. Maintiens un widget pour le déplacer.',
+      body: 'Dans « Quoi de neuf ? », les photos cerclées de couleur restent à découvrir. Maintiens le titre pour déplacer ou retirer le widget.',
     });
   if (!isProfessionnel)
     steps.push({

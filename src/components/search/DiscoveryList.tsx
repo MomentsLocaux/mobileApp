@@ -35,7 +35,7 @@ export function DiscoveryList({
     <View style={styles.root}>
       <View style={styles.row}>
         <Text style={styles.title} accessibilityLiveRegion="polite">
-          {loading ? 'Recherche…' : events.length + (events.length === 1 ? ' sortie affichée' : ' sorties affichées')}
+          {loading && !events.length ? 'Recherche…' : events.length + (events.length === 1 ? ' sortie affichée' : ' sorties affichées')}
         </Text>
         {sort}
       </View>
