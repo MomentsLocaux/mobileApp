@@ -1,7 +1,5 @@
-// Both scenes must switch immediately. A shift also fades the outgoing screen,
-// which can expose the navigator background as the native map detaches.
-export function tabTransition(route: string, reduceMotion: boolean) {
-  if (reduceMotion || route === 'index' || route === 'map') {
+export function tabTransition(reduceMotion: boolean) {
+  if (reduceMotion) {
     return { animation: 'none' } as const;
   }
   return {

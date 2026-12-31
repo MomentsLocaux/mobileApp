@@ -48,7 +48,6 @@ export function MapAwareTabBar({
   const reduceMotion = useReduceMotion();
   const routeName = props.state.routes[props.state.index]?.name;
   const isMapActive = routeName === 'map';
-  const pinToScreenBottom = isMapActive || routeName === 'settings';
   const [interactive, setInteractive] = useState(!isMapActive);
 
   useEffect(() => {
@@ -96,11 +95,7 @@ export function MapAwareTabBar({
       pointerEvents={interactive ? 'auto' : 'none'}
       accessibilityElementsHidden={!interactive}
       importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
-      style={[
-        pinToScreenBottom ? styles.overlay : null,
-        pinToScreenBottom ? { height: containerHeight } : null,
-        animatedStyle,
-      ]}
+      style={[styles.overlay, { height: containerHeight }, animatedStyle]}
     >
       <BottomTabBar {...props} />
     </Animated.View>

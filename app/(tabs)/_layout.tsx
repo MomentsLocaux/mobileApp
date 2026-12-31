@@ -276,11 +276,16 @@ export default function TabsLayout() {
         )}
         screenOptions={({ route }) => ({
           headerShown: false,
-          ...tabTransition(route.name, reduceMotion),
+          ...tabTransition(reduceMotion),
           tabBarActiveTintColor: accent.accent,
           tabBarInactiveTintColor: colors.brand.textSecondary,
           tabBarShowLabel: false,
-          sceneStyle: { backgroundColor: 'transparent' },
+          // Reserve the bar inside each scene, independently of the active tab.
+          // Map and settings already handle their own bottom clearance.
+          sceneStyle: {
+            backgroundColor: 'transparent',
+            paddingBottom: route.name === 'map' || route.name === 'settings' ? 0 : tabBarHeight,
+          },
           tabBarStyle: tabBarStyleBase,
           tabBarItemStyle: {
             flex: 1,
@@ -326,7 +331,6 @@ export default function TabsLayout() {
               ),
             tabBarStyle: {
               ...tabBarStyleBase,
-              position: 'absolute',
               borderTopWidth: 0,
               borderTopColor: 'transparent',
               elevation: 0,
@@ -402,16 +406,7 @@ export default function TabsLayout() {
         {/* Routes masquées du tab bar mais toujours accessibles */}
         <Tabs.Screen name="community" options={{ href: null }} />
         <Tabs.Screen name="notifications" options={{ href: null }} />
-        <Tabs.Screen
-          name="settings"
-          options={{
-            href: null,
-            tabBarStyle: {
-              ...tabBarStyleBase,
-              position: 'absolute',
-            },
-          }}
-        />
+        <Tabs.Screen name="settings" options={{ href: null }} />
       </Tabs>
 
       {drawerOpen ? (
