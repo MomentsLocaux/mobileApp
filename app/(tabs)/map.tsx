@@ -50,7 +50,6 @@ import {
   useMapLocationBootstrap,
   useMapFilterActions,
 } from '@/hooks/map';
-import { HomeReturnContext } from '@/components/navigation/useHomeReturnFade';
 import { useNavigation, useRouter, useLocalSearchParams } from 'expo-router';
 import { History, Layers, List, Map as MapIcon, Navigation, SlidersHorizontal } from 'lucide-react-native';
 import { BackIcon } from '@/components/ui/ActionIcons';
@@ -153,7 +152,6 @@ const MAP_BOOTSTRAP_REVEAL_MAX_MS = 1800;
 export default function MapScreen() {
   const router = useRouter();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const returnHome = React.useContext(HomeReturnContext);
   const { focus: focusParam, criteria } = useLocalSearchParams<{ focus?: string | string[]; criteria?: string }>();
   const focus = normalizeMapFocusParam(focusParam);
   const isMapFocused = useIsFocused();
@@ -1433,7 +1431,7 @@ export default function MapScreen() {
           <View style={styles.searchHeaderRow}>
             <FloatingPressable
               style={styles.mapBackButton}
-              onPress={() => returnHome(navigation)}
+              onPress={() => navigation.navigate('index')}
               accessibilityRole="button"
               accessibilityLabel="Revenir à l’accueil"
               accessibilityHint="Affiche l’écran d’accueil"

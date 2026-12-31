@@ -26,7 +26,7 @@ import {
 } from '@/utils/contribution-fab';
 import { useCreateEventStore } from '@/hooks/useCreateEventStore';
 import { PremiumAvatarFrame } from '@/components/premium/PremiumAvatarFrame';
-import { HomeReturnContext, useHomeReturnFade } from '@/components/navigation/useHomeReturnFade';
+import { tabTransition } from '@/components/navigation/tabTransition';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useAuth } from '../../src/hooks';
 import { signOutModeForChoice } from '@/constants/sign-out-choice';
@@ -53,7 +53,6 @@ import {
 
 export default function TabsLayout() {
   const reduceMotion = useReduceMotion(true);
-  const homeFade = useHomeReturnFade(reduceMotion);
   const { isLoading, isAuthenticated, profile, user, session, signOut, fullSignOut } = useAuth();
   const authUserId = profile?.id || user?.id || session?.user?.id || null;
   const { accent, showModeSwitch, activeMode, setActiveMode, savingMode, accountKind } =
@@ -270,16 +269,14 @@ export default function TabsLayout() {
 
   return (
     <MapTabBarMotionProvider>
-      <HomeReturnContext.Provider value={homeFade.returnHome}>
       <Tabs
         initialRouteName="index"
         tabBar={(props) => (
           <MapAwareTabBar {...props} containerHeight={tabBarHeight} />
         )}
-        screenOptions={{
+        screenOptions={({ route }) => ({
           headerShown: false,
-          animation: reduceMotion ? 'none' : 'shift',
-          transitionSpec: reduceMotion ? undefined : { animation: 'timing', config: { duration: 180 } },
+          ...tabTransition(route.name, reduceMotion),
           tabBarActiveTintColor: accent.accent,
           tabBarInactiveTintColor: colors.brand.textSecondary,
           tabBarShowLabel: false,
@@ -288,19 +285,10 @@ export default function TabsLayout() {
           tabBarItemStyle: {
             flex: 1,
           },
-        }}
+        })}
       >
         <Tabs.Screen
           name="index"
-          listeners={({ navigation }) => ({
-            tabPress: (event) => {
-              const state = navigation.getState();
-              if (reduceMotion || state.routes[state.index]?.name !== 'map' || event.defaultPrevented) return;
-              event.preventDefault();
-              homeFade.returnHome(navigation);
-            },
-            transitionEnd: homeFade.reveal,
-          })}
           options={{
             title: 'Accueil',
             tabBarIcon: ({ focused, size }) => renderTabIconSlot(focused, <BrandIcon name="home" size={size} active={focused} color={colors.brand.ink} />, 'home'),
@@ -425,7 +413,6 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
-      </HomeReturnContext.Provider>
 
       {drawerOpen ? (
         <Animated.View style={[styles.backdrop, backdropStyle]}>
@@ -698,7 +685,6 @@ export default function TabsLayout() {
         onDismiss={dismissLumiaTour}
         onStepChange={handleLumiaTourStep}
       />
-      {!reduceMotion && homeFade.overlay}
     </MapTabBarMotionProvider>
   );
 }
