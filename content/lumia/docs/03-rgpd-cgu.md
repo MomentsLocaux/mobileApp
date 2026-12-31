@@ -58,7 +58,7 @@ La version gratuite de l’application peut afficher des cartes servies par Goog
 
 ## Géolocalisation
 
-Utilisée pour afficher les moments proches et certains check-ins (si flag activé). Dépend des autorisations système (Paramètres → Autorisations). Le partage social de la position se règle dans [Visibilité de ma position](/settings/privacy/location) (personne / abonnés / tout le monde). Les alertes de proximité restent un réglage Notifications séparé.
+Utilisée pour afficher les moments proches et certains check-ins (si flag activé). Dépend des autorisations système (Paramètres → Autorisations). Le partage social du point de domicile enregistré se règle dans [Visibilité de ma position](/settings/privacy/location) (personne / amis en suivi réciproque / abonnés / tout le monde). Ce n’est pas un suivi en direct, et la carte n’affiche pas les membres. Les alertes de proximité restent un réglage Notifications séparé.
 
 ## Modération
 

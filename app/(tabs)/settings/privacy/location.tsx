@@ -15,7 +15,12 @@ const OPTIONS: { value: LocationVisibility; label: string; description: string }
   {
     value: 'nobody',
     label: 'Personne',
-    description: 'Votre position n’est visible par aucun autre membre.',
+    description: 'Votre position enregistrée n’est visible par aucun autre membre.',
+  },
+  {
+    value: 'friends',
+    label: 'Mes amis (suivi réciproque)',
+    description: 'Seuls les membres que vous suivez et qui vous suivent en retour peuvent la consulter.',
   },
   {
     value: 'followers',
@@ -74,7 +79,7 @@ export default function LocationVisibilityScreen() {
       <SettingsSectionCard
         title="Qui peut voir ma position"
         icon={LocationIcon}
-        description="Cela concerne uniquement le partage social de votre position. Les alertes d’événements près de chez vous restent un réglage séparé, dans Notifications et préférences."
+        description="Cela concerne uniquement le point de domicile enregistré, utilisé pour les alertes près de chez vous. Ce n’est pas un suivi en direct, et la carte n’affiche pas les membres. Les alertes d’événements restent un réglage séparé, dans Notifications et préférences."
       >
         <View style={styles.stack}>
           {OPTIONS.map((option, index) => (

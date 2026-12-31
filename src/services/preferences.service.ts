@@ -14,7 +14,15 @@ import {
 export type NotifyFrequency = 'daily' | 'weekly';
 
 /** Social visibility of home_location (SCRUM-74). Nearby alerts stay separate. */
-export type LocationVisibility = 'nobody' | 'followers' | 'public';
+export type LocationVisibility = 'nobody' | 'friends' | 'followers' | 'public';
+
+const LOCATION_VISIBILITY_VALUES: LocationVisibility[] = ['nobody', 'friends', 'followers', 'public'];
+
+export function normalizeLocationVisibility(value: unknown): LocationVisibility {
+  return LOCATION_VISIBILITY_VALUES.includes(value as LocationVisibility)
+    ? (value as LocationVisibility)
+    : 'nobody';
+}
 
 /** HH:MM:SS or HH:MM from Postgres `time`, or null when quiet hours off. */
 export type QuietTime = string | null;
@@ -97,10 +105,7 @@ const normalizePrefs = (row: Record<string, unknown>, userId: string): UserPrefe
   preferred_category_slugs: Array.isArray(row.preferred_category_slugs)
     ? (row.preferred_category_slugs as string[])
     : [],
-  location_visibility:
-    row.location_visibility === 'followers' || row.location_visibility === 'public'
-      ? row.location_visibility
-      : 'nobody',
+  location_visibility: normalizeLocationVisibility(row.location_visibility),
   max_push_per_day:
     typeof row.max_push_per_day === 'number' ? row.max_push_per_day : DEFAULT_PREFERENCES.max_push_per_day,
   push_personalization: parsePushPersonalization(row.push_personalization),
