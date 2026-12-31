@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Flag, Images, MessageCircle } from 'lucide-react-native';
 import { ShareIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
+import { mayShareEvent } from '@/utils/event-share-message';
 import { EventShareOverlay } from '@/components/events/EventShareSheet';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import ReportReasonModal from '@/components/moderation/ReportReasonModal';
@@ -231,6 +232,7 @@ export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged
   const pending = useRef(false);
   const dirty = useRef(false);
   const item = items[index];
+  const shareEvent = events[item.eventId];
   const photo = item.kind === 'photo';
   const last = items[items.length - 1];
   const nearEnd = index >= items.length - 3;
@@ -338,10 +340,10 @@ export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged
               onClose={() => setOverlay(null)}
             />
           )}
-          {overlay === 'share' && (
+          {overlay === 'share' && shareEvent && (
             <EventShareOverlay
               presentation="overlay"
-              event={{ id: item.eventId, title: item.eventTitle }}
+              event={shareEvent}
               onClose={() => setOverlay(null)}
             />
           )}
@@ -398,14 +400,16 @@ export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged
               : `${item.commentCount === 1 ? 'Réponse' : 'Réponses'} · ${item.commentCount}`}
           </Text>
         </Pressable>
-        <Pressable
-          style={styles.icon}
-          onPress={() => setOverlay('share')}
-          accessibilityRole="button"
-          accessibilityLabel="Partager l’événement"
-        >
-          <ShareIcon size={21} color={white} />
-        </Pressable>
+        {shareEvent && mayShareEvent(shareEvent) && (
+          <Pressable
+            style={styles.icon}
+            onPress={() => setOverlay('share')}
+            accessibilityRole="button"
+            accessibilityLabel="Partager l’événement"
+          >
+            <ShareIcon size={21} color={white} />
+          </Pressable>
+        )}
       </View>
     </StoryPager>
   );

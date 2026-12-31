@@ -76,7 +76,7 @@ test('a plain message stays text', () => {
 test('share eligibility rejects hidden, cancelled and malformed links', () => {
   const event = { id: eventId, title: 'Moment', visibility: 'public', status: 'published' };
   assert.equal(mayShareEvent(event), true);
-  for (const patch of [{ visibility: 'prive' }, { cancelled_at: 'today' }, { status: 'archived' }, { id: eventId+'?user=42' }]) {
+  for (const patch of [{ visibility: 'prive' }, { visibility: undefined }, { status: null }, { status: 'draft' }, { cancelled_at: 'today' }, { status: 'archived' }, { id: eventId+'?user=42' }]) {
     assert.equal(mayShareEvent({ ...event, ...patch }), false);
   }
 });

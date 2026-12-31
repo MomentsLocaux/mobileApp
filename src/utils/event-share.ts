@@ -37,13 +37,17 @@ export async function shareEventExternally(event: ShareableEvent): Promise<void>
     return;
   }
   AnalyticsService.track('event_share_opened');
-  const result = await Share.share({
-    message: getEventShareMessage(event.title, event.id),
-    title: event.title.trim() || 'Moments Locaux',
-  });
-  if (result.action === Share.sharedAction) {
-    const { markDiscoveryView } = await import('@/store/discoveryViews');
-    markDiscoveryView(event.id, 'share');
+  try {
+    const result = await Share.share({
+      message: getEventShareMessage(event.title, event.id),
+      title: event.title.trim() || 'Moments Locaux',
+    });
+    if (result.action === Share.sharedAction) {
+      const { markDiscoveryView } = await import('@/store/discoveryViews');
+      markDiscoveryView(event.id, 'share');
+    }
+  } catch {
+    Alert.alert('Partage impossible', 'Impossible d’ouvrir le partage pour le moment.');
   }
 }
 

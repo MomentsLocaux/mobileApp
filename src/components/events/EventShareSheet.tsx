@@ -22,6 +22,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/hooks';
 import { MessagingService, type DirectConversationPreview, type ShareRecipient } from '@/services/messaging.service';
 import { internalEventShareMessage, shareEventExternally, type ShareableEvent } from '@/utils/event-share';
+import { mayShareEvent } from '@/utils/event-share-message';
 import { registerEventShareOpener } from '@/utils/event-share-host';
 
 type Row = {
@@ -54,13 +55,13 @@ export function EventShareOverlay({
 }) {
   return (
     <EventShareSheet
-      event={event}
+      event={event && mayShareEvent(event) ? event : null}
       onClose={onClose}
       presentation={presentation}
       onShareExternally={(item) => {
         onClose();
         setTimeout(() => {
-          void shareEventExternally(item).catch(() => undefined);
+          void shareEventExternally(item);
         }, 280);
       }}
     />
@@ -166,7 +167,7 @@ function EventShareSheet({
       }));
 
   const send = async (row: Row) => {
-    if (!event || sendingId) return;
+    if (!signedIn || !event || !mayShareEvent(event) || sendingId) return;
     setSendingId(row.userId);
     setError(null);
     try {
@@ -190,7 +191,7 @@ function EventShareSheet({
         <Pressable style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]} onPress={() => undefined}>
           <View style={styles.header}>
             <View style={styles.titleBlock}>
-              <Text style={styles.title}>Envoyer dans Moments Locaux</Text>
+              <Text style={styles.title}>{signedIn ? 'Envoyer dans Moments Locaux' : 'Partager ce moment'}</Text>
               {event ? <Text style={styles.subtitle} numberOfLines={1}>{event.title}</Text> : null}
             </View>
             <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={8}>

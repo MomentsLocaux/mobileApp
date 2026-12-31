@@ -883,17 +883,8 @@ export default function EventDetailScreen() {
     setLikersSheetVisible(true);
   };
 
-  const handleShare = async () => {
-    if (isGuest) {
-      openGuestGate('Partager cet événement');
-      return;
-    }
-    if (!event) return;
-    try {
-      await sharePublishedEvent(event);
-    } catch (err) {
-      console.warn('share error', err);
-    }
+  const handleShare = () => {
+    if (event) void sharePublishedEvent(event);
   };
 
   const handleOpenEventReport = () => {
