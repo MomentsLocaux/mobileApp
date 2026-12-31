@@ -4,12 +4,23 @@ import {
   WEBSITE_FR_ORIGIN,
 } from '../constants/website';
 
-/** App deeplink handled by Expo Router (`app/events/[id].tsx`). */
+/** App deeplink handled by Expo Router (`app/events/[id]/index.tsx`). */
 export function getEventAppLink(eventId: string): string {
   return `moments-locaux://events/${eventId}`;
 }
 
-/** HTTPS page for calendar / web. Not a Universal Link until associated domains are live. */
+/** Expo Router receives the original URL on both cold and warm starts. */
+export function resolveSharedEventPath(path: string): string {
+  if (!path.startsWith(WEBSITE_CANONICAL_ORIGIN + '/')) return path;
+  const pathname = path.slice(WEBSITE_CANONICAL_ORIGIN.length).split(/[?#]/, 1)[0];
+  const match = /^\/(?:fr|en)\/events\/(.*)$/.exec(pathname);
+  if (!match) return path;
+  const id = match[1].replace(/\/$/, '');
+  // Only a public event ID belongs here. Never forward nested routes or query parameters.
+  return /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ? '/events/' + id : '/';
+}
+
+/** Public HTTPS link with a web fallback when the app is unavailable. */
 export function getEventShareUrl(eventId: string): string {
   return `${WEBSITE_FR_ORIGIN}/events/${eventId}`;
 }

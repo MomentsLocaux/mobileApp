@@ -67,6 +67,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.momentslocs.app',
+    associatedDomains: ['applinks:www.moments-locaux.com'],
     buildNumber: IOS_BUILD_NUMBER,
     usesAppleSignIn: true,
     entitlements: {
@@ -150,6 +151,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.momentslocs.app',
+    intentFilters: [{
+      action: 'VIEW',
+      autoVerify: true,
+      category: ['DEFAULT', 'BROWSABLE'],
+      data: ['/fr/events/', '/en/events/'].map(pathPrefix => ({
+        scheme: 'https', host: 'www.moments-locaux.com', pathPrefix,
+      })),
+    }],
     versionCode: ANDROID_VERSION_CODE,
     softwareKeyboardLayoutMode: 'resize',
     adaptiveIcon: {
