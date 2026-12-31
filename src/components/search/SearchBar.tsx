@@ -22,7 +22,6 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -135,7 +134,8 @@ export function SearchBar({
   const [searchCount, setSearchCount] = useState<number | null>(null);
   const [searchCountError, setSearchCountError] = useState<'timeout' | 'error' | false>(false);
   const [countLoading, setCountLoading] = useState(false);
-  const [overlayVisible, setOverlayVisible] = useState(standalone);
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
+  const overlayVisible = standalone || origin !== null;
   const [searchMode, setSearchMode] = useState<'events' | 'members'>('events');
   const [memberQuery, setMemberQuery] = useState('');
   const [memberCity, setMemberCity] = useState('');
@@ -281,9 +281,6 @@ export function SearchBar({
   );
 
   const progress = useSharedValue(standalone ? 1 : 0);
-  const contentProgress = useSharedValue(standalone ? 1 : 0);
-  const fromX = useSharedValue(0);
-  const fromY = useSharedValue(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -495,15 +492,30 @@ export function SearchBar({
       ? searchCount === 1 ? 'Voir l’événement' : `Voir les ${searchCount} événements`
       : 'Rechercher';
 
-  const markOpen = useCallback(() => {
-    if (motionPhase.current === 'opening') motionPhase.current = 'open';
+  const markOpen = useCallback((generation: number) => {
+    if (generation === motionGen.current && motionPhase.current === 'opening') motionPhase.current = 'open';
   }, []);
 
-  const hideOverlay = useCallback(() => {
+  const hideOverlay = useCallback((generation: number) => {
+    if (generation !== motionGen.current) return;
     motionPhase.current = 'idle';
-    setOverlayVisible(false);
+    setOrigin(null);
     onExpandedChangeRef.current?.(false);
   }, []);
+
+  // Launch one UI-thread transition after React has committed the measured overlay.
+  useEffect(() => {
+    if (!origin || motionPhase.current !== 'opening') return;
+    const generation = motionGen.current;
+    if (reduceMotion) {
+      progress.value = 1;
+      markOpen(generation);
+      return;
+    }
+    progress.value = withTiming(1, createEnterTiming(), finished => {
+      if (finished) runOnJS(markOpen)(generation);
+    });
+  }, [origin, reduceMotion, progress, markOpen]);
 
   const openExpanded = () => {
     if (!barRef.current) return;
@@ -514,32 +526,12 @@ export function SearchBar({
     const gen = ++motionGen.current;
     setDraftFilters(appliedFilters);
     setSearchCountError(false);
-    (barRef.current as any).measureInWindow((x: number, y: number) => {
+    barRef.current.measureInWindow((x, y) => {
       if (gen !== motionGen.current) return;
-      fromX.value = x;
-      fromY.value = y;
       cancelAnimation(progress);
-      cancelAnimation(contentProgress);
-      progress.value = 0;
-      contentProgress.value = 0;
-      setOverlayVisible(true);
+      if (reduceMotion) progress.value = 1;
+      setOrigin({ x, y });
       onExpandedChangeRef.current?.(true);
-      if (reduceMotion) {
-        progress.value = 1;
-        contentProgress.value = 1;
-        motionPhase.current = 'open';
-        return;
-      }
-      requestAnimationFrame(() => {
-        if (gen !== motionGen.current) return;
-        progress.value = withTiming(1, createEnterTiming(Motion.duration.slow), (finished) => {
-          if (finished) runOnJS(markOpen)();
-        });
-        contentProgress.value = withDelay(
-          Motion.stagger.content,
-          withTiming(1, createEnterTiming(Motion.duration.normal))
-        );
-      });
     });
   };
 
@@ -564,22 +556,16 @@ export function SearchBar({
     }
     if (motionPhase.current === 'idle' || motionPhase.current === 'closing') return;
     motionPhase.current = 'closing';
-    motionGen.current += 1;
+    const generation = ++motionGen.current;
     Keyboard.dismiss();
-    if (reduceMotion) {
-      cancelAnimation(progress);
-      cancelAnimation(contentProgress);
+    cancelAnimation(progress);
+    if (reduceMotion || !origin) {
       progress.value = 0;
-      contentProgress.value = 0;
-      hideOverlay();
+      hideOverlay(generation);
       return;
     }
-    cancelAnimation(progress);
-    cancelAnimation(contentProgress);
-    const exit = createExitTiming(Motion.duration.normal);
-    contentProgress.value = withTiming(0, exit);
-    progress.value = withTiming(0, exit, (finished) => {
-      if (finished) runOnJS(hideOverlay)();
+    progress.value = withTiming(0, createExitTiming(), finished => {
+      if (finished) runOnJS(hideOverlay)(generation);
     });
   };
 
@@ -691,76 +677,17 @@ export function SearchBar({
     opacity: 1 - progress.value,
   }));
 
-  const overlayStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.45, 1], [0, 1, 1], Extrapolate.CLAMP),
-  }));
-
-  const overlayBoundsStyle = useAnimatedStyle(() => ({
-    left: -fromX.value,
-    top: -fromY.value,
+  const overlayStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const overlayBounds = {
+    left: -(origin?.x ?? 0),
+    top: -(origin?.y ?? 0),
     width: screenWidth,
     height: screenHeight,
+  };
+  const containerStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * Motion.distance.listEnterY }],
   }));
-
-  const containerStyle = useAnimatedStyle(() => {
-    const p = progress.value;
-    return {
-      left: -fromX.value,
-      top: -fromY.value,
-      width: screenWidth,
-      height: screenHeight,
-      borderRadius: interpolate(p, [0, 1], [24, 0], Extrapolate.CLAMP),
-      opacity: interpolate(p, [0, 0.28, 1], [0, 1, 1], Extrapolate.CLAMP),
-      transform: [
-        { translateY: interpolate(p, [0, 1], [40, 0], Extrapolate.CLAMP) },
-      ],
-    };
-  });
-
-  const sectionStyle0 = useAnimatedStyle(() => {
-    const start = 0.08;
-    const opacity = interpolate(contentProgress.value, [start, 1], [0, 1], Extrapolate.CLAMP);
-    const translateY = interpolate(
-      contentProgress.value,
-      [start, 1],
-      [Motion.distance.contentEnterY, 0],
-      Extrapolate.CLAMP
-    );
-    return {
-      opacity,
-      transform: [{ translateY }],
-    };
-  });
-
-  const sectionStyle1 = useAnimatedStyle(() => {
-    const start = 0.18;
-    const opacity = interpolate(contentProgress.value, [start, 1], [0, 1], Extrapolate.CLAMP);
-    const translateY = interpolate(
-      contentProgress.value,
-      [start, 1],
-      [Motion.distance.contentEnterY, 0],
-      Extrapolate.CLAMP
-    );
-    return {
-      opacity,
-      transform: [{ translateY }],
-    };
-  });
-
-  const sectionStyle2 = useAnimatedStyle(() => {
-    const start = 0.28;
-    const opacity = interpolate(contentProgress.value, [start, 1], [0, 1], Extrapolate.CLAMP);
-    const translateY = interpolate(
-      contentProgress.value,
-      [start, 1],
-      [Motion.distance.contentEnterY, 0],
-      Extrapolate.CLAMP
-    );
-    return {
-      opacity,
-      transform: [{ translateY }],
-    };
-  });
 
   const isMembersSearch = enableCommunitySearch && searchMode === 'members';
   const collapsedLabel = isMembersSearch
@@ -790,16 +717,16 @@ export function SearchBar({
         <Animated.View pointerEvents="auto" style={styles.overlayRoot}>
           <Animated.View
             pointerEvents="none"
-            style={[styles.backdrop, overlayStyle, overlayBoundsStyle]}
+            style={[styles.backdrop, overlayStyle, overlayBounds]}
           />
-          <Animated.View style={[styles.backdropPressable, overlayBoundsStyle]}>
+          <Animated.View style={[styles.backdropPressable, overlayBounds]}>
             <Pressable
               accessible={false}
               onPress={closeExpanded}
               style={StyleSheet.absoluteFill}
             />
           </Animated.View>
-          <Animated.View style={[styles.expandedContainer, containerStyle]} pointerEvents="box-none">
+          <Animated.View style={[styles.expandedContainer, overlayBounds, containerStyle]} pointerEvents="box-none">
             <View style={[styles.expandedHeader, { paddingTop: insets.top + spacing.xs }]}>
               <View>
                 <Text style={styles.expandedTitle}>
@@ -889,7 +816,7 @@ export function SearchBar({
                 </View>
               ) : (
                 <>
-                  <Animated.View style={sectionStyle0}>
+                  <View>
                     <SectionCard
                       title="Où"
                       summary={sectionSummary.whereLabel}
@@ -1088,9 +1015,9 @@ export function SearchBar({
                         </View>
                       ) : null}
                     </SectionCard>
-                  </Animated.View>
+                  </View>
 
-                  <Animated.View style={sectionStyle1}>
+                  <View>
                     <SectionCard
                       title="Quand"
                       summary={sectionSummary.whenLabel}
@@ -1137,9 +1064,9 @@ export function SearchBar({
                         </Pressable>
                       </View>
                     </SectionCard>
-                  </Animated.View>
+                  </View>
 
-                  <Animated.View style={sectionStyle2}>
+                  <View>
                     <SectionCard
                       title="Quoi"
                       summary={sectionSummary.whatLabel}
@@ -1220,7 +1147,7 @@ export function SearchBar({
                         })}
                       </View>
                     </SectionCard>
-                  </Animated.View>
+                  </View>
                 </>
               )}
             </ScrollView>
@@ -1365,12 +1292,16 @@ const SectionCard: React.FC<{
   const progress = useSharedValue(active ? 1 : 0);
   const contentHeight = useSharedValue(0);
   const contentHeightRef = useRef(0);
+  // Closed sections include a year of dates and category pickers. Mount on first use,
+  // then keep their measurements and scroll positions through subsequent switches.
+  const initiallyOpen = useRef(!!active).current;
   const [measured, setMeasured] = useState(false);
 
   useEffect(() => {
+    if (!measured && !initiallyOpen) return;
     const next = active ? 1 : 0;
     progress.value = reduceMotion ? next : withSpring(next, Motion.spring.inertial);
-  }, [active, progress, reduceMotion]);
+  }, [active, initiallyOpen, measured, progress, reduceMotion]);
 
   const titleStyle = useAnimatedStyle(() => ({
     fontSize: 16 + 7 * progress.value,
@@ -1406,8 +1337,8 @@ const SectionCard: React.FC<{
       </TouchableOpacity>
       <Animated.View style={[styles.cardBody, bodyStyle]} accessibilityElementsHidden={!active}
         importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} pointerEvents={active ? 'auto' : 'none'}>
-        <View
-          style={[styles.cardContent, (measured || !active) && styles.cardContentFloating]}
+        {(active || measured) && <View
+          style={[styles.cardContent, (measured || !initiallyOpen) && styles.cardContentFloating]}
           onLayout={(event) => {
             const next = event.nativeEvent.layout.height;
             if (next <= 0 || Math.abs(next - contentHeightRef.current) <= 0.5) return;
@@ -1419,7 +1350,7 @@ const SectionCard: React.FC<{
           }}
         >
           {children}
-        </View>
+        </View>}
       </Animated.View>
     </View>
   );

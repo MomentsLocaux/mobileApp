@@ -1,10 +1,11 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { BookOpen, Search } from 'lucide-react-native';
+import { BookOpen, Check, Search } from 'lucide-react-native';
 import { toLocalDateKey } from '@/utils/agenda';
 import { searchDateHorizonEnd } from '@/utils/search-date-horizon';
-import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, typography } from '@/constants/theme';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { CloseIcon, LocationIcon } from '@/components/ui/ActionIcons';
+import { colors, spacing, typography } from '@/constants/theme';
 import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
 import {
   nearestTerritoryRadius,
@@ -36,7 +37,9 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
   const lastDay = searchDateHorizonEnd(today);
   const day = toLocalDateKey(date);
   const fieldLabel = exploring ? 'Rechercher une ville ou un quartier' : 'Rechercher une commune';
+  const input = useRef<TextInput>(null);
   const [place, setPlace] = useState(initial);
+  const [hasChosen, setHasChosen] = useState(false);
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<GeocodeResult[]>([]);
   const [message, setMessage] = useState('');
@@ -78,9 +81,9 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
         <HomeMapAction
           icon={BookOpen}
           variant="wide"
-          label="Explorer l’ambiance d’un quartier"
-          detail="Activité et sorties d’une zone à la date de ton choix"
-          accessibilityLabel="Explorer l’ambiance d’un quartier"
+          label="Explorer une ville ou un quartier"
+          detail="Capte l’ambiance locale et repère les sorties du moment."
+          accessibilityLabel="Explorer une ville ou un quartier"
           onPress={() => setStep('explore')}
         />
       </TerritoryInfoModal>
@@ -88,16 +91,20 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
   return (
     <TerritoryInfoModal
       visible
-      title={exploring ? 'L’ambiance d’un lieu' : 'Mon territoire'}
+      title={exploring ? 'Envie d’ailleurs ?' : 'Mon territoire'}
       onClose={onClose}
     >
       {exploring && (
         <Text style={styles.text}>
-          Tes widgets suivront ce lieu le temps de l’exploration. Ta zone habituelle restera enregistrée.
+          {day === toLocalDateKey(today)
+            ? 'Téléporte-toi dans une ville ou un quartier pour en capter l’ambiance du moment.'
+            : 'Téléporte-toi dans une ville ou un quartier pour découvrir les sorties prévues ce jour-là.'}
         </Text>
       )}
-      <Text style={styles.label}>{place.center ? place.label : 'Choisis une commune'}</Text>
+      {!exploring && <Text style={styles.label}>{place.center ? place.label : 'Choisis une commune'}</Text>}
       <TextInput
+        ref={input}
+        autoCorrect={exploring ? false : undefined}
         style={styles.field}
         accessibilityLabel={fieldLabel}
         placeholder={fieldLabel}
@@ -108,13 +115,40 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
           setMessage(value.trim().length >= 2 ? 'Recherche…' : '');
         }}
       />
+      {exploring && place.center && !query.trim() && (
+        <View style={styles.destination}>
+          <Text style={styles.caption}>{hasChosen ? 'Destination choisie' : 'Zone actuelle'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: true }}
+            accessibilityLabel={`${place.label}, retirer la destination`}
+            accessibilityLiveRegion="polite"
+            style={styles.selectedPlace}
+            onPress={() => {
+              setPlace({ ...place, center: null, label: '' });
+              setHasChosen(false);
+              input.current?.focus();
+            }}
+          >
+            {hasChosen
+              ? <Check size={18} color={colors.brand.onAccent} />
+              : <LocationIcon size={18} color={colors.brand.onAccent} />}
+            <Text style={styles.placeName}>{place.label}</Text>
+            <CloseIcon size={18} color={colors.brand.onAccent} />
+          </Pressable>
+        </View>
+      )}
       {message ? <Text style={styles.text}>{message}</Text> : null}
       {matches.map((result) => (
         <Pressable
-          key={result.latitude + ',' + result.longitude}
+          key={result.latitude + ',' + result.longitude + ',' + result.label}
           accessibilityRole="button"
           style={styles.row}
           onPress={() => {
+            if (exploring) {
+              Keyboard.dismiss();
+              setHasChosen(true);
+            }
             setPlace({
               ...initial,
               center: { latitude: result.latitude, longitude: result.longitude },
@@ -128,6 +162,7 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
           <Text style={styles.text}>{result.label}</Text>
         </Pressable>
       ))}
+      {exploring && <Text style={styles.label}>Rayon autour du lieu</Text>}
       <View style={styles.radii}>
         {TERRITORY_RADII_KM.map((r) => (
           <Pressable
@@ -165,11 +200,12 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
               }}
             />
           )}
+          <Text style={styles.caption}>Tes widgets s’adaptent à ce lieu sans modifier ta zone habituelle.</Text>
           <HomeMapAction
             variant="wide"
             icon={BookOpen}
-            label="Découvrir l’ambiance"
-            accessibilityLabel="Découvrir l’ambiance"
+            label="Me téléporter"
+            accessibilityLabel={place.center ? `Me téléporter à ${place.label}` : 'Me téléporter'}
             disabled={!place.center || !!query.trim() || day < toLocalDateKey(today) || day > lastDay}
             onPress={() => {
               if (place.center) onExplore({ center: place.center, label: place.label, day, radiusKm });
@@ -192,14 +228,27 @@ export function HomeSearchMenu({ initial, onClose, onSelect, mode, onSearch, onE
 const styles = StyleSheet.create({
   text: { ...typography.body, color: colors.brand.text },
   label: { ...typography.body, fontWeight: '700', color: colors.brand.text },
+  caption: { ...typography.caption, color: colors.brand.textSecondary },
+  destination: { gap: spacing.xs },
+  selectedPlace: {
+    alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderRadius: 22, backgroundColor: colors.brand.secondary,
+  },
+  placeName: { ...typography.label, fontWeight: '700', flexShrink: 1, color: colors.brand.onAccent },
   field: {
-    ...typography.body,
+    // Let iOS size the line so single-line inputs keep the descenders.
+    fontFamily: typography.body.fontFamily,
+    fontSize: typography.body.fontSize,
     color: colors.brand.text,
     borderWidth: 1,
     borderColor: colors.primary[200],
     borderRadius: 16,
-    padding: 12,
-    minHeight: 46,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    textAlignVertical: 'center',
+    minHeight: 48,
   },
   row: { minHeight: 44, justifyContent: 'center' },
   radii: { flexDirection: 'row', gap: 4 },

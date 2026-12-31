@@ -23,7 +23,7 @@ export function HomeShortcuts({ onSearch, onSettings }: Pick<Props, 'onSearch' |
         style={styles.icon}
         accessibilityRole="button"
         onPress={onSearch}
-        accessibilityLabel="Rechercher une sortie ou explorer un quartier"
+        accessibilityLabel="Rechercher une sortie ou explorer une ville ou un quartier"
       >
         <Search size={20} color={colors.brand.text} />
       </Pressable>
