@@ -219,14 +219,22 @@ export default function EventAlbumScreen() {
     return invalidateLoad;
   }, [loadData, invalidateLoad]);
 
+  const [failedCoverUris, setFailedCoverUris] = useState<string[]>([]);
+  const markCoverFailed = useCallback((uri: string) => {
+    setFailedCoverUris((current) => (current.includes(uri) ? current : [...current, uri]));
+  }, []);
+  useEffect(() => {
+    setFailedCoverUris([]);
+  }, [event?.id]);
+
   const officialUrls = useMemo(() => {
     if (!event) return [];
     const communityKeys = new Set(submissions.map((submission) => imageIdentity(submission.url)));
     return uniqueImageUrls([
       event.cover_url,
       ...event.media.map((media) => media.url),
-    ]).filter((url) => !communityKeys.has(imageIdentity(url)));
-  }, [event, submissions]);
+    ]).filter((url) => !communityKeys.has(imageIdentity(url)) && !failedCoverUris.includes(url));
+  }, [event, failedCoverUris, submissions]);
 
   const officialPost = useMemo<AlbumPostViewModel | null>(() => {
     if (!event || officialUrls.length === 0) return null;
@@ -302,6 +310,12 @@ export default function EventAlbumScreen() {
     }),
     [allPosts, communityPosts.length],
   );
+  const peopleCount = useMemo(() => {
+    const ids = new Set<string>();
+    contributors.forEach((person) => ids.add(person.id));
+    likers.forEach((person) => ids.add(person.id));
+    return ids.size;
+  }, [contributors, likers]);
   const discussionComments = useMemo(
     () =>
       comments.filter(
@@ -630,7 +644,20 @@ export default function EventAlbumScreen() {
 
   const renderItem = ({ item }: { item: ListItem; index: number }) => {
     if (item.kind === 'tabs') {
-      return <EventAlbumTabBar value={tab} onChange={handleTabChange} />;
+      const commentCount = lifecycleConfig.ratingsEnabled
+        ? discussionComments.length + reviewComments.length
+        : discussionComments.length;
+      return (
+        <EventAlbumTabBar
+          value={tab}
+          onChange={handleTabChange}
+          counts={{
+            photos: allPosts.length,
+            comments: commentCount,
+            people: peopleCount,
+          }}
+        />
+      );
     }
     if (item.kind === 'photo-controls') {
       return (
@@ -649,6 +676,8 @@ export default function EventAlbumScreen() {
       return (
         <AlbumPostCard
           post={item.post}
+          category={event.category}
+          onMediaError={markCoverFailed}
           onPressMedia={(post, index) => {
             setViewerIndex(index);
             setCommentsSheetOpen(false);
@@ -827,6 +856,7 @@ export default function EventAlbumScreen() {
               avatarUrl: person.avatar_url,
             }))}
             peopleCount={likers.length}
+            onCoverError={markCoverFailed}
           />
         }
         onScroll={(event) => {

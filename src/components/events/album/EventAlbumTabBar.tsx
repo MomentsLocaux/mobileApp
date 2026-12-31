@@ -6,6 +6,8 @@ import { haptics } from '@/utils/haptics';
 
 export type EventAlbumTab = 'info' | 'photos' | 'comments' | 'people';
 
+export type EventAlbumTabCounts = Partial<Record<Exclude<EventAlbumTab, 'info'>, number>>;
+
 const TABS = [
   { value: 'info', label: 'Infos', Icon: Info },
   { value: 'photos', label: 'Photos & souvenirs', Icon: Images },
@@ -16,9 +18,14 @@ const TABS = [
 type Props = {
   value: EventAlbumTab;
   onChange: (tab: EventAlbumTab) => void;
+  counts?: EventAlbumTabCounts;
 };
 
-export function EventAlbumTabBar({ value, onChange }: Props) {
+function formatTabCount(count: number): string {
+  return count > 99 ? '99+' : String(count);
+}
+
+export function EventAlbumTabBar({ value, onChange, counts }: Props) {
   const { width } = useWindowDimensions();
   const compact = width < 375;
 
@@ -30,6 +37,9 @@ export function EventAlbumTabBar({ value, onChange }: Props) {
     >
       {TABS.map(({ value: tab, label, Icon }) => {
         const selected = value === tab;
+        const count = tab === 'info' ? undefined : counts?.[tab];
+        const accessibilityLabel =
+          typeof count === 'number' ? `${label}, ${count}` : label;
         return (
           <Pressable
             key={tab}
@@ -41,13 +51,26 @@ export function EventAlbumTabBar({ value, onChange }: Props) {
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            accessibilityLabel={label}
+            accessibilityLabel={accessibilityLabel}
           >
-            <Icon
-              size={compact ? 17 : 19}
-              color={selected ? colors.brand.secondary : colors.brand.text}
-              strokeWidth={selected ? 2.4 : 2}
-            />
+            <View style={styles.iconRow}>
+              <Icon
+                size={compact ? 17 : 19}
+                color={selected ? colors.brand.secondary : colors.brand.text}
+                strokeWidth={selected ? 2.4 : 2}
+              />
+              {typeof count === 'number' ? (
+                <Text
+                  style={[
+                    styles.count,
+                    compact && styles.countCompact,
+                    selected && styles.countSelected,
+                  ]}
+                >
+                  {formatTabCount(count)}
+                </Text>
+              ) : null}
+            </View>
             <Text
               style={[
                 styles.label,
@@ -90,6 +113,26 @@ const styles = StyleSheet.create({
   },
   tabSelected: {
     backgroundColor: 'rgba(124, 181, 24, 0.08)',
+  },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: 20,
+  },
+  count: {
+    ...typography.caption,
+    color: colors.brand.textSecondary,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  countCompact: {
+    fontSize: 11,
+    lineHeight: 13,
+  },
+  countSelected: {
+    color: colors.brand.secondary,
   },
   label: {
     ...typography.caption,

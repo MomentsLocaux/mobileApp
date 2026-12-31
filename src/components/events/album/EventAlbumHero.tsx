@@ -2,8 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EventCoverImage } from '@/components/events/EventCoverImage';
-import { EventCoverPlaceholder } from '@/components/events/EventCoverPlaceholder';
+import { EventCoverOrPlaceholder } from '@/components/events/EventCoverOrPlaceholder';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { getCategoryColor, getCategoryLabel } from '@/constants/categories';
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
@@ -13,6 +12,7 @@ import {
   type EventAlbumLifecycle,
   type EventAlbumLifecycleConfig,
 } from '@/utils/event-album-lifecycle';
+import { getEventImageUrls } from '@/utils/event-card-display';
 import { formatDetailDateChip } from '@/utils/event-detail-presentation';
 
 export type EventAlbumHeroPerson = {
@@ -27,6 +27,7 @@ type Props = {
   config: EventAlbumLifecycleConfig;
   people?: EventAlbumHeroPerson[];
   peopleCount?: number;
+  onCoverError?: (uri: string) => void;
 };
 
 export function EventAlbumHero({
@@ -35,6 +36,7 @@ export function EventAlbumHero({
   config,
   people = [],
   peopleCount,
+  onCoverError,
 }: Props) {
   const { height: screenHeight } = useWindowDimensions();
   const height = Math.max(168, Math.min(205, Math.round(screenHeight * 0.24)));
@@ -46,25 +48,21 @@ export function EventAlbumHero({
   const visiblePeople = people.slice(0, 3);
   const totalPeople = Math.max(peopleCount || 0, people.length);
   const overflowPeople = Math.max(0, totalPeople - visiblePeople.length);
+  const coverUri = getEventImageUrls(event)[0] ?? null;
 
   return (
     <View style={styles.shell}>
     <View style={[styles.clip, { height }]}>
       <View style={StyleSheet.absoluteFill}>
-        {event.cover_url ? (
-          <EventCoverImage
-            uri={event.cover_url}
-            variant="detail"
-            recyclingKey={`album-hero-${event.id}`}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : (
-          <EventCoverPlaceholder
-            category={event.category}
-            height={height}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
+        <EventCoverOrPlaceholder
+          uri={coverUri}
+          category={event.category}
+          height={height}
+          variant="detail"
+          recyclingKey={`album-hero-${event.id}`}
+          style={StyleSheet.absoluteFill}
+          onError={onCoverError}
+        />
       </View>
 
       <LinearGradient

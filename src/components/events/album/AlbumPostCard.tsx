@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { BadgeCheck, MessageCircle, MoreHorizontal } from 'lucide-react-native';
-import { EventCoverImage } from '@/components/events/EventCoverImage';
+import { EventCoverOrPlaceholder } from '@/components/events/EventCoverOrPlaceholder';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { AlbumReactionChips } from '@/components/events/album/AlbumReactionChips';
 import { MOMENTS_LOCAUX_ORGANIZER_AVATAR_LOCAL } from '@/constants/branding';
@@ -37,6 +37,8 @@ export type AlbumPostViewModel = {
 
 type Props = {
   post: AlbumPostViewModel;
+  category?: string | null;
+  onMediaError?: (uri: string) => void;
   onPressMedia: (post: AlbumPostViewModel, index: number) => void;
   onPressComments?: (post: AlbumPostViewModel) => void;
   onPressAuthor?: (post: AlbumPostViewModel) => void;
@@ -47,6 +49,8 @@ type Props = {
 
 export function AlbumPostCard({
   post,
+  category,
+  onMediaError,
   onPressMedia,
   onPressComments,
   onPressAuthor,
@@ -56,6 +60,7 @@ export function AlbumPostCard({
 }: Props) {
   const { width } = useWindowDimensions();
   const mediaWidth = Math.max(240, width - spacing.md * 4);
+  const mediaHeight = 310;
   const [mediaIndex, setMediaIndex] = useState(0);
   const official = post.source === 'official_import' || post.source === 'organizer';
   const roleLabel = official ? 'Organisateur' : 'Membre de la communauté';
@@ -129,12 +134,15 @@ export function AlbumPostCard({
               accessibilityRole="imagebutton"
               accessibilityLabel={`Ouvrir la photo ${index + 1} sur ${post.media.length}`}
             >
-              <EventCoverImage
+              <EventCoverOrPlaceholder
                 uri={item.uri}
+                category={category}
+                height={mediaHeight}
                 variant="detail"
                 recyclingKey={`album-post-${item.id}`}
                 contentFit="contain"
-                style={[styles.media, { width: mediaWidth }]}
+                style={[styles.media, { width: mediaWidth, height: mediaHeight }]}
+                onError={onMediaError}
               />
             </Pressable>
           )}

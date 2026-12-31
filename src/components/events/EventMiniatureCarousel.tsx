@@ -11,8 +11,7 @@ import { colors, spacing, typography, borderRadius } from '@/constants/theme';
 import { getCategoryColor } from '@/constants/categories';
 import { pickCategoryMetaSlug } from '@/constants/category-visuals';
 import type { EventWithCreator } from '@/types/database';
-import { EventCoverImage } from '@/components/events/EventCoverImage';
-import { EventCoverPlaceholder } from '@/components/events/EventCoverPlaceholder';
+import { EventCoverOrPlaceholder } from '@/components/events/EventCoverOrPlaceholder';
 import { getEventImageUrls } from '@/utils/event-card-display';
 import { getEventCardSchedule } from '@/utils/event-card-meta';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
@@ -106,16 +105,14 @@ function MiniatureCard({
           ringColor ? { borderColor: ringColor, borderWidth: CATEGORY_RING_WIDTH } : null,
         ]}
       >
-        {coverUri ? (
-          <EventCoverImage
-            uri={coverUri}
-            variant="list"
-            recyclingKey={event.id}
-            style={styles.coverImage}
-          />
-        ) : (
-          <EventCoverPlaceholder category={event.category} height={COVER_HEIGHT} style={styles.coverImage} />
-        )}
+        <EventCoverOrPlaceholder
+          uri={coverUri}
+          category={event.category}
+          height={COVER_HEIGHT}
+          variant="list"
+          recyclingKey={event.id}
+          style={styles.coverImage}
+        />
       </View>
       <Text style={styles.cardTitle} numberOfLines={showDate ? 2 : 1}>
         {event.title}

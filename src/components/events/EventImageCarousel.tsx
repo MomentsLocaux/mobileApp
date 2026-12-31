@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, LayoutChangeEvent } from 'react-native';
-import { Image as ImageIcon } from 'lucide-react-native';
 import { colors, borderRadius, spacing } from '@/constants/theme';
 import { EventCoverImage } from './EventCoverImage';
+import { EventCoverPlaceholder } from './EventCoverPlaceholder';
 
 type Props = {
   images: (string | null | undefined)[];
+  category?: string | null;
   height?: number;
   borderRadius?: number;
   showDots?: boolean;
@@ -16,6 +17,7 @@ type Props = {
 
 export const EventImageCarousel: React.FC<Props> = ({
   images,
+  category,
   height = 220,
   borderRadius: radius = borderRadius.lg,
   showDots = true,
@@ -94,14 +96,14 @@ export const EventImageCarousel: React.FC<Props> = ({
             />
           ))
         ) : (
-          <View
+          <EventCoverPlaceholder
+            category={category}
+            height={height}
             style={[
               styles.placeholder,
-              { width: width || '100%', height, borderRadius: radius, backgroundColor },
+              { width: width || '100%', height, borderRadius: radius },
             ]}
-          >
-            <ImageIcon size={48} color={colors.neutral[400]} />
-          </View>
+          />
         )}
       </ScrollView>
 

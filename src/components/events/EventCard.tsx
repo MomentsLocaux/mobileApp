@@ -47,8 +47,7 @@ import {
   mergeLikerPreviews,
   type EventCardLikerPreview,
 } from '@/services/event-card-stats.service';
-import { EventCoverImage } from './EventCoverImage';
-import { EventCoverPlaceholder } from './EventCoverPlaceholder';
+import { EventCoverOrPlaceholder } from './EventCoverOrPlaceholder';
 import { EventPhotoActions, PHOTO_ACTIONS_INSET } from '@/components/events/EventPhotoActions';
 import { EventImageCarousel } from './EventImageCarousel';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -238,20 +237,21 @@ const EventCardComponent: React.FC<EventCardProps> = ({
   const mediaSection = hasCarousel ? (
     <EventImageCarousel
       images={images}
+      category={event.category}
       height={mediaHeight}
       borderRadius={0}
       onSwipeStart={() => setIsSwiping(true)}
       onSwipeEnd={() => setIsSwiping(false)}
     />
-  ) : images[0] ? (
-    <EventCoverImage
+  ) : (
+    <EventCoverOrPlaceholder
       uri={images[0]}
+      category={event.category}
+      height={mediaHeight}
       recyclingKey={event.id}
       variant="list"
       style={[styles.mediaImage, { height: mediaHeight }]}
     />
-  ) : (
-    <EventCoverPlaceholder category={event.category} height={mediaHeight} />
   );
 
   const locationContent = (

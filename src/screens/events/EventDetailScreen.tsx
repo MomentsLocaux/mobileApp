@@ -1485,6 +1485,7 @@ export default function EventDetailScreen() {
                 title={event.title}
                 images={mediaImages}
                 communityImages={communityMediaImages}
+                category={event.category}
                 heroHeight={photoHeight}
               />
             </Animated.View>

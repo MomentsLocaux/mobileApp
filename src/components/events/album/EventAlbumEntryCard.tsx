@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Camera, ChevronRight, Images } from 'lucide-react-native';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
@@ -29,7 +29,11 @@ export function EventAlbumEntryCard({
   thumbnailUrls,
   onPress,
 }: Props) {
-  const thumbnails = uniqueImageUrls(thumbnailUrls).slice(0, 3);
+  const [failedUris, setFailedUris] = useState<string[]>([]);
+  const thumbnails = useMemo(
+    () => uniqueImageUrls(thumbnailUrls).filter((uri) => !failedUris.includes(uri)).slice(0, 3),
+    [failedUris, thumbnailUrls],
+  );
   const subtitle = subtitleForCounts(officialPhotoCount, communityPostCount);
 
   return (
@@ -62,6 +66,9 @@ export function EventAlbumEntryCard({
                   variant="list"
                   recyclingKey={`album-entry-${uri}`}
                   style={styles.thumbnail}
+                  onError={() => {
+                    setFailedUris((current) => (current.includes(uri) ? current : [...current, uri]));
+                  }}
                 />
               </View>
             ))}

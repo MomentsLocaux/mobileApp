@@ -40,6 +40,7 @@ import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { Motion } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { EventCoverImage } from './EventCoverImage';
+import { EventCoverOrPlaceholder } from './EventCoverOrPlaceholder';
 
 export type MediaImage = {
   id: string;
@@ -60,6 +61,7 @@ type Props = {
   title?: string;
   images: MediaImage[];
   communityImages?: MediaImage[];
+  category?: string | null;
   onAddPhoto?: () => void;
   onPrimaryImageReady?: () => void;
   children?: React.ReactNode;
@@ -80,6 +82,7 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
     title,
     images,
     communityImages = [],
+    category,
     onAddPhoto,
     onPrimaryImageReady,
     children,
@@ -93,6 +96,8 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
   const [viewerTab, setViewerTab] = useState<'organizer' | 'community'>('organizer');
   const [viewerIndex, setViewerIndex] = useState(0);
   const [stageSize, setStageSize] = useState({ width: windowWidth, height: HERO_HEIGHT + 220 });
+  const [failedUris, setFailedUris] = useState<string[]>([]);
+  const imageKey = images.map((img) => img.uri).join('|');
   const listRef = useRef<FlatList<MediaImage>>(null);
   const dragY = useSharedValue(0);
   const reduceMotion = useReduceMotion();
@@ -105,9 +110,15 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
           const uri = normalizeImageUrl(img?.uri);
           return uri ? { ...img, uri } : null;
         })
-        .filter((img): img is MediaImage => !!img),
-    [images],
+        .filter((img): img is MediaImage => !!img && !failedUris.includes(img.uri)),
+    [failedUris, images],
   );
+  const markFailed = useCallback((uri: string) => {
+    setFailedUris((current) => (current.includes(uri) ? current : [...current, uri]));
+  }, []);
+  useEffect(() => {
+    setFailedUris([]);
+  }, [imageKey]);
   const communityData = useMemo(
     () =>
       communityImages
@@ -188,18 +199,25 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
 
   const singleHero = organizerData.length === 1 ? organizerData[0] : null;
 
+  useEffect(() => {
+    if (organizerData.length === 0) onPrimaryImageReady?.();
+  }, [onPrimaryImageReady, organizerData.length]);
+
   return (
     <>
       <View pointerEvents="none" style={{ height: heroHeight }}>
         <View style={[styles.heroWrapper, { height: heroHeight }]}>
           {singleHero ? (
             <Pressable onPress={() => openViewer('organizer', 0)}>
-              <EventCoverImage
+              <EventCoverOrPlaceholder
                 uri={singleHero.uri}
+                category={category}
+                height={heroHeight}
                 recyclingKey={singleHero.id}
                 variant="detail"
                 style={[styles.heroImage, { width: windowWidth, height: heroHeight }]}
                 onLoadEnd={onPrimaryImageReady}
+                onError={markFailed}
               />
             </Pressable>
           ) : organizerData.length > 1 ? (
@@ -218,20 +236,25 @@ export const PlaceMediaGallery = forwardRef<PlaceMediaGalleryHandle, Props>(func
               initialNumToRender={1}
               renderItem={({ item, index }) => (
                 <Pressable onPress={() => openViewer('organizer', index)}>
-                  <EventCoverImage
+                  <EventCoverOrPlaceholder
                     uri={item.uri}
+                    category={category}
+                    height={heroHeight}
                     recyclingKey={item.id}
                     variant="detail"
                     style={[styles.heroImage, { width: windowWidth, height: heroHeight }]}
                     onLoadEnd={index === 0 ? onPrimaryImageReady : undefined}
+                    onError={markFailed}
                   />
                 </Pressable>
               )}
             />
           ) : (
-            <View style={[styles.heroPlaceholder, { width: windowWidth, height: heroHeight }]}>
-              <ImageIcon size={40} color={colors.neutral[400]} />
-            </View>
+            <EventCoverOrPlaceholder
+              category={category}
+              height={heroHeight}
+              style={{ width: windowWidth, height: heroHeight }}
+            />
           )}
 
           {showAdd && (
@@ -398,12 +421,6 @@ const styles = StyleSheet.create({
   },
   heroImage: {
     height: HERO_HEIGHT,
-  },
-  heroPlaceholder: {
-    height: HERO_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   addPhotoCta: {
     position: 'absolute',
