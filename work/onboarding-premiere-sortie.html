@@ -1,0 +1,173 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Moments Locaux · Première sortie</title>
+<style>
+@font-face{font-family:Jak;src:url(../node_modules/@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf)}
+@font-face{font-family:Jak;src:url(../node_modules/@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf);font-weight:600 900}
+*{box-sizing:border-box}body{margin:0;color:#1a3329;font:15px/1.48 Jak,system-ui;background:radial-gradient(ellipse at 74% 77%,#d1e8c1,transparent 58%),#eaf3ed}main{display:flex;align-items:center;justify-content:center;gap:clamp(38px,7vw,125px);padding:24px;min-height:100svh}aside{width:355px}h1,h2,h3,p{margin:0}h1{font-size:44px;line-height:1.12;letter-spacing:-.06em;margin:20px 0}p{color:#516e60}small{font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:700}button,input,a,select{font:inherit;color:inherit}button,a{cursor:pointer;border:none;background:none;padding:0;text-decoration:none;font-weight:700;min-height:44px}button:hover,a:hover{filter:brightness(.93)}button:focus-visible,a:focus-visible{outline:3px solid #63921a}button:disabled{opacity:.42;cursor:default}nav{display:grid;gap:6px;margin:26px 0}nav button{text-align:left;padding:9px 16px;border-radius:16px;font-size:14px}nav button[aria-current=true]{background:#183c30;color:#fff}aside a{display:block;color:#366338;font-size:14px;margin:9px 0}aside p:last-child{font-size:12px}
+#phone{width:390px;height:clamp(655px,92svh,828px);background:#f4fbf6;box-shadow:0 28px 60px #12382c35,0 0 0 7px #122f28;position:relative;overflow:hidden;border-radius:38px;display:flex;flex-direction:column}
+header,footer,.row{display:flex;align-items:center;gap:10px}header{justify-content:space-between;padding:12px 19px 6px;min-height:66px}header b{font-size:14px}header button{width:44px;border-radius:50%;background:#e3f0e2;font-size:20px}#trail{width:88px;height:6px;background:#d7e8d9;border-radius:8px}#trail i{display:block;background:#7cb518;height:100%;border-radius:8px;transition:width .34s;position:relative}#trail i:after{content:'';position:absolute;right:-4px;top:-2px;border-radius:9px;width:10px;height:10px;background:#94c626;box-shadow:0 0 10px #8dd126}
+#screen{flex:1;overflow-y:auto;scrollbar-width:thin;padding:8px 20px 20px}footer{flex-direction:column;padding:10px 20px 19px;background:#f4fbf6;gap:2px;box-shadow:0 -8px 20px #f4fbf6}
+h2{font-size:29px;letter-spacing:-.05em;line-height:1.14;margin:12px 0}h3{font-size:18px;letter-spacing:-.03em}#screen p{font-size:14px;margin:8px 0 16px}
+#sky{position:relative;overflow:hidden;height:clamp(175px,28vh,245px);border-radius:24px;background:#103d33;color:white}canvas{width:100%;height:100%;object-fit:cover;position:absolute;object-position:center bottom}#sky b{position:absolute;top:15px;left:18px;letter-spacing:-.03em;font-size:16px}
+label{display:block;font-weight:700;font-size:14px;margin:15px 0 6px}input,select{background:white;border:1.5px solid #c6dfcd;border-radius:17px;width:100%;padding:13px;font-size:16px;min-height:52px}
+#screen .fine{font-size:12px;line-height:1.45;margin:10px 0}.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.chips button,.tab{border-radius:22px;padding:8px 13px;background:#e4f0e2;font-size:13px}.chips button[aria-pressed=true],.tab[aria-pressed=true]{background:#1a3329;color:white}
+.cta{width:100%;padding:14px;border-radius:19px;background:#87c128;box-shadow:0 3px #659716;min-height:52px}.skip{font-size:13px;margin-top:3px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}.tile{height:clamp(97px,14vh,130px);background:#234235 center/cover;border-radius:20px;position:relative;overflow:hidden;isolation:isolate;text-align:left;color:white;padding:13px;display:flex;flex-direction:column;justify-content:flex-end;line-height:1.2}.tile:before,.poster:before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 25%,#082d26e8);z-index:-1}.tile[aria-pressed=true]{outline:3px solid #82b623;outline-offset:1px}.tile i{position:absolute;right:9px;top:9px;background:#16382aaa;border:1px solid white;color:white;width:25px;height:25px;border-radius:50%;text-align:center;line-height:23px;font-style:normal}.tile[aria-pressed=true] i{background:#b4ed64;color:#16382a;animation:pop .25s}.tile strong{font-size:25px}
+@keyframes pop{50%{transform:scale(1.18)}}
+.person,.bubble{display:flex;align-items:center;gap:14px;border-radius:22px;background:#e2f1e4;padding:15px;margin-top:18px;overflow-wrap:anywhere}.person{background:#193e34;color:white;min-height:110px}.avatar{display:grid;place-items:center;flex:none;width:62px;height:62px;border-radius:50%;font-size:26px;background:#caff80;color:#16382a}.bubble{font-size:13px;gap:10px;margin:13px 0}.bubble img{width:40px;height:40px;border-radius:50%;object-fit:cover}.poster{border-radius:21px;overflow:hidden;isolation:isolate;position:relative;height:clamp(168px,24vh,225px);background:center/cover;display:flex;flex-direction:column;justify-content:end;color:white;padding:17px}.poster b{font-size:20px}.heart{position:absolute;right:10px;top:10px;border-radius:50%;height:44px;width:44px;background:#193b31cc;color:white;font-size:26px}.heart[aria-pressed=true]{color:#ff6274;animation:pop .3s}.card{background:white;padding:15px;border-radius:19px;margin:14px 0}.card button{background:#dcefd3;border-radius:18px;padding:8px 12px;font-size:13px}.card button+button{background:white}.row{justify-content:space-between}.map{background:linear-gradient(32deg,#c8e5bb 26%,#fff 26% 29%,transparent 29%),repeating-linear-gradient(118deg,#e1edd6 0 57px,#fff 58px 65px);color:#183d30}.map:before{display:none}.map b{background:#fff;border-radius:14px;padding:12px;font-size:16px}.pin{font-size:24px;color:#729f12;text-align:center;margin:auto;background:white;border-radius:50%;width:44px;box-shadow:0 6px 12px #16392a33}
+@media(max-width:820px){main{flex-direction:column-reverse;padding:0;gap:26px}#phone{width:min(100%,410px);height:100svh;border-radius:0;box-shadow:none}aside{width:min(93%,395px);padding:18px}h1{font-size:32px}}@media(max-height:700px){header{min-height:52px;padding-top:5px}h2{font-size:25px}#sky{height:143px}footer{padding-bottom:12px}.tile{height:90px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main><aside><small>Moments Locaux · Étude UX</small><h1>Du quartier à la première sortie.</h1><p>Essaie le parcours après création du compte. Choisis une ville et une envie, puis touche le cœur sur l’affiche.</p>
+<nav></nav><a href="lancement-ville.html">Voir le lancement animé de la ville ↗</a><p>Prototype local · Données fictives. Aucun compte modifié, aucun accès GPS et aucune notification envoyée.</p></aside>
+<div id="phone"><header><button aria-label="Retour" id="back">←</button><b id="stage"></b><div id="trail"><i></i></div></header><div id="screen"></div><footer></footer></div></main>
+<script>
+const $=s=>document.querySelector(s),cl=x=>Math.min(1,Math.max(0,x)),ease=x=>cl(x)**2*(3-2*cl(x)),step=(t,a,b)=>ease((t-a)/(b-a)),tau=Math.PI*2;
+function glow(c,x,y,r,color,a){if(a<=0||r<=0)return;c.save();c.globalAlpha*=a;let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,color+'00');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()}
+function dot(c,x,y,r,color){c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=color;c.fill()}
+function sparkle(c,x,y,r,col){if(r<=0)return;c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=col;c.fill(new Path2D('M0 -1Q.05 -.05 .76 0Q.05 .05 0 1Q-.05 .05 -.76 0Q-.05 -.05 0 -1Z'));c.restore()}
+const seed=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+function night(c,t){
+ const g=c.createLinearGradient(0,0,0,780);g.addColorStop(0,'#051F20');g.addColorStop(.52,'#103D33');g.addColorStop(1,'#061D20');c.fillStyle=g;c.fillRect(0,0,390,780)
+ const k=step(t,0,2400)
+ glow(c,60+220*k,235-90*k,275,'#37BA94',.22)
+ glow(c,322-150*k,576,286,'#9EBF3A',.20)
+ for(let i=0;i<70;i++){
+  const z=seed(i+51),x=390*seed(i)+Math.sin(i+t*.0015)*z*13,y=820*seed(i+72)-t*.014*z
+  if(x>72&&x<317&&y>245&&y<491)continue
+  c.save();c.globalAlpha=(.4+.3*Math.sin(i+t*.003))*step(t,0,240+seed(i+12)*620)
+  if(i%8===0)glow(c,x,y,10+z*24,'#A9F473',.24)
+  else if(i%11===0)sparkle(c,x,y,3+3*z,'#E7FFB7')
+  else dot(c,x,y,.3+1.1*z,'#CDFFA3')
+  c.restore()
+ }
+ // A town square at dusk. All drawing coordinates use the 390 x 780 canvas.
+ const fill=(d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))},rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+ const line=(d,col,w=1)=>{c.lineWidth=w;c.strokeStyle=col;c.stroke(new Path2D(d))}
+ const deep='#082B2B',jade='#18493F',gold='#FFE49A',pine='#062322'
+ const dusk=c.createLinearGradient(0,440,0,690)
+ dusk.addColorStop(0,'#2FAD9300');dusk.addColorStop(.58,'#449879');dusk.addColorStop(1,'#FDD17F')
+ rect(0,440,390,250,dusk)
+ glow(c,185,656,142,'#FFC25F',.64)
+ const bulb=(x,y,r,p=1,color=gold)=>{glow(c,x,y,7*r,color,.48*p);dot(c,x,y,r,color)}
+ const house=(x,y,w,hue,seedId,near)=>{
+  const roof=w*.33
+  rect(x,y,w,700-y,hue)
+  rect(x+w*.68,y-roof*.85,w*.1,roof,hue)
+  fill('M'+(x-2)+' '+y+'l'+(w*.25)+' '+(-roof)+'h'+w*.6+'L'+(x+w+2)+' '+y+'Z',near?deep:hue)
+  rect(x,y,w,1.4,'#D6E69338')
+  for(let j=0;j<3;j++)for(let n=0;n<3;n++){
+   const u=x+w*(.12+.295*n),v=y+w*(.18+.32*j),lit=seed(seedId+j*13+n)>.52
+   rect(u,v,w*.12,w*.17,lit?(near?'#DDA75F':'#FFE3A980'):'#07282269')
+   if(near){rect(u+w*.05,v,1,w*.17,hue);rect(u-1,v+w*.17,w*.12+2,1.35,deep)}
+   if(lit)glow(c,u+w*.06,v+w*.08,w*.21,gold,.19)
+  }
+ }
+ c.save();c.translate(-4*k,0)
+ for(let i=0;i<19;i++){const y=545+seed(i+53)*40+14*Math.sin(i*.68);house(i*23-10,y,24,'#367665',i,false)}
+ // Clock tower and belfry
+ rect(78,532,23,98,'#255D52');rect(75,529,29,5,jade)
+ fill('M74 529L83 518L89 488L96 518L104 529Z',jade);bulb(89,488,1.25)
+ dot(c,89.5,546,7,'#FEDE8C');line('M89.5 541v5l4 2',jade,1.4)
+ for(let i=0;i<3;i++)rect(81+i*6,560,3,14,deep)
+ for(let i=0;i<13;i++)house(i*34-11,583+seed(i+100)*22,35,'#23594D',100+i,false)
+ c.restore()
+ c.save();c.translate(4*(1-k),0)
+ house(-14,559,56,jade,39,true);house(42,593,52,'#103C37',14,true)
+ house(287,576,54,jade,20,true);house(341,542,58,'#143C39',13,true)
+ // Light from the café windows and a striped awning
+ for(const x of [0,47,298,348]){
+  rect(x,642,38,28,'#DA995C');rect(x+3,645,32,25,'#FFE9A7')
+  for(let i=1;i<4;i++)rect(x+9*i,643,2,27,deep)
+  for(let i=0;i<8;i++)rect(x-1+i*5,637,5,9,i%2?'#C2694F':'#FBD496')
+  glow(c,x+18,661,38,'#FFCB64',.32)
+ }
+ c.restore()
+ rect(0,670,390,110,deep);rect(0,671,390,2,'#357062')
+ const plaza=c.createLinearGradient(0,674,0,780);plaza.addColorStop(0,'#366054');plaza.addColorStop(1,pine)
+ rect(0,674,390,106,plaza)
+ for(let i=0;i<80;i++){let x=seed(i)*390,y=676+seed(i+171)*99;rect(x,y,3+seed(i+450)*21,1,'#BFFFA515')}
+ for(const x of [13,73,202,313,365]){glow(c,x,680,43,'#FFCA73',.16);for(let n=0;n<8;n++)rect(x-12+seed(n)*14,678+n*3,3+seed(n+70)*12,1,'#FFDA8236')}
+ function tree(x,y,s){c.save();c.translate(x,y);c.scale(s,s);rect(-3,-74,6,74,pine)
+  for(let j=0;j<7;j++)dot(c,15*Math.sin(j*2.7),-65+j*5.6,14+seed(j)*7,j%2?'#0B3430':'#104038')
+  line('M0 0V-59M0 -28L-14 -46M0 -36L12 -54',pine,2.4);c.restore()}
+ tree(104,672,.76);tree(273,672,.87)
+ // Central bandstand
+ glow(c,195,642,69,'#FFEE93',.66)
+ fill('M145 617Q178 608 195 588Q215 608 245 617Z',deep)
+ line('M144 617H246M195 592V579',pine,2.2);bulb(195,578,2)
+ rect(150,619,90,3,'#FFD589')
+ for(const x of [153,168,222,237])rect(x,622,3,46,deep)
+ rect(147,665,98,6,pine);rect(141,671,110,4,jade);rect(136,675,120,3,pine)
+ for(let i=0;i<11;i++)bulb(155+8*i,623,1.25)
+ for(let i=0;i<3;i++){let x=184+12*i,y=645+Math.sin(i+t*.004)*2;dot(c,x,y,3.2,deep);rect(x-3,y+3,6,17,deep)}
+ for(const side of [0,1]){
+  c.save();if(side){c.translate(390,0);c.scale(-1,1)}
+  line('M-3 548Q72 635 195 588',pine,1.2)
+  for(let i=0;i<13;i++){const q=(i+.3)/13,p=1-q;bulb(-3*p*p+144*p*q+195*q*q,548*p*p+1270*p*q+588*q*q+3,1.65,.85)}
+  c.restore()
+ }
+ tree(13,720,1.44);tree(391,716,1.68)
+ for(const x of [52,332]){rect(x-2,651,4,50,pine);rect(x-5,697,10,5,pine);rect(x-5,641,10,13,gold);rect(x-7,638,14,3,pine);bulb(x,646,3.2)}
+ // Neighbours leave separate windows and meet in groups by the bandstand.
+ for(let i=0;i<16;i++){
+  const group=i%3,fromRight=i%2,arrival=1430+seed(i+34)*780
+  const p=step(t,80+seed(i+8)*600,arrival)
+  const x0=fromRight?312+seed(i+101)*61:22+seed(i+101)*60,y0=548+seed(i+312)*109
+  const x1=[127,196,258][group]+(i%5-2)*7,y1=[679,694,688][group]+Math.sin(i*3.1+1)*6
+  const x=x0+(x1-x0)*p,y=y0+(y1-y0)*p-Math.sin(p*Math.PI)*(45+seed(i)*30)+Math.sin(t*.005+i)*2
+  const hue=['#FFEE90','#C4FF73','#86FFE4'][group]
+  glow(c,x,y,11,hue,.40);bulb(x,y,2.1,.72,hue)
+ }
+ for(const x of [127,196,258])glow(c,x,684,39,'#FFED7A',.22*step(t,1350,2240))
+}
+
+const stages=['Ta ville','Tes envies','Ton profil','Ton accueil'],cities=['Fontoy','Metz','Thionville'],themes=['Fêtes','Nature','Marchés','Culture','En famille','Gourmandise'],art=['fetes-animations','nature-bienetre','marches-artisanat','arts-culture','famille-enfants','gastronomie-saveurs'],titles=['Jazz au kiosque','Balade au crépuscule','Marché nocturne','Théâtre en plein air','Contes au jardin','Les tables du quartier']
+let city='',name='',friends=true,chosen=[],page=0,mode='list',liked=false,reminder='',loop
+const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const img=i=>'../assets/category-covers/2026-10-09/'+art[i]+'.png'
+const button=(id,label,style='cta')=>'<button id="'+id+'" class="'+style+'">'+label+'</button>'
+const scene=()=>{const c=$('canvas').getContext('2d');const start=performance.now()
+function paint(now){const t=motion?Math.min(now-start+240,2500):2500;c.setTransform(2,0,0,2,0,-960);night(c,t);if(t<2500)loop=requestAnimationFrame(paint)}
+paint(start)}
+function render(n,animate=true){
+ cancelAnimationFrame(loop);const dir=n>=page?1:-1;page=n;const panel=$('#screen'),foot=$('footer')
+ $('nav').innerHTML=stages.map((s,i)=>'<button aria-current="'+(i===n)+'" data-to="'+i+'">0'+(i+1)+'　'+s+'</button>').join('')
+ $('#stage').textContent=n<3?stages[n]+' · '+(n+1)+' / 3':'Première sortie · Démo'
+ $('#trail i').style.width=Math.min(100,(n+1)*100/3)+'%';$('#back').style.visibility=n?'visible':'hidden'
+ if(n===0){
+ panel.innerHTML='<div id="sky"><canvas width="780" height="600"></canvas><b>Moments Locaux</b></div><h2>On fait quoi ce soir ?</h2><p>Repère les sorties autour de toi, garde tes coups de cœur dans ton agenda et invite tes amis.</p><label for="city">Ta ville de départ</label><input id="city" placeholder="Ville ou quartier" autocomplete="off"><div class="chips"></div><p class="fine">Ta ville est visible sur ton profil. Tu peux explorer d’autres villes sans la modifier.</p>'
+ foot.innerHTML=button('next','Choisir mes envies')
+ const input=$('#city');input.value=city
+ function suggestions(){const term=input.value.trim().toLowerCase();const found=cities.filter(c=>c.toLowerCase().includes(term));$('.chips').innerHTML=found.map(x=>'<button aria-pressed="'+(x===city)+'">'+(city===x?'✓ ':'')+x+'</button>').join('')||'Démo disponible à Fontoy, Metz et Thionville.'
+ $('.chips').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{city=found[i];input.value=city;input.blur();suggestions()});$('#next').disabled=!city}
+ input.oninput=()=>{city='';suggestions()};input.onfocus=()=>input.select();suggestions();scene()
+ }else if(n===1){
+ panel.innerHTML='<small>Autour de '+city+'</small><h2>Qu’est-ce qui te tente ?</h2><p>Choisis tes thèmes préférés ou garde un peu de tout.</p><div class="tiles">'+themes.map((a,i)=>'<button class="tile" style="background-image:url('+img(i)+')"><i aria-hidden="true"></i>'+a+'</button>').join('')+'</div>'
+ foot.innerHTML=button('next','Créer mon profil')
+ function mark(){document.querySelectorAll('.tile').forEach((b,i)=>{const a=chosen.includes(i);b.setAttribute('aria-pressed',a);b.firstChild.textContent=a?'✓':'+';b.onclick=()=>{chosen=a?chosen.filter(x=>x!==i):[...chosen,i];liked=false;reminder='';mark()}});$('#next').textContent=chosen.length?'Continuer avec ma sélection':'Continuer avec tous les thèmes'}
+ mark()
+ }else if(n===2){
+ panel.innerHTML='<div class="person"><div class="avatar"></div><div><h3 id="alias"></h3>'+city+'</div></div><h2>Comment t’appeler ?</h2><p>Les autres membres verront ton pseudo et ta ville. Tu pourras ajouter ton portrait plus tard.</p><label for="name">Prénom ou pseudo</label><input id="name" maxlength="30" placeholder="Ton pseudo" autocomplete="off"><label for="who">Qui peut t’écrire ?</label><select id="who"><option>Mes contacts mutuels</option><option>Tous les membres connectés</option></select><p class="fine" id="hint"></p>'
+ foot.innerHTML=button('next','Voir les sorties à '+city)
+ const user=$('#name');user.value=name;user.oninput=()=>{name=user.value.trim();$('#alias').textContent=name||'Ton profil';$('.avatar').textContent=name?Array.from(name)[0].toUpperCase():'?';$('#next').disabled=!name};user.oninput()
+ const who=$('#who');who.selectedIndex=friends?0:1;who.onchange=()=>{friends=!who.selectedIndex;$('#hint').textContent=friends?'Seules les personnes que tu suis et qui te suivent peuvent t’écrire.':'Même les membres que tu ne suis pas peuvent t’écrire.'};who.onchange()
+ }else{
+ const index=chosen[0]??0
+ panel.innerHTML='<small>'+city+' · Autour de toi</small><h2 id="hello"></h2><div class="tiles"><div class="tile" style="background-image:url(../assets/images/home/widgets/tonight.png)"><strong>12</strong>Ce soir</div><div class="tile" style="background-image:url(../assets/images/home/widgets/free.png)"><strong>5</strong>Gratuites</div></div><div class="row"><h3>Où sortir ?</h3><div><button id="list" class="tab">Liste</button> <button id="map" class="tab">Carte</button></div></div><div style="height:10px"></div><div id="event"></div><div id="help"></div>'
+ $('#hello').textContent='Bonjour '+name+' !';$('#hello').style.overflowWrap='anywhere'
+ function proposal(){const m=mode==='map';$('#map').setAttribute('aria-pressed',m);$('#list').setAttribute('aria-pressed',!m)
+ $('#event').innerHTML='<div class="poster '+(m?'map':'')+'" style="'+(m?'':'background-image:url('+img(index)+')')+'">'+(m?'<div class="pin">●</div>':'<span>19 h 30 · '+city+'</span>')+'<b>'+titles[index]+'</b><button class="heart" aria-label="'+(liked?'Retirer des favoris':'Ajouter aux favoris')+'" aria-pressed="'+liked+'">'+(liked?'♥':'♡')+'</button></div>'
+ $('.heart').onclick=()=>{liked=!liked;reminder='';proposal();$('#help').scrollIntoView({block:'nearest',behavior:motion?'smooth':'instant'})}
+ $('#help').innerHTML=liked?'<div class="card" role="status"><b>Ajouté à ton agenda</b><p>'+(reminder||'Tu veux un rappel avant la sortie ?')+'</p>'+(reminder?'':'<button id="yes">Oui, me prévenir</button><button id="no">Plus tard</button>')+'</div>':'<div class="bubble"><img alt="Lumia" src="../assets/images/lumia-avatar.png"><span>Cette sortie te plaît ? Touche le cœur pour la garder dans ton agenda.</span></div>'
+ if($('#yes')){$('#yes').onclick=()=>{reminder='Demande de notification simulée.';proposal()};$('#no').onclick=()=>{reminder='Tu pourras activer les rappels plus tard.';proposal()}}}
+ $('#map').onclick=()=>{mode='map';proposal()};$('#list').onclick=()=>{mode='list';proposal()};proposal()
+ foot.innerHTML=button('reset','Rejouer le parcours','skip');$('#reset').onclick=()=>{city=name=reminder='';friends=true;chosen=[];liked=false;mode='list';render(0)}
+ }
+ if($('#next'))$('#next').onclick=()=>render(n+1)
+ panel.scrollTop=0
+ if(animate&&motion){panel.animate([{opacity:0,transform:'translateX('+dir*16+'px)'},{opacity:1,transform:'none'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});panel.querySelectorAll('.tile,.person,.poster').forEach((b,i)=>b.animate([{opacity:0,transform:'translateY(12px) scale(.96)'},{opacity:1,transform:'none'}],{duration:330,delay:i*40,fill:'backwards',easing:'ease-out'}))}
+}
+$('#back').onclick=()=>render(Math.max(0,page-1))
+$('nav').onclick=e=>{if(!e.target.dataset.to)return;const n=+e.target.dataset.to;if(n>0&&!city)city='Fontoy';if(n===3&&!name)name='Camille';render(n)}
+render(0)
+</script></html>
