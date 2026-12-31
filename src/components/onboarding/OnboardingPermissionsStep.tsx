@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
-import { Check } from 'lucide-react-native';
+import { Check, Bell } from 'lucide-react-native';
+import { OnboardingPreview } from './OnboardingPanels';
 import { BrandIcon, type BrandIconName } from '@/components/ui/BrandIcon';
 import { features } from '@/config/features';
 import { borderRadius, colors, minimumTouchTarget, spacing, typography } from '@/constants/theme';
@@ -190,7 +191,12 @@ export function OnboardingPermissionsStep({ pack, onChange, local, access }: Pro
   return (
     <View style={styles.wrap}>
       <Text style={styles.title} accessibilityRole="header">À ton rythme</Text>
-      <Text style={styles.subtitle}>{local ? 'Choisis où et quand découvrir les nouvelles sorties.' : 'Aucun récap local. Choisis tes limites pour les autres alertes.'}</Text>
+      <OnboardingPreview
+        title={local ? (pack.frequency === 'daily' ? 'Chaque jour à 18 h' : 'Le jeudi à 18 h') : 'L’essentiel'}
+        detail={onboardingPackLines(pack, local).slice(-1)[0]}
+      >
+        <Bell color={colors.primary[100]} size={28} />
+      </OnboardingPreview>
       <View style={styles.adjustPanel}>
         {local && <>
           <ChoiceGroup label="Rayon">
@@ -312,13 +318,8 @@ const styles = StyleSheet.create({
   summary: { gap: spacing.sm, padding: spacing.md, borderRadius: borderRadius.lg, backgroundColor: colors.brand.surfaceMuted },
   title: {
     ...typography.h2,
-    letterSpacing: -0.6,
+    letterSpacing: -1.1,
     color: colors.brand.text,
-  },
-  subtitle: {
-    ...typography.body,
-    color: colors.brand.textSecondary,
-    lineHeight: 22,
   },
   row: {
     minHeight: 76,
@@ -379,9 +380,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   choiceLabel: {
-    ...typography.bodySmall,
+    ...typography.label,
     color: colors.brand.text,
-    fontWeight: '600',
   },
   chipRow: {
     flexDirection: 'row',
@@ -389,19 +389,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
+    minWidth: 44,
     minHeight: 44,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 12,
     paddingVertical: spacing.xs,
     borderRadius: borderRadius.full,
     borderWidth: 1,
     borderColor: colors.brand.line,
-    backgroundColor: colors.brand.surface,
+    backgroundColor: colors.brand.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipActive: {
-    backgroundColor: colors.brand.secondary,
-    borderColor: colors.brand.secondary,
+    backgroundColor: colors.brand.ink,
+    borderColor: colors.brand.ink,
   },
   chipText: {
     ...typography.caption,
@@ -409,7 +410,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   chipTextActive: {
-    color: colors.brand.onAccent,
+    color: colors.brand.page,
   },
   proximity: {
     flexDirection: 'row',

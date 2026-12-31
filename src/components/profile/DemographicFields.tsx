@@ -47,13 +47,15 @@ export function demographicSummary(value: Demographics) {
 }
 
 type Props = {
+  heading?: string;
   value: Demographics;
   onChange: (next: Demographics) => void;
 };
 
-export function DemographicFields({ value, onChange }: Props) {
+export function DemographicFields({ value, onChange, heading }: Props) {
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, heading && styles.section]}>
+      {heading && <Text style={styles.heading}>{heading}</Text>}
       <Text style={styles.note}>
         Facultatif. Ces réponses servent seulement à recevoir des messages qui te concernent. Tu peux tout passer.
       </Text>
@@ -86,6 +88,8 @@ export function DemographicFields({ value, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
+  section: { backgroundColor: colors.brand.surface, padding: spacing.md, borderRadius: borderRadius.lg, marginTop: spacing.sm, gap: spacing.sm },
+  heading: { ...typography.h5, color: colors.brand.text },
   wrap: {
     marginTop: spacing.lg,
     gap: spacing.md,

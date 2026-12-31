@@ -12,11 +12,11 @@ import {
   ActivityIndicator,
   Platform,
   Alert,
-  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Building2,
+  MapPinCheck,
   Compass,
   ImagePlus,
   Briefcase,
@@ -28,14 +28,13 @@ import { BackIcon, LocationIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
 import { DemographicFields, demographicSummary } from '@/components/profile/DemographicFields';
 import { EMPTY_DEMOGRAPHICS, getDemographics, saveDemographics, type Demographics } from '@/services/demographics.service';
-import { AppBackground, Button, PushButton, UserAvatar } from '../../components/ui';
-import { BrandIcon } from '@/components/ui/BrandIcon';
+import { OnboardingPreview, OnboardingProgress } from '@/components/onboarding/OnboardingPanels';
+import { Button, PushButton, UserAvatar } from '../../components/ui';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { onboardingSteps, type StepId } from '@/utils/onboarding';
 import { CATEGORY_VISUAL_LABELS } from '@/constants/category-visuals';
 import { OnboardingNeighborhood } from '@/components/onboarding/OnboardingNeighborhood';
 import { AvatarPresetPicker } from '@/components/onboarding/AvatarPresetPicker';
-import { isRemoteAvatarUrl } from '@/constants/avatar-presets';
 import { OnboardingTiersStep } from '@/components/onboarding/OnboardingTiersStep';
 import { OnboardingEclaireurCtaStep } from '@/components/onboarding/OnboardingEclaireurCtaStep';
 import { OnboardingThemesStep } from '@/components/onboarding/OnboardingThemesStep';
@@ -110,8 +109,6 @@ export default function OnboardingScreen() {
   const { profile, user, refreshProfile } = useAuth();
   const { pickImage, takePhoto } = useImagePicker();
   const insets = useSafeAreaInsets();
-  const { height: viewportHeight } = useWindowDimensions();
-  const compactPortrait = viewportHeight < 700;
   const locationInputRef = useRef<TextInput | null>(null);
   const { scrollViewRef, registerFieldRef, handleInputFocus, handleScroll } = useAutoScrollOnFocus();
 
@@ -672,7 +669,7 @@ export default function OnboardingScreen() {
       }}>
       <View style={styles.selectionCopy}>
         <Text style={styles.label}>{stepLabels[id]}</Text>
-        <Text style={styles.helper}>{detail}</Text>
+        <Text style={styles.reviewDetail}>{detail}</Text>
       </View>
       <Text style={styles.editLocationText}>Modifier</Text>
     </TouchableOpacity>
@@ -697,7 +694,6 @@ export default function OnboardingScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}
     >
-      <AppBackground opacity={0.35} />
       <View style={[styles.chrome, { paddingTop: insets.top + spacing.sm }]}>
         {isReplay ? (
           <View style={styles.replayTopBar}>
@@ -724,7 +720,6 @@ export default function OnboardingScreen() {
                 accessibilityLabel="Revenir à l'étape précédente"
               >
                 <BackIcon size={20} color={colors.brand.text} />
-                <Text style={styles.backText}>Retour</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.closeButton}
@@ -740,35 +735,18 @@ export default function OnboardingScreen() {
         ) : (
           <View style={styles.stepHeader}>
             <View style={styles.stepHeaderRow}>
-              {stepIndex === 0 && !editing ? <BrandMark size={30} /> : <TouchableOpacity
+              {stepIndex === 0 && !editing ? <View style={styles.brandSlot}><BrandMark size={30} /></View> : <TouchableOpacity
                 style={styles.backButton}
                 onPress={goBack}
                 accessibilityRole="button"
                 accessibilityLabel="Revenir à l'étape précédente"
               >
                 <BackIcon size={20} color={colors.brand.text} />
-                <Text style={styles.backText}>Retour</Text>
               </TouchableOpacity>}
               <Text style={styles.progressLabel}>
-                {stepLabels[stepId] ?? 'Étape'} · {Math.max(1, progressSteps.indexOf(stepId) + 1)} / {progressSteps.length}
+                {stepLabels[stepId] ?? 'Étape'} · {progressSteps.indexOf(stepId) + 1} / {progressSteps.length}
               </Text>
-            </View>
-            <View
-              style={styles.progressBar}
-              accessible
-              accessibilityRole="progressbar"
-              accessibilityLabel="Progression du profil"
-              accessibilityValue={{ min: 0, max: progressSteps.length, now: progressSteps.indexOf(stepId) + 1 }}
-            >
-              {progressSteps.map((id, idx) => (
-                <View
-                  key={id}
-                  style={[
-                    styles.progressStep,
-                    progressSteps.indexOf(stepId) >= idx && styles.progressStepActive,
-                  ]}
-                />
-              ))}
+              <OnboardingProgress current={progressSteps.indexOf(stepId) + 1} total={progressSteps.length} />
             </View>
           </View>
         )}
@@ -779,7 +757,7 @@ export default function OnboardingScreen() {
         style={styles.container}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: spacing.lg, paddingBottom: spacing.lg },
+          { paddingTop: spacing.md, paddingBottom: spacing.lg },
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -791,7 +769,7 @@ export default function OnboardingScreen() {
         {stepId === 'identity' && (
           <View key="identity" style={styles.stepContainer}>
             <Text style={styles.stepTitle} accessibilityRole="header">
-              {features.diffuseur ? 'Qui es-tu ici ?' : 'Faisons connaissance'}
+              {features.diffuseur ? 'Qui es-tu ici ?' : 'Comment t’appeler ?'}
             </Text>
             <Text style={styles.helper}>
               {features.diffuseur
@@ -800,7 +778,6 @@ export default function OnboardingScreen() {
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Ton prénom ou pseudo public</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Ton prénom ou un pseudo"
@@ -815,28 +792,15 @@ export default function OnboardingScreen() {
               />
             </View>
 
-            <View style={[styles.avatarIntro, styles.avatarIntroCompact]}>
-              <Text style={[styles.helper, styles.avatarIntroCopy]}>
-                Crée ton avatar, ajoute une photo ou garde tes initiales. Ton portrait sera public.
-              </Text>
-              <View style={styles.avatarPreviewWrap}>
-                <UserAvatar uri={avatarUrl || null} name={displayName} size={compactPortrait ? 56 : 72} />
-              </View>
-            </View>
+            <Text style={styles.meta}>Ton pseudo et ton portrait sont visibles par les membres.</Text>
             <AvatarPresetPicker
+              previewName={displayName}
               selectedUrl={avatarUrl || null}
               onSelectPreset={setAvatarUrl}
               onPressPhoto={chooseAvatarPhoto}
               photoBusy={uploadTarget === 'avatar'}
             />
-            {avatarUrl && uploadTarget !== 'avatar' ? (
-              <Text style={styles.avatarHint}>
-                {isRemoteAvatarUrl(avatarUrl)
-                  ? 'Touche Photo pour remplacer l’image.'
-                  : 'Personnalise ce portrait, ou choisis-en un autre, ou une photo.'}
-              </Text>
-            ) : null}
-            <DemographicFields value={demographics} onChange={value => { demographicsEdited.current = true; setDemographics(value); }} />
+            <DemographicFields heading="Un peu plus sur toi" value={demographics} onChange={value => { demographicsEdited.current = true; setDemographics(value); }} />
 
             {features.diffuseur ? (
               <View style={styles.inputGroup}>
@@ -1010,12 +974,12 @@ export default function OnboardingScreen() {
         {stepId === 'location' && (
           <View key="location" style={styles.stepContainer}>
             <Text style={styles.stepTitle} accessibilityRole="header">
-              {isProfessionnel ? 'Où es-tu basé ?' : 'Quelle est ta commune ?'}
+              {isProfessionnel ? 'Où es-tu basé ?' : 'Où veux-tu sortir ?'}
             </Text>
             <Text style={styles.helper}>
               {isProfessionnel
                 ? 'Tes publications s’ancrent sur ce territoire.'
-                : 'Ta ville apparaît sur ton profil et sert de repère sans GPS. Tu peux explorer d’autres quartiers sans la modifier.'}
+                : 'Ta ville apparaît sur ton profil et sert de point de départ sans GPS. Tu pourras explorer d’autres villes à tout moment.'}
             </Text>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Ville ou quartier</Text>
@@ -1065,24 +1029,18 @@ export default function OnboardingScreen() {
               </View>
             ) : null}
             {selectedAddress ? (
-              <View style={styles.selection}>
-                <BrandIcon name="pin" size={28} active />
-                <View style={styles.selectionCopy}>
-                  <Text style={styles.meta}>✓ Ton point de départ</Text>
-                  <Text style={styles.info}>{selectedAddress.label}</Text>
-                </View>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Modifier le lieu sélectionné"
-                  style={styles.editLocation}
-                  onPress={() => {
-                    handleSearchChange('');
-                    locationInputRef.current?.focus();
-                  }}
-                >
-                  <Text style={styles.editLocationText}>Modifier</Text>
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={'Modifier le lieu sélectionné, ' + selectedAddress.label}
+                onPress={() => {
+                  handleSearchChange('');
+                  locationInputRef.current?.focus();
+                }}
+              >
+                <OnboardingPreview title={selectedAddress.label} detail="Ton point de départ · Modifier  ›">
+                  <MapPinCheck size={30} color={colors.primary[100]} />
+                </OnboardingPreview>
+              </TouchableOpacity>
             ) : null}
             {selectedAddress && <PermissionAction access={access} kind="location" />}
           </View>
@@ -1113,8 +1071,8 @@ export default function OnboardingScreen() {
               selected={themeSlugs}
               onToggle={toggleThemeSlug}
               onSelectAll={(slugs) => setThemeSlugs(slugs)}
-              title="Qu’est-ce qui t’attire ?"
-              subtitle="Choisis ce qui te plaît. Sans sélection, découvre tous les thèmes."
+              title="Qu’est-ce qui te tente ?"
+              subtitle="Choisis tes univers préférés ou garde un peu de tout."
               emptyHint="Tous les thèmes"
             />
           </View>
@@ -1234,15 +1192,13 @@ export default function OnboardingScreen() {
 
         {stepId === 'review' && (
           <View style={styles.stepContainer}>
-            <Text style={styles.stepTitle} accessibilityRole="header">Tout te convient ?</Text>
+            <Text style={styles.stepTitle} accessibilityRole="header">Ça te ressemble ?</Text>
             <Text style={styles.helper}>Vérifie tes choix. Tu pourras les modifier dans tes paramètres.</Text>
-            <View style={styles.reviewHero}>
-              <UserAvatar uri={avatarUrl || null} name={displayName} size={64} />
-              <View style={styles.selectionCopy}>
-                <Text style={styles.stepTitle}>{displayName.trim()}</Text>
-                <Text style={styles.helper}>{selectedAddress?.city || selectedAddress?.label}</Text>
+            <OnboardingPreview title={displayName.trim()} detail={selectedAddress?.city || selectedAddress?.label || ''}>
+              <View style={styles.avatarRing}>
+                <UserAvatar uri={avatarUrl || null} name={displayName} size={62} />
               </View>
-            </View>
+            </OnboardingPreview>
             {reviewRow('identity', [avatarUrl ? 'Portrait personnalisé' : 'Initiales', ...demographicSummary(demographics)].join(' · '))}
             {reviewRow('location', [selectedAddress?.label, access.phone.location === 'granted' ? 'GPS autorisé' : 'Sans GPS'].join(' · '))}
             {!isProfessionnel && reviewRow('themes', themeSlugs.map(slug => CATEGORY_VISUAL_LABELS[slug as CategoryVisualSlug] ?? slug).join(' · ') || 'Tous les thèmes')}
@@ -1360,10 +1316,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  chrome: { paddingHorizontal: spacing.lg, backgroundColor: colors.brand.page },
-  content: { paddingHorizontal: spacing.lg, flexGrow: 1 },
+  chrome: { paddingHorizontal: 20, backgroundColor: colors.brand.page },
+  content: { paddingHorizontal: 20, flexGrow: 1 },
   footer: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 20,
     paddingTop: spacing.md,
     backgroundColor: colors.brand.page,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1371,7 +1327,6 @@ const styles = StyleSheet.create({
   },
   secondaryFooterButton: { minHeight: 44, width: '100%', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm },
   secondaryFooterText: { ...typography.label, color: colors.brand.textSecondary, textAlign: 'center' },
-  editLocation: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   editLocationText: { ...typography.label, color: colors.brand.text, textDecorationLine: 'underline' },
   replayTopBar: {
     alignItems: 'flex-end',
@@ -1390,49 +1345,27 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   stepHeader: {
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
     gap: spacing.sm,
   },
+  brandSlot: { width: 44, height: 44, justifyContent: 'center' },
   stepHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 44,
+    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand.surfaceMuted,
+    alignItems: 'center', justifyContent: 'center',
   },
-  backText: {
-    ...typography.bodySmall,
-    color: colors.brand.text,
-    fontWeight: '600',
-  },
-  progressLabel: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-  },
-  progressBar: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  progressStep: {
-    flex: 1,
-    height: 4,
-    backgroundColor: colors.neutral[200],
-    borderRadius: 2,
-  },
-  progressStepActive: {
-    backgroundColor: colors.brand.secondary,
-  },
+  progressLabel: { ...typography.label, color: colors.brand.text, flexShrink: 1, textAlign: 'center', paddingHorizontal: 6 },
   stepContainer: {
-    gap: spacing.md,
+    gap: 12,
     marginBottom: spacing.lg,
   },
   stepTitle: {
     ...typography.h2,
-    letterSpacing: -0.6,
+    letterSpacing: -1.1,
     color: colors.brand.text,
   },
   inputGroup: {
@@ -1544,17 +1477,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.premium,
   },
   helper: {
-    ...typography.body,
-    lineHeight: 24,
+    ...typography.bodySmall,
+    lineHeight: 21,
     color: colors.brand.textSecondary,
   },
   meta: {
     ...typography.caption,
     color: colors.brand.textSecondary,
-  },
-  info: {
-    ...typography.body,
-    color: colors.brand.text,
   },
   searchStatus: {
     flexDirection: 'row',
@@ -1578,36 +1507,12 @@ const styles = StyleSheet.create({
     color: colors.brand.text,
     flex: 1,
   },
-  reviewHero: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md, backgroundColor: colors.brand.surfaceMuted, borderRadius: borderRadius.lg },
+  avatarRing: { borderWidth: 2, borderColor: colors.brand.secondary, borderRadius: 60, padding: 3 },
+  reviewDetail: { ...typography.bodySmall, color: colors.brand.textSecondary },
   reviewCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.sm, backgroundColor: colors.brand.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.brand.line },
-  selection: {
-    backgroundColor: colors.brand.surfaceMuted, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.brand.line,
-  },
   selectionCopy: {
     flex: 1,
     gap: 2,
-  },
-  avatarIntro: { gap: spacing.md },
-  avatarIntroCompact: { flexDirection: 'row', alignItems: 'center' },
-  avatarIntroCopy: { flex: 1 },
-  avatarPreviewWrap: {
-    alignSelf: 'center',
-    borderRadius: 68,
-    padding: spacing.sm,
-    marginVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.neutral[300],
-  },
-  avatarHint: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-    textAlign: 'center',
   },
   coverUpload: {
     height: 120,

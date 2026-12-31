@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Camera, ChevronRight, SlidersHorizontal } from 'lucide-react-native';
 import {
   AVATAR_PRESETS,
@@ -11,6 +11,7 @@ import {
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 import { haptics } from '@/utils/haptics';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { OnboardingPreview } from './OnboardingPanels';
 import { AvatarEditorModal } from './AvatarEditorModal';
 
 const COLS = 4;
@@ -20,43 +21,21 @@ type Props = {
   onSelectPreset: (url: string) => void;
   onPressPhoto: () => void;
   photoBusy?: boolean;
+  previewName?: string;
 };
 
-export function AvatarPresetPicker({ selectedUrl, onSelectPreset, onPressPhoto, photoBusy = false }: Props) {
+export function AvatarPresetPicker({ selectedUrl, onSelectPreset, onPressPhoto, photoBusy = false, previewName }: Props) {
+  const compact = previewName !== undefined;
   const [gridWidth, setGridWidth] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const gap = spacing.sm;
-  const cell = gridWidth > 0 ? Math.floor((gridWidth - gap * (COLS - 1)) / COLS) : 72;
+  const cell = compact ? 68 : gridWidth > 0 ? Math.floor((gridWidth - gap * (COLS - 1)) / COLS) : 72;
   const photoSelected = isRemoteAvatarUrl(selectedUrl);
   const illustrated = getIllustratedAvatar(selectedUrl);
   const customSelected = !!illustrated && !isPresetAvatarUrl(selectedUrl);
 
-  return (
-    <View style={styles.container}>
-      <TouchableOpacity
-        style={[styles.customize, customSelected && styles.customizeSelected]}
-        onPress={() => { Keyboard.dismiss(); haptics.selection(); setEditorOpen(true); }}
-        disabled={photoBusy}
-        accessibilityRole="button"
-        accessibilityLabel={customSelected ? 'Modifier mon avatar personnalisé' : 'Créer ou personnaliser mon avatar'}
-        accessibilityState={{ disabled: photoBusy }}
-      >
-        {illustrated ? <UserAvatar uri={selectedUrl} size={52} /> : (
-          <View style={styles.customizeIcon}><SlidersHorizontal size={24} color={colors.brand.text} /></View>
-        )}
-        <View style={styles.customizeCopy}>
-          <Text style={styles.customizeTitle}>{customSelected ? 'Modifier mon avatar' : illustrated ? 'Personnaliser ce portrait' : 'Créer mon avatar'}</Text>
-          <Text style={styles.customizeHint}>Visage, coiffure, couleurs… à ton image.</Text>
-        </View>
-        <ChevronRight size={20} color={colors.brand.text} />
-      </TouchableOpacity>
-      <View
-        style={styles.grid}
-        onLayout={(event) => {
-          const next = Math.round(event.nativeEvent.layout.width);
-          if (next > 0 && next !== gridWidth) setGridWidth(next);
-        }}
-      >
+  const portraits = (
+    <>
         <TouchableOpacity
           style={[styles.cell, { width: cell, height: cell }, photoSelected && styles.cellSelected]}
           onPress={onPressPhoto}
@@ -97,7 +76,49 @@ export function AvatarPresetPicker({ selectedUrl, onSelectPreset, onPressPhoto, 
             </TouchableOpacity>
           );
         })}
-      </View>
+    </>
+  );
+
+  return (
+    <View style={styles.container}>
+      <TouchableOpacity
+        style={!compact && [styles.customize, customSelected && styles.customizeSelected]}
+        onPress={() => { Keyboard.dismiss(); haptics.selection(); setEditorOpen(true); }}
+        disabled={photoBusy}
+        accessibilityRole="button"
+        accessibilityLabel={customSelected ? 'Modifier mon avatar personnalisé' : 'Créer ou personnaliser mon avatar'}
+        accessibilityState={{ disabled: photoBusy }}
+      >
+        {compact ? (
+          <OnboardingPreview title={previewName.trim() || 'Ton profil'}
+            detail={customSelected ? 'Modifier mon avatar  ›' : 'Créer mon avatar  ›'}>
+            <View style={styles.ring}>
+              <UserAvatar uri={selectedUrl} name={previewName} size={62} />
+            </View>
+          </OnboardingPreview>
+        ) : (
+          <>
+            {illustrated ? <UserAvatar uri={selectedUrl} size={52} /> : (
+              <View style={styles.customizeIcon}><SlidersHorizontal size={24} color={colors.brand.text} /></View>
+            )}
+            <View style={styles.customizeCopy}>
+              <Text style={styles.customizeTitle}>{customSelected ? 'Modifier mon avatar' : illustrated ? 'Personnaliser ce portrait' : 'Créer mon avatar'}</Text>
+              <Text style={styles.customizeHint}>Visage, coiffure, couleurs… à ton image.</Text>
+            </View>
+            <ChevronRight size={20} color={colors.brand.text} />
+          </>
+        )}
+      </TouchableOpacity>
+      {compact ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.strip} accessibilityLabel="Photo et portraits disponibles">
+          {portraits}
+        </ScrollView>
+      ) : (
+        <View style={styles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
+          {portraits}
+        </View>
+      )}
       {editorOpen && (
         <AvatarEditorModal
           initialUrl={selectedUrl}
@@ -117,6 +138,8 @@ const styles = StyleSheet.create({
   customizeCopy: { flex: 1 },
   customizeTitle: { ...typography.bodySmall, fontWeight: '700', color: colors.brand.text },
   customizeHint: { ...typography.caption, color: colors.brand.textSecondary, marginTop: 4 },
+  ring: { borderWidth: 2, borderColor: colors.brand.secondary, borderRadius: 60, padding: 3 },
+  strip: { gap: spacing.sm, alignItems: 'center', paddingRight: 4 },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

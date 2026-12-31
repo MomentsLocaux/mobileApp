@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Check, CheckCheck } from 'lucide-react-native';
+import { Check, Plus } from 'lucide-react-native';
 import {
   CATEGORY_VISUAL_LABELS,
   CATEGORY_VISUAL_SLUGS,
   type CategoryVisualSlug,
 } from '@/constants/category-visuals';
+import { getCategoryColor, getCategoryTextColor } from '@/constants/categories';
 import { getCategoryHint } from '@/constants/category-hints';
 
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
@@ -14,6 +15,7 @@ import { useTaxonomy } from '@/hooks/useTaxonomy';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
 import { haptics } from '@/utils/haptics';
 
+// Offline copies of the event-media/category-defaults collection.
 const covers: Record<CategoryVisualSlug, number> = {
   'arts-culture': require('../../../assets/images/onboarding/arts-culture.jpg'),
   'ateliers-apprentissage': require('../../../assets/images/onboarding/ateliers-apprentissage.jpg'),
@@ -26,6 +28,18 @@ const covers: Record<CategoryVisualSlug, number> = {
   'sport-loisirs': require('../../../assets/images/onboarding/sport-loisirs.jpg'),
   'vie-locale': require('../../../assets/images/onboarding/vie-locale.jpg'),
 };
+
+function CategoryCover({ slug, url }: { slug: CategoryVisualSlug; url?: string | null }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const remote = url && url !== failedUrl ? url : undefined;
+  return (
+    <Image accessible={false} style={StyleSheet.absoluteFill} resizeMode="cover"
+      source={remote ? { uri: remote } : covers[slug]}
+      defaultSource={covers[slug]}
+      onError={remote ? () => setFailedUrl(remote) : undefined}
+    />
+  );
+}
 
 type Props = {
   selected: string[];
@@ -85,14 +99,10 @@ export function OnboardingThemesStep({
           accessibilityRole="checkbox"
           accessibilityState={{ checked: allSelected }}
           aria-checked={allSelected}
-          accessibilityLabel={allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
+          accessibilityLabel={allSelected ? 'Effacer' : 'Tout choisir'}
         >
-          <CheckCheck
-            size={16}
-            color={allSelected ? colors.brand.primary : colors.brand.secondary}
-          />
           <Text style={[styles.selectAllText, allSelected && styles.selectAllTextActive]}>
-            {allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
+            {allSelected ? 'Effacer' : 'Tout choisir'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -102,23 +112,27 @@ export function OnboardingThemesStep({
           const category = categoriesMap[slug];
           const label = category?.label?.trim() || CATEGORY_VISUAL_LABELS[slug];
           const hint = getCategoryHint(slug);
+          const categoryColor = getCategoryColor(slug);
           return (
             <TouchableOpacity
               key={slug}
               onPress={() => onToggle(slug)}
               activeOpacity={0.75}
-              style={[styles.categoryCard, active && styles.selected]}
+              style={styles.categoryCard}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: active }}
               aria-checked={active}
               accessibilityLabel={`Catégorie ${label}. ${hint}`}
             >
-              <Image accessible={false} source={covers[slug]} style={StyleSheet.absoluteFill} resizeMode="cover" />
-              <LinearGradient style={StyleSheet.absoluteFill} colors={['#09281B12', '#09281BEF']} />
-              <View style={[styles.categoryCheck, active && styles.checked]}>
-                {active && <Check size={17} color={colors.brand.onAccent} strokeWidth={3} />}
+              <CategoryCover slug={slug} url={category?.default_cover_url} />
+              <LinearGradient style={StyleSheet.absoluteFill} locations={[0, 0.38, 1]} colors={['#09281B00', '#09281B00', '#09281BEB']} />
+              <View style={[styles.categoryCheck, active && { backgroundColor: categoryColor }]}>
+                {active ? <Check size={16} color={getCategoryTextColor(slug)} strokeWidth={3} /> : <Plus size={16} color={colors.brand.page} strokeWidth={2.5} />}
               </View>
               <Text style={styles.categoryLabel}>{label}</Text>
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.outline,
+                { borderColor: categoryColor, borderWidth: active ? 3 : 1.5 },
+              ]} />
             </TouchableOpacity>
           );
         })}
@@ -133,15 +147,16 @@ const styles = StyleSheet.create({
   },
   title: {
     ...typography.h2,
-    letterSpacing: -0.6,
+    letterSpacing: -1.1,
     color: colors.brand.text,
   },
   subtitle: {
-    ...typography.body,
+    ...typography.bodySmall,
     color: colors.brand.textSecondary,
     lineHeight: 22,
   },
   categoryHeaderRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
     gap: spacing.sm,
   },
   selectionHint: {
@@ -173,16 +188,15 @@ const styles = StyleSheet.create({
   },
   categoryList: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
   categoryCard: {
-    width: '49%', minHeight: 116, overflow: 'hidden', justifyContent: 'flex-end',
-    borderWidth: 3, borderColor: colors.brand.page, borderRadius: borderRadius.lg,
+    width: '49%', minHeight: 124, overflow: 'hidden', justifyContent: 'flex-end',
+    borderRadius: 20,
     paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, paddingTop: 40, backgroundColor: colors.brand.text,
   },
-  selected: { borderColor: colors.brand.secondary },
+  outline: { borderRadius: 20 },
   categoryLabel: { ...typography.label, color: '#FFFFFF' },
   categoryCheck: {
     position: 'absolute', top: spacing.sm, right: spacing.sm, width: 24, height: 24,
     borderRadius: 12, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#12372E66',
     alignItems: 'center', justifyContent: 'center',
   },
-  checked: { backgroundColor: colors.brand.secondary },
 });

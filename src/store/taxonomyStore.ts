@@ -9,6 +9,7 @@ export type Category = {
   label: string;
   icon: string | null;
   color: string | null;
+  default_cover_url?: string | null;
   position: number;
 };
 
@@ -95,6 +96,18 @@ export function getTaxonomyCacheSnapshot(): TaxonomyCache | null {
   };
 }
 
+async function loadCategories() {
+  const request = supabase.from('event_category')
+    .select('id, slug, label, icon, color, position, default_cover_url')
+    .order('position', { ascending: true });
+  const result = await request;
+  // Older environments can still use the bundled category covers.
+  if (!result.error?.message.includes('default_cover_url')) return result;
+  return supabase.from('event_category')
+    .select('id, slug, label, icon, color, position')
+    .order('position', { ascending: true });
+}
+
 export const useTaxonomyStore = create<TaxonomyState>((set, get) => ({
   categories: [],
   subcategories: [],
@@ -112,10 +125,7 @@ export const useTaxonomyStore = create<TaxonomyState>((set, get) => ({
 
     try {
       const [catRes, subRes, tagRes] = await Promise.all([
-        supabase
-          .from('event_category')
-          .select('id, slug, label, icon, color, position')
-          .order('position', { ascending: true }),
+        loadCategories(),
         supabase
           .from('event_subcategory')
           .select('id, category_id, slug, label, position')
