@@ -22,6 +22,12 @@ export function listAdIndexes(eventCount: number): number[] {
   return indexes;
 }
 
+// The same position has one identity across widgets, searches and the map drawer.
+export function listAdSlot(index: number, eventCount: number, active: boolean): string | null {
+  if (!active || !listAdIndexes(eventCount).includes(index)) return null;
+  return `list-${index}`;
+}
+
 export type AdConsentSnapshot = {
   canRequestAds: boolean;
   consentNotRequired: boolean;
@@ -64,15 +70,15 @@ export function canServeUnit(unitId: string, productionBuild: boolean, testPubli
 }
 
 export function reserveAdSlot(slotId: string, cap = AD_SESSION_CAP): boolean {
-  if (shownSlots.has(slotId) || pendingSlots.has(slotId)) return true;
+  // A remount, filter change or second results view must not reload the same position.
+  if (shownSlots.has(slotId) || pendingSlots.has(slotId)) return false;
   if (shownSlots.size + pendingSlots.size >= cap) return false;
   pendingSlots.add(slotId);
   return true;
 }
 
 export function commitAdImpression(slotId: string): void {
-  pendingSlots.delete(slotId);
-  shownSlots.add(slotId);
+  if (pendingSlots.delete(slotId)) shownSlots.add(slotId);
 }
 
 export function releaseAdSlot(slotId: string): void {

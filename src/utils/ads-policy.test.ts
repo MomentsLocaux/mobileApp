@@ -5,6 +5,7 @@ import {
   canServeUnit,
   commitAdImpression,
   listAdIndexes,
+  listAdSlot,
   planAdRequest,
   releaseAdSlot,
   reserveAdSlot,
@@ -105,6 +106,32 @@ test('session cap counts shown cards and frees a failed load', () => {
   commitAdImpression('detail-b');
   releaseAdSlot('detail-b');
   assert.equal(adSessionSize(), 5);
-  assert.equal(reserveAdSlot('detail-b'), true);
+  assert.equal(reserveAdSlot('detail-b'), false);
+  resetAdSession();
+});
+
+test('widget, list and map reuse slots across sorts and filters, only in the active view', () => {
+  resetAdSession();
+  assert.equal(listAdSlot(7, 7, true), null);
+  assert.equal(listAdSlot(7, 40, false), null);
+  assert.equal(listAdSlot(31, 40, true), null);
+  for (const index of [7, 15, 23]) {
+    const slot = listAdSlot(index, 24, true);
+    assert.ok(slot);
+    assert.equal(reserveAdSlot(slot), true);
+    assert.equal(reserveAdSlot(slot), false);
+    releaseAdSlot(slot);
+    commitAdImpression(slot); // callback after a cancelled load
+    assert.equal(reserveAdSlot(slot), true);
+    commitAdImpression(slot);
+    assert.equal(listAdSlot(index, index + 1, true), slot);
+    assert.equal(reserveAdSlot(slot), false);
+  }
+  assert.equal(adSessionSize(), 3);
+  assert.equal(reserveAdSlot('home'), true);
+  assert.equal(reserveAdSlot('detail-a'), true);
+  assert.equal(reserveAdSlot('detail-b'), false);
+  resetAdSession();
+  assert.equal(reserveAdSlot('list-7'), true);
   resetAdSession();
 });
