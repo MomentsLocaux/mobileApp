@@ -17,6 +17,7 @@ import type { AlbumReactionType } from '@/utils/album-post-reactions';
 import { EventsService } from '@/services/events.service';
 import type { EventWithCreator } from '@/types/database';
 import { getEventImageUrls } from '@/utils/event-card-display';
+import { PostcardMark, PostcardPaper } from './MemoryPostcard';
 import { StoryHeader } from './StoryHeader';
 import { StoryPager } from './StoryPager';
 import { StoryComments } from './StoryComments';
@@ -58,78 +59,51 @@ function useMemoryEvents(items: TerritoryMemory[]) {
   return events;
 }
 
-function Media({ item, event }: { item: TerritoryMemory; event?: EventWithCreator }) {
-  const [failed, setFailed] = useState(false);
-  const [failedCover, setFailedCover] = useState('');
-  const cover = event && getEventImageUrls(event).find((url) => url !== item.imageUrl);
-  const photo = item.kind === 'photo';
+function eventCover(item: TerritoryMemory, event?: EventWithCreator) {
+  return event && getEventImageUrls(event).find((url) => url !== item.imageUrl);
+}
+
+function Backdrop({ uri }: { uri?: string }) {
   return (
-    <View style={styles.mosaic}>
-      <View style={styles.eventTile}>
-        {cover && cover !== failedCover ? (
-          <EventCoverImage
-            uri={cover}
-            recyclingKey={item.eventId}
-            variant="detail"
-            style={StyleSheet.absoluteFill}
-            onError={() => setFailedCover(cover)}
-          />
-        ) : (
-          <LinearGradient style={styles.empty} colors={[colors.primary[700], colors.brand.ink]}>
-            <Images color={white} size={36} />
-          </LinearGradient>
-        )}
-        <StoryHeader event={event} title={item.eventTitle} publishedAt={item.publishedAt} />
-      </View>
-      <View style={styles.memoryTile}>
-        {photo ? (
-          <>
-            {failed ? (
-              <View style={styles.empty}>
-                <Images color={white} size={44} />
-              </View>
-            ) : (
-              <>
-                <Image
-                  source={{ uri: item.imageUrl }}
-                  blurRadius={22}
-                  resizeMode="cover"
-                  style={StyleSheet.absoluteFill}
-                />
-                <EventCoverImage
-                  uri={item.imageUrl}
-                  recyclingKey={item.postId}
-                  variant="detail"
-                  contentFit="contain"
-                  style={StyleSheet.absoluteFill}
-                  onError={() => setFailed(true)}
-                />
-              </>
-            )}
-            <LinearGradient
-              style={StyleSheet.absoluteFill}
-              colors={['transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.94)']}
-              locations={[0.38, 0.72, 1]}
-            />
-          </>
-        ) : (
-          <LinearGradient
-            style={StyleSheet.absoluteFill}
-            colors={[colors.brand.page, colors.brand.surfaceMuted]}
-          />
-        )}
-      </View>
+    <View style={styles.backdrop}>
+      {!!uri && <Image source={{ uri }} blurRadius={32} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+      <LinearGradient
+        style={StyleSheet.absoluteFill}
+        colors={['rgba(0,0,0,0.2)', 'rgba(0,0,0,0.36)', 'rgba(0,0,0,0.90)']}
+      />
+    </View>
+  );
+}
+
+function PrintImage({ uri, id }: { uri: string; id: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={styles.picture}>
+      {failed ? (
+        <Images color={colors.brand.textSecondary} size={32} />
+      ) : (
+        <EventCoverImage
+          uri={uri}
+          recyclingKey={id}
+          variant="detail"
+          contentFit="contain"
+          style={StyleSheet.absoluteFill}
+          onError={() => setFailed(true)}
+        />
+      )}
     </View>
   );
 }
 
 function Caption({
   item,
+  event,
   onOpen,
   onAuthor,
   onReport,
 }: {
   item: TerritoryMemory;
+  event?: EventWithCreator;
   onOpen: () => void;
   onAuthor?: () => void;
   onReport?: () => void;
@@ -137,90 +111,109 @@ function Caption({
   const [expanded, setExpanded] = useState(false);
   const [long, setLong] = useState(false);
   const photo = item.kind === 'photo';
-  const color = photo ? white : colors.brand.ink;
+  const cover = eventCover(item, event);
   const lines = photo ? 2 : 4;
+  const canExpand = long || item.body.length > (photo ? 55 : 90) || item.body.split('\n').length > lines;
   return (
-    <View pointerEvents="box-none" style={styles.mosaic}>
-      <View pointerEvents="none" style={styles.eventTile} />
-      <View pointerEvents="box-none" style={styles.memoryTile}>
-        <View pointerEvents="box-none" style={styles.caption}>
-          <View style={[styles.body, photo && styles.bottom]} pointerEvents="box-none">
-            <ScrollView
-              style={styles.copy}
-              pointerEvents={expanded ? 'auto' : 'none'}
-              scrollEnabled={expanded}
-            >
-              {!photo && (
-                <Text
-                  style={styles.mark}
-                  accessibilityLabel={item.rating ? `Note de ${item.rating} sur 5` : 'Témoignage'}
-                >
-                  {item.rating ? '★'.repeat(item.rating) + '☆'.repeat(5 - item.rating) : '«'}
-                </Text>
-              )}
-              {!!item.body && (
-                <Text
-                  style={[photo ? styles.photoText : styles.quote, { color }]}
-                  onTextLayout={(e) => {
-                    if (e.nativeEvent.lines.length >= lines) setLong(true);
-                  }}
-                  numberOfLines={expanded ? undefined : lines}
-                >
-                  {item.body}
-                </Text>
-              )}
-            </ScrollView>
-            {(long || item.body.length > (photo ? 55 : 90) || item.body.split('\n').length > lines) && (
-              <Pressable
-                style={styles.more}
-                onPress={() => setExpanded(!expanded)}
-                accessibilityRole="button"
-              >
-                <Text style={[typography.label, { color }]}>{expanded ? 'Réduire' : 'Lire la suite'}</Text>
-              </Pressable>
-            )}
+    <View pointerEvents="box-none" style={styles.layout}>
+      <StoryHeader event={event} title={item.eventTitle} publishedAt={item.publishedAt} />
+      <View pointerEvents="box-none" style={styles.collage}>
+        {!!cover && (
+          <View pointerEvents="none" style={[styles.print, styles.backPrint]}>
+            <PrintImage key={cover} uri={cover} id={item.eventId} />
+            <View style={styles.tape} />
           </View>
-          <View style={styles.author} pointerEvents="box-none">
-            <Pressable
-              style={({ pressed }) => [styles.profile, pressed && homeAction.pressed]}
-              disabled={!onAuthor}
-              accessibilityRole={onAuthor ? 'link' : 'text'}
-              accessibilityLabel={onAuthor ? `Voir le profil de ${item.authorName}` : item.authorName}
-              onPress={onAuthor}
-            >
-              <UserAvatar uri={item.avatarUrl} name={item.authorName} size={36} />
-              <View style={styles.grow}>
-                <Text style={[typography.h6, { color }]} numberOfLines={1}>
-                  {item.authorName}
-                </Text>
-                {!!item.city && (
-                  <Text style={[typography.caption, { color }]} numberOfLines={1}>
-                    {item.city}
+        )}
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.print,
+            styles.frontPrint,
+            !cover && styles.solo,
+            !photo && styles.note,
+            expanded && styles.expanded,
+          ]}
+        >
+          {!photo && <PostcardPaper rated={item.rating != null} />}
+          {photo && (
+            <View style={styles.grow} pointerEvents="none">
+              <PrintImage uri={item.imageUrl} id={item.postId} />
+            </View>
+          )}
+          {(!photo || !!item.body) && (
+            <View pointerEvents="box-none" style={photo ? styles.legend : styles.message}>
+              <ScrollView
+                style={styles.copy}
+                pointerEvents={expanded || !photo ? 'auto' : 'none'}
+                scrollEnabled={expanded || !photo}
+                alwaysBounceVertical={false}
+              >
+                {!photo && <PostcardMark rating={item.rating} standalone={!item.body} />}
+                {!!item.body && (
+                  <Text
+                    style={photo ? styles.photoText : styles.quote}
+                    onTextLayout={(e) => {
+                      if (e.nativeEvent.lines.length >= lines) setLong(true);
+                    }}
+                    numberOfLines={expanded ? undefined : lines}
+                  >
+                    {item.body}
                   </Text>
                 )}
-              </View>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.album, homeAction.raised, pressed && homeAction.pressed]}
-              onPress={onOpen}
-              accessibilityRole="button"
-              accessibilityLabel="Voir l’album"
-            >
-              <Images color={colors.brand.ink} size={18} />
-              <Text style={styles.link}>Album</Text>
-            </Pressable>
-            {onReport && (
-              <Pressable
-                style={styles.icon}
-                onPress={onReport}
-                accessibilityRole="button"
-                accessibilityLabel="Signaler ce souvenir"
-              >
-                <Flag size={18} color={color} />
-              </Pressable>
+              </ScrollView>
+              {canExpand && (
+                <Pressable
+                  hitSlop={6}
+                  style={styles.more}
+                  onPress={() => setExpanded(!expanded)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.moreText}>{expanded ? 'Réduire' : 'Lire la suite'}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+        </View>
+      </View>
+      <View style={styles.author} pointerEvents="box-none">
+        <Pressable
+          style={({ pressed }) => [styles.profile, pressed && homeAction.pressed]}
+          disabled={!onAuthor}
+          accessibilityRole={onAuthor ? 'link' : 'text'}
+          accessibilityLabel={onAuthor ? `Voir le profil de ${item.authorName}` : item.authorName}
+          onPress={onAuthor}
+        >
+          <UserAvatar uri={item.avatarUrl} name={item.authorName} size={36} />
+          <View style={styles.grow}>
+            <Text style={[typography.h6, { color: white }]} numberOfLines={1}>
+              {item.authorName}
+            </Text>
+            {!!item.city && (
+              <Text style={[typography.caption, { color: white }]} numberOfLines={1}>
+                {item.city}
+              </Text>
             )}
           </View>
-        </View>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.album, homeAction.raised, pressed && homeAction.pressed]}
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel="Voir l’album"
+        >
+          <Images color={colors.brand.ink} size={18} />
+          <Text style={styles.link}>Album</Text>
+        </Pressable>
+        {onReport && (
+          <Pressable
+            style={styles.icon}
+            onPress={onReport}
+            accessibilityRole="button"
+            accessibilityLabel="Signaler ce souvenir"
+          >
+            <Flag size={18} color={white} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -310,10 +303,11 @@ export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged
       onClose={exit}
       onBack={overlay ? () => setOverlay(null) : exit}
       locked={!!overlay}
-      renderMedia={(row) => <Media item={row} event={events[row.eventId]} />}
+      renderMedia={(row) => <Backdrop uri={eventCover(row, events[row.eventId]) || row.imageUrl} />}
       renderCaption={(row) => (
         <Caption
           item={row}
+          event={events[row.eventId]}
           onOpen={() => {
             exit();
             onOpen(row);
@@ -418,26 +412,65 @@ export function MemoryFeed({ memories, initialIndex, loadMore, userId, onChanged
 }
 
 const styles = StyleSheet.create({
-  mosaic: { flex: 1, gap: 4 },
-  eventTile: { flex: 4, overflow: 'hidden', borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-  memoryTile: { flex: 6, overflow: 'hidden', borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  empty: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 22,
+  layout: { flex: 1 },
+  backdrop: { flex: 1, backgroundColor: colors.primary[800] },
+  collage: {
+    flex: 1,
+    marginTop: -10,
+    marginBottom: 22,
+    maxWidth: 420,
+    width: '88%',
+    alignSelf: 'center',
   },
+  print: {
+    width: '87%',
+    backgroundColor: white,
+    padding: 8,
+    borderRadius: 4,
+    shadowColor: colors.brand.ink,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.32,
+    shadowRadius: 9,
+    elevation: 5,
+  },
+  // Keep the overlap on the paper margin, clear of the event photograph.
+  backPrint: { flex: 1, paddingBottom: 32, transform: [{ rotate: '-4deg' }] },
+  tape: {
+    position: 'absolute',
+    top: -8,
+    left: '32%',
+    width: '36%',
+    height: 19,
+    backgroundColor: 'rgba(244,235,202,0.78)',
+    transform: [{ rotate: '2deg' }],
+  },
+  frontPrint: {
+    flex: 1.15,
+    marginTop: -12,
+    alignSelf: 'flex-end',
+    transform: [{ rotate: '3deg' }],
+    elevation: 8,
+  },
+  solo: { width: '96%', alignSelf: 'center', marginTop: 0, transform: [{ rotate: '1deg' }] },
+  expanded: { flex: 2, transform: [{ rotate: '0deg' }] },
+  picture: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brand.page,
+    overflow: 'hidden',
+  },
+  note: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
+  message: { flex: 1, justifyContent: 'center' },
+  legend: { maxHeight: '58%', paddingTop: 5, paddingHorizontal: 4 },
   grow: { flex: 1 },
-  caption: { flex: 1, paddingHorizontal: 14, paddingVertical: 12 },
-  author: { flexDirection: 'row', gap: 4, alignItems: 'center' },
+  author: { flexDirection: 'row', gap: 4, alignItems: 'center', paddingHorizontal: 14, paddingBottom: 12 },
   profile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 6, paddingBottom: 8 },
-  bottom: { justifyContent: 'flex-end' },
-  mark: { ...typography.h2, color: colors.primary[800], marginBottom: 6 },
-  copy: { flexGrow: 0 },
-  quote: { ...typography.h4 },
-  photoText: { ...typography.body },
-  more: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  copy: { flexGrow: 0, flexShrink: 1 },
+  quote: { ...typography.h5, color: colors.brand.ink },
+  photoText: { ...typography.bodySmall, color: colors.brand.ink },
+  more: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
+  moreText: { ...typography.label, color: colors.primary[800] },
   album: {
     flexDirection: 'row',
     alignItems: 'center',
