@@ -1727,6 +1727,7 @@ export default function MapScreen() {
           >
             <SearchResultsBottomSheet
               ref={resultsSheetRef}
+              adsActive={isMapFocused && !listMode}
               events={displaySheetEvents}
               currentUserId={profile?.id}
               activeEventId={activeEventId}
@@ -1775,7 +1776,7 @@ export default function MapScreen() {
           <View style={[StyleSheet.absoluteFill, !listMode && styles.hidden]}
             pointerEvents={listMode ? 'auto' : 'none'} accessibilityElementsHidden={!listMode}
             importantForAccessibility={listMode ? 'auto' : 'no-hide-descendants'}>
-            <DiscoveryList events={displaySheetEvents} center={sortCenter} revision={revision}
+            <DiscoveryList adsActive={isMapFocused && listMode} events={displaySheetEvents} center={sortCenter} revision={revision}
               loading={sheetStatus === 'loading' || !viewLoaded || !discoveryHydrated}
               error={viewportFetchError || viewportAreaWarning}
               retry={mapMounted ? () => void refreshBounds() : loadList}

@@ -43,8 +43,7 @@ import {
   type MapSheetMode,
 } from '../../utils/map-sheet-layout';
 import { colors, spacing, typography } from '../../constants/theme';
-import { AdCard } from '@/components/ads/AdCard';
-import { listAdIndexes } from '@/utils/ads-policy';
+import { ListAd } from '@/components/ads/AdCard';
 import { MapDiscoveryEventCard } from './MapDiscoveryEventCard';
 import { MapDiscoveryHeader } from './MapDiscoveryHeader';
 import { BrandIcon } from '@/components/ui/BrandIcon';
@@ -84,6 +83,7 @@ export type SearchResultsBottomSheetHandle = {
 };
 
 interface Props {
+  adsActive: boolean;
   events: EventWithCreator[];
   currentUserId?: string | null;
   activeEventId?: string;
@@ -190,6 +190,7 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
   (
     {
       events,
+      adsActive,
       currentUserId,
       activeEventId,
       snapIndex,
@@ -754,10 +755,6 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
       ],
     );
 
-    const listAdIndexSet = useMemo(
-      () => new Set(listAdIndexes(sortedEvents.length)),
-      [sortedEvents.length],
-    );
     const renderListItem = useCallback(
       ({ item, index }: { item: EventWithCreator; index: number }) => {
         const heading = mapEventDateHeading(item, sortedEvents[index - 1], sortBy);
@@ -770,10 +767,10 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
               onOpen={onOpenDetails} onHighlight={(event) => onHighlightEvent(event, { focusMap: false })}
               onToggleHeart={handleToggleHeart} onShare={shareEvent} />
           </HideSwipe>
-          {listAdIndexSet.has(index) ? <AdCard slotId={`list-${index}`} /> : null}
+          <ListAd active={adsActive && isExpanded} index={index} total={sortedEvents.length} />
         </View>;
       },
-      [activeEventId, isHearted, listAdIndexSet, onHighlightEvent, onOpenDetails, handleToggleHeart, statsByEventId, pendingIds, distanceFor, shareEvent, sortedEvents, sortBy]
+      [activeEventId, isHearted, adsActive, isExpanded, onHighlightEvent, onOpenDetails, handleToggleHeart, statsByEventId, pendingIds, distanceFor, shareEvent, sortedEvents, sortBy]
     );
 
     return (

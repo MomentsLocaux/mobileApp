@@ -1,4 +1,5 @@
 import React from 'react';
+import { ListAd } from '@/components/ads/AdCard';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DiscoveryEventCard, type DiscoveryEventCardProps } from './DiscoveryEventCard';
 import { colors, spacing, typography } from '@/constants/theme';
@@ -8,6 +9,7 @@ import type { EventWithCreator } from '@/types/database';
 import { BrandLogoSpinner } from '@/components/ui/BrandLogoSpinner';
 
 type Props = Pick<DiscoveryEventCardProps, 'onOpen' | 'onToggleHeart'> & {
+  adsActive: boolean;
   events: EventWithCreator[];
   center: Parameters<typeof getDistanceText>[2];
   liked: (id: string) => boolean;
@@ -21,6 +23,7 @@ type Props = Pick<DiscoveryEventCardProps, 'onOpen' | 'onToggleHeart'> & {
 
 export function DiscoveryList({
   events,
+  adsActive,
   center,
   liked,
   loading,
@@ -58,20 +61,23 @@ export function DiscoveryList({
             <Text style={styles.message}>Aucune sortie ici. Essaie une autre date ou élargis la zone.</Text>
           ) : null
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const point = typeof item.location === 'object' ? item.location?.coordinates : undefined;
           const lat = point?.[1] ?? item.latitude;
           const lon = point?.[0] ?? item.longitude;
           return (
-            <DiscoveryEventCard
-              {...actions}
-              event={item}
-              liked={liked(item.id)}
-              onShare={sharePublishedEvent}
-              distance={
-                typeof lat === 'number' && typeof lon === 'number' ? getDistanceText(lat, lon, center) : null
-              }
-            />
+            <View style={styles.result}>
+              <DiscoveryEventCard
+                {...actions}
+                event={item}
+                liked={liked(item.id)}
+                onShare={sharePublishedEvent}
+                distance={
+                  typeof lat === 'number' && typeof lon === 'number' ? getDistanceText(lat, lon, center) : null
+                }
+              />
+              <ListAd active={adsActive} index={index} total={events.length} />
+            </View>
           );
         }}
       />
@@ -81,6 +87,7 @@ export function DiscoveryList({
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: spacing.md, backgroundColor: colors.brand.page },
+  result: { gap: spacing.lg },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',

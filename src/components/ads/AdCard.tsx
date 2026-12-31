@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
+import { listAdSlot } from '@/utils/ads-policy';
 import { features } from '@/config/features';
 import { useAdFreeEntitlement } from '@/hooks/useAdFreeEntitlement';
 
@@ -32,4 +33,10 @@ export function AdCard({ slotId, inset = false }: { slotId: string; inset?: bool
 
   if (!features.ads || adFree || !NativeImpl) return null;
   return <NativeImpl slotId={slotId} inset={inset} />;
+}
+
+// Keep ads outside event press/swipe handlers and out of result counts.
+export function ListAd({ index, total, active }: { index: number; total: number; active: boolean }) {
+  const slotId = listAdSlot(index, total, active);
+  return slotId ? <AdCard slotId={slotId} /> : null;
 }

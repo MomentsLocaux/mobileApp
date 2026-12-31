@@ -10,6 +10,8 @@ import {
   TouchableOpacity,
   TextInput,
 } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { ListAd } from '@/components/ads/AdCard';
 import { useRouter } from 'expo-router';
 import { Search, Flame, Clock } from 'lucide-react-native';
 import { LocationIcon } from '@/components/ui/ActionIcons';
@@ -30,6 +32,7 @@ import { useLikesStore } from '@/store/likesStore';
 
 export default function EventsListScreen() {
   const router = useRouter();
+  const focused = useIsFocused();
   const { profile } = useAuth();
   const { currentLocation } = useLocationStore();
   const { favorites } = useFavoritesStore();
@@ -107,15 +110,18 @@ export default function EventsListScreen() {
     }
   };
 
-  const renderEventCard = ({ item }: { item: EventWithCreator }) => (
-    <MapDiscoveryEventCard
-      event={item}
-      variant="feed"
-      liked={likesSet.has(item.id) || favoritesSet.has(item.id)}
-      onOpen={() => handleEventPress(item.id)}
-      onToggleHeart={() => { void handleHeartPress(item); }}
-      onShare={(event) => { void sharePublishedEvent(event); }}
-    />
+  const renderEventCard = ({ item, index }: { item: EventWithCreator; index: number }) => (
+    <>
+      <MapDiscoveryEventCard
+        event={item}
+        variant="feed"
+        liked={likesSet.has(item.id) || favoritesSet.has(item.id)}
+        onOpen={() => handleEventPress(item.id)}
+        onToggleHeart={() => { void handleHeartPress(item); }}
+        onShare={(event) => { void sharePublishedEvent(event); }}
+      />
+      <ListAd active={focused} index={index} total={filteredAndSortedEvents.length} />
+    </>
   );
 
   const activeFiltersCount = getActiveFilterCount();
