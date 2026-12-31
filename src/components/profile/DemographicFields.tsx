@@ -40,6 +40,12 @@ const GROUPS: {
   },
 ];
 
+export function demographicSummary(value: Demographics) {
+  return GROUPS.flatMap(group => group.options
+    .filter(option => option.value === value[group.key])
+    .map(option => option.label));
+}
+
 type Props = {
   value: Demographics;
   onChange: (next: Demographics) => void;

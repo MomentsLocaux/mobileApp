@@ -26,11 +26,13 @@ import {
 } from 'lucide-react-native';
 import { BackIcon, LocationIcon, CloseIcon } from '@/components/ui/ActionIcons';
 import Toast from 'react-native-toast-message';
-import { DemographicFields } from '@/components/profile/DemographicFields';
+import { DemographicFields, demographicSummary } from '@/components/profile/DemographicFields';
 import { EMPTY_DEMOGRAPHICS, getDemographics, saveDemographics, type Demographics } from '@/services/demographics.service';
 import { AppBackground, Button, PushButton, UserAvatar } from '../../components/ui';
 import { BrandIcon } from '@/components/ui/BrandIcon';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { onboardingSteps, type StepId } from '@/utils/onboarding';
+import { CATEGORY_VISUAL_LABELS } from '@/constants/category-visuals';
 import { OnboardingNeighborhood } from '@/components/onboarding/OnboardingNeighborhood';
 import { AvatarPresetPicker } from '@/components/onboarding/AvatarPresetPicker';
 import { isRemoteAvatarUrl } from '@/constants/avatar-presets';
@@ -38,13 +40,11 @@ import { OnboardingTiersStep } from '@/components/onboarding/OnboardingTiersStep
 import { OnboardingEclaireurCtaStep } from '@/components/onboarding/OnboardingEclaireurCtaStep';
 import { OnboardingThemesStep } from '@/components/onboarding/OnboardingThemesStep';
 import {
-  applyOnboardingPermissionPack,
+  applyOnboardingPermissionPack, AlertOptions, PermissionAction, usePhoneAccess, onboardingPackLines,
   DEFAULT_ONBOARDING_ALERT_PACK,
   OnboardingPermissionsStep,
   type OnboardingAlertPack,
 } from '@/components/onboarding/OnboardingPermissionsStep';
-import { OnboardingPromisesStep } from '@/components/onboarding/OnboardingPromisesStep';
-import { MVP_PROMISE, OnboardingWelcomeStep } from '@/components/onboarding/OnboardingWelcomeStep';
 import {
   OnboardingCreateWhyStep,
   type CreateIntent,
@@ -90,23 +90,10 @@ import {
   type PushPolicy,
 } from '@/utils/push-personalization';
 
-type StepId =
-  | 'promises'
-  | 'welcome'
-  | 'identity'
-  | 'create_why'
-  | 'create_themes'
-  | 'location'
-  | 'permissions'
-  | 'push_policy'
-  | 'messaging'
-  | 'themes'
-  | 'avatar'
-  | 'creator'
-  | 'connector'
-  | 'tiers'
-  | 'eclairer'
-  | 'mode_hint';
+const stepLabels: Partial<Record<StepId, string>> = {
+  identity: 'Mon profil', location: 'Mon territoire', themes: 'Mes envies', messaging: 'Mes échanges',
+  push_policy: 'Mes alertes', permissions: 'Mon rythme', review: 'Mon bilan',
+};
 
 const ACCOUNT_KIND_ICONS: Record<AccountKind, typeof User> = {
   particulier: User,
@@ -139,6 +126,7 @@ export default function OnboardingScreen() {
   const [stepIndex, setStepIndex] = useState(0);
   const stepDirection = useSharedValue(1);
   const [displayName, setDisplayName] = useState(fallbackDisplayName);
+  const demographicsEdited = useRef(false);
   const [demographics, setDemographics] = useState<Demographics>(EMPTY_DEMOGRAPHICS);
 
   useEffect(() => {
@@ -146,7 +134,7 @@ export default function OnboardingScreen() {
     let cancelled = false;
     void getDemographics(user.id)
       .then((value) => {
-        if (!cancelled) setDemographics(value);
+        if (!cancelled && !demographicsEdited.current) setDemographics(value);
       })
       .catch(() => undefined);
     return () => {
@@ -187,15 +175,33 @@ export default function OnboardingScreen() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
-  const [permissionsBusy, setPermissionsBusy] = useState(false);
+  const access = usePhoneAccess();
+  const permissionsBusy = access.busy;
+  const [editing, setEditing] = useState(false);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [alertPack, setAlertPack] = useState<OnboardingAlertPack>(DEFAULT_ONBOARDING_ALERT_PACK);
   useEffect(() => {
     let active = true;
-    void PreferencesService.supportsNotificationV2().then((supportsV2) => {
-      if (active) setAlertPack((current) => ({ ...current, supportsV2 }));
+    if (!user?.id) return;
+    void PreferencesService.getMine(user.id).then(prefs => {
+      if (!active) return;
+      setThemeSlugs(prefs.preferred_category_slugs ?? []);
+      setPushPolicy(prefs.push_personalization?.policy ?? null);
+      setAlertPack({
+        supportsV2: prefs.notify_travel !== undefined,
+        travel: !!prefs.notify_travel, marketing: !!prefs.notify_marketing,
+        radiusKm: prefs.notify_radius_km, frequency: prefs.notify_frequency,
+        maxPerDay: prefs.max_push_per_day, quietStart: prefs.quiet_hours_start, quietEnd: prefs.quiet_hours_end,
+        social: prefs.notify_social, proximityLive: prefs.notify_proximity_live,
+        push: !!(isReplay || prefs.push_personalization) && prefs.push_enabled,
+      });
+      setPreferencesReady(true);
+    }).catch(() => {
+      if (active) setError('Impossible de charger tes préférences.');
     });
     return () => { active = false; };
-  }, []);
+  }, [user?.id, isReplay, loadAttempt]);
   const [pushPolicy, setPushPolicy] = useState<PushPolicy | null>(null);
   const [profileVisibility, setProfileVisibility] = useState<ProfileMessagingVisibility>('private');
   const [uploadTarget, setUploadTarget] = useState<'avatar' | 'cover' | null>(null);
@@ -225,34 +231,11 @@ export default function OnboardingScreen() {
     [],
   );
 
-  const steps: StepId[] = useMemo(() => {
-    if (isProfessionnel) {
-      return ['welcome', 'promises', 'identity', 'location', 'permissions', 'push_policy', 'messaging', 'avatar', 'creator', 'connector'];
-    }
-    const marketingTail: StepId[] = features.offers
-      ? ['tiers', 'eclairer']
-      : features.eventCreate
-        ? []
-        : [];
-    if (particulierAlsoCreates && features.eventCreate) {
-      return [
-        'welcome',
-        'promises',
-        'identity',
-        'create_why',
-        'location',
-        'permissions',
-        'push_policy',
-        'messaging',
-        'themes',
-        'create_themes',
-        'avatar',
-        'creator',
-        ...(features.offers ? (['tiers', 'eclairer', 'mode_hint'] as StepId[]) : (['mode_hint'] as StepId[])),
-      ];
-    }
-    return ['welcome', 'promises', 'identity', 'location', 'permissions', 'push_policy', 'messaging', 'themes', 'avatar', ...marketingTail];
-  }, [isProfessionnel, particulierAlsoCreates]);
+  const steps = useMemo(() => onboardingSteps(isProfessionnel, particulierAlsoCreates, features.offers),
+    [isProfessionnel, particulierAlsoCreates]);
+  const local = pushPolicy === 'local';
+  const pushActive = alertPack.push && access.phone.notifications === 'granted';
+  const proximityActive = pushActive && access.phone.location === 'granted' && access.phone.background === 'granted';
 
   const stepId = steps[Math.min(stepIndex, steps.length - 1)];
   useEffect(() => {
@@ -262,54 +245,24 @@ export default function OnboardingScreen() {
 
   const totalSteps = steps.length;
   const isLastStep = stepIndex >= totalSteps - 1;
-  const lastProfileStepId: StepId = isProfessionnel
-    ? 'connector'
-    : particulierAlsoCreates
-      ? 'creator'
-      : 'avatar';
   const isMarketingStep =
     stepId === 'tiers' || stepId === 'eclairer' || stepId === 'mode_hint';
   const progressSteps = steps.filter(
     (id) =>
-      id !== 'promises' && id !== 'welcome' && id !== 'tiers' && id !== 'eclairer' && id !== 'mode_hint',
+      id !== 'tiers' && id !== 'eclairer' && id !== 'mode_hint',
   );
 
   const identityReady =
     !!displayName.trim() &&
     (accountKind === 'particulier' || (accountKind === 'professionnel' && !!proSubtype));
 
-  const canContinue =
-    stepId === 'promises' ||
-    stepId === 'welcome' ||
+  const canContinue = (
     (stepId === 'identity' && identityReady) ||
     (stepId === 'create_why' && !!createIntent) ||
-    stepId === 'create_themes' ||
     (stepId === 'location' && !!selectedAddress) ||
-    stepId === 'permissions' ||
-    (stepId === 'push_policy' &&
-      buildPushPersonalizationAnswers({
-        policy: pushPolicy,
-        answeredAt: 'pending',
-      }) != null) ||
-    stepId === 'messaging' ||
-    stepId === 'themes' ||
-    stepId === 'avatar' ||
-    stepId === 'creator' ||
-    stepId === 'connector' ||
-    stepId === 'tiers' ||
-    stepId === 'eclairer' ||
-    stepId === 'mode_hint';
-
-  const persistThemes = async () => {
-    if (!user?.id) return;
-    try {
-      await PreferencesService.updateMine(user.id, {
-        preferred_category_slugs: themeSlugs,
-      });
-    } catch (err) {
-      console.warn('preferred_category_slugs not saved during onboarding', err);
-    }
-  };
+    (stepId === 'push_policy' && !!pushPolicy) ||
+    !['identity', 'create_why', 'location', 'push_policy'].includes(stepId)
+  );
 
   const toggleThemeSlug = (slug: CategoryVisualSlug) => {
     setThemeSlugs((prev) =>
@@ -362,6 +315,8 @@ export default function OnboardingScreen() {
     setSelectedAddress(null);
     if (searchTimer.current) clearTimeout(searchTimer.current);
 
+    const seq = ++searchSeq.current;
+    setAddressResults([]);
     if (query.trim().length < SEARCH_MIN_CHARS) {
       setAddressResults([]);
       setLocationLoading(false);
@@ -370,7 +325,6 @@ export default function OnboardingScreen() {
 
     setLocationLoading(true);
     searchTimer.current = setTimeout(async () => {
-      const seq = ++searchSeq.current;
       try {
         const results = await MapboxService.search(query, {
           types: 'place,locality,neighborhood',
@@ -495,6 +449,18 @@ export default function OnboardingScreen() {
         return false;
       }
 
+      const answers = buildPushPersonalizationAnswers({ policy: pushPolicy, answeredAt: new Date().toISOString() });
+      if (!answers || !selectedAddress || !identityReady || !preferencesReady) {
+        setError('Vérifie ton profil, ta ville et tes alertes.');
+        return false;
+      }
+      if (!await setHomeLocationFromCoords(selectedAddress.latitude, selectedAddress.longitude)) {
+        setError('Impossible d’enregistrer ta ville. Réessaie dans un instant.');
+        return false;
+      }
+      await applyOnboardingPermissionPack(user.id, alertPack, answers, isProfessionnel ? undefined : themeSlugs);
+      if (demographicsEdited.current) await saveDemographics(user.id, demographics);
+
       const resolvedCity =
         selectedAddress?.city ||
         selectedAddress?.label.split(',')[0] ||
@@ -558,13 +524,6 @@ export default function OnboardingScreen() {
       }
 
       await refreshProfile();
-      if (user) {
-        try {
-          await saveDemographics(user.id, demographics);
-        } catch (demoErr) {
-          console.warn('Demographics were not saved', demoErr);
-        }
-      }
       profilePersisted.current = true;
       return true;
     } catch (err) {
@@ -578,90 +537,32 @@ export default function OnboardingScreen() {
 
   const goNext = async () => {
     setError(null);
-    if (stepId === 'location') {
-      if (!selectedAddress) return;
-      setLocationLoading(true);
-      try {
-        const ok = await setHomeLocationFromCoords(
-          selectedAddress.latitude,
-          selectedAddress.longitude,
-        );
-        if (!ok) console.warn('home_location not saved during onboarding');
-      } finally {
-        setLocationLoading(false);
-      }
+    if (!preferencesReady) {
+      setLoadAttempt(value => value + 1);
+      return;
     }
-
-    if (stepId === 'permissions' && user?.id) {
-      setPermissionsBusy(true);
-      try {
-        await applyOnboardingPermissionPack(user.id, alertPack);
-      } catch {
-        setError('Tes préférences n’ont pas pu être enregistrées. Réessaie dans un instant.');
-        return;
-      } finally {
-        setPermissionsBusy(false);
-      }
-    }
-
-    if (stepId === 'push_policy') {
-      const answers = buildPushPersonalizationAnswers({
-        policy: pushPolicy,
-        answeredAt: new Date().toISOString(),
-      });
-      if (!answers || !user?.id) {
-        setError('Choisis une politique de notifications pour continuer.');
-        return;
-      }
-      setIsLoading(true);
-      try {
-        await PreferencesService.savePushPersonalization(user.id, answers);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Impossible d’enregistrer ta politique de notifications.',
-        );
-        return;
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    if (stepId === 'messaging') {
-      const activeProfile = profile || (await refreshProfile());
-      if (!activeProfile) {
-        setError('Profil indisponible, réessayez dans quelques secondes.');
-        return;
-      }
-      setIsLoading(true);
-      try {
-        await ProfileService.updateProfile(activeProfile.id, {
-          profile_visibility: profileVisibility,
-        });
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Impossible d’enregistrer qui peut t’écrire.',
-        );
-        return;
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
     if (stepId === 'themes') {
-      await persistThemes();
       // Décision 5 : préremplir create_themes depuis thèmes découverte si vide
       if (particulierAlsoCreates && createThemeSlugs.length === 0 && themeSlugs.length > 0) {
         setCreateThemeSlugs([...themeSlugs]);
       }
     }
 
-    if (stepId === lastProfileStepId) {
+    if (editing) {
+      setEditing(false);
+      if (stepId === 'identity' && (isProfessionnel || particulierAlsoCreates)) {
+        stepDirection.value = 1;
+        setStepIndex(1);
+        return;
+      }
+      stepDirection.value = 1;
+      setStepIndex(steps.indexOf('review'));
+      return;
+    }
+
+    if (stepId === 'review') {
       const saved = await persistProfile();
       if (!saved) return;
-      // MVP: avatar is often the last step (no offers/marketing tail).
-      // Advancing stepIndex would clamp to the same page and look like Continuer is broken.
       if (isProfessionnel || isLastStep) {
         finishToHome();
         return;
@@ -694,7 +595,19 @@ export default function OnboardingScreen() {
   };
 
   const goBack = () => {
+    setError(null);
+    if (isLoading || isUploading || permissionsBusy) return;
+    if (editing && !canContinue) {
+      setError('Complète cette étape pour revenir au bilan.');
+      return;
+    }
+    if (editing) {
+      setEditing(false);
+      setStepIndex(steps.indexOf('review'));
+      return;
+    }
     if (stepIndex <= 0) return;
+    if (isMarketingStep) profilePersisted.current = false;
     haptics.selection();
     stepDirection.value = -1;
     setStepIndex((prev) => Math.max(0, prev - 1));
@@ -709,42 +622,11 @@ export default function OnboardingScreen() {
     router.replace('/(tabs)');
   };
 
-  /** Skip remaining profile extras and jump to marketing tiers (or finish pro). */
-  const skipOptionalToTiers = async () => {
+  const skipOptionalStep = () => {
+    setError(null);
     haptics.selection();
-    if (stepId === 'themes') {
-      setThemeSlugs([]);
-      try {
-        if (user?.id) {
-          await PreferencesService.updateMine(user.id, { preferred_category_slugs: [] });
-        }
-      } catch (err) {
-        console.warn('preferred_category_slugs clear failed', err);
-      }
-      stepDirection.value = 1;
-      setStepIndex((prev) => Math.min(prev + 1, totalSteps - 1));
-      return;
-    }
-    if (stepId === 'create_themes') {
-      stepDirection.value = 1;
-      setStepIndex((prev) => Math.min(prev + 1, totalSteps - 1));
-      return;
-    }
-    if (stepId === 'connector') {
-      const saved = await persistProfile();
-      if (!saved) return;
-      finishToHome();
-      return;
-    }
-    const saved = await persistProfile();
-    if (!saved) return;
-    if (isProfessionnel || isLastStep) {
-      finishToHome();
-      return;
-    }
-    const tiersIndex = steps.indexOf('tiers');
     stepDirection.value = 1;
-    setStepIndex(tiersIndex >= 0 ? tiersIndex : totalSteps - 1);
+    setStepIndex(prev => prev + 1);
   };
 
   const continueFree = async () => {
@@ -766,29 +648,35 @@ export default function OnboardingScreen() {
     finishToHome();
   };
 
-  const primaryTitle =
-    stepId === 'welcome'
-      ? 'Commencer'
-      : stepId === 'connector'
-        ? connectorDraft.status === 'none'
-          ? 'Continuer sans relier d’agenda'
-          : 'Terminer'
-        : stepId === 'mode_hint'
-          ? 'Voir les moments'
-          : stepId === 'tiers'
-            ? 'Voir l’offre Éclaireur'
-            : stepId === 'eclairer'
-              ? 'Choisir l’offre annuelle'
-              : isLastStep
-                ? 'Voir les moments'
-                : 'Continuer';
+  const primaryTitle = !preferencesReady && error ? 'Réessayer'
+    : editing ? 'Revenir au bilan'
+    : stepId === 'identity' ? 'Choisir ma ville'
+    : stepId === 'location' && !isProfessionnel ? 'Choisir mes envies'
+    : stepId === 'themes' && !particulierAlsoCreates ? 'Choisir qui peut m’écrire'
+    : stepId === 'messaging' ? 'Choisir mes alertes'
+    : stepId === 'push_policy' ? 'Régler mon rythme'
+    : stepId === 'permissions' && !canCreate && !isProfessionnel ? 'Vérifier mes choix'
+    : stepId === 'review' ? (isLastStep ? 'Découvrir mon accueil' : 'Enregistrer mon profil')
+    : stepId === 'mode_hint' ? 'Voir les moments'
+    : stepId === 'tiers' ? 'Voir l’offre Éclaireur'
+    : stepId === 'eclairer' ? 'Choisir l’offre annuelle' : 'Continuer';
 
-  const showSkip =
-    stepId === 'themes' ||
-    stepId === 'create_themes' ||
-    stepId === 'avatar' ||
-    stepId === 'creator' ||
-    stepId === 'connector';
+  const showSkip = !editing && ['create_themes', 'creator', 'connector'].includes(stepId);
+  const reviewRow = (id: StepId, detail: string) => (
+    <TouchableOpacity style={styles.reviewCard} accessibilityRole="button" disabled={isLoading}
+      onPress={() => {
+        setError(null);
+        setEditing(true);
+        stepDirection.value = -1;
+        setStepIndex(steps.indexOf(id));
+      }}>
+      <View style={styles.selectionCopy}>
+        <Text style={styles.label}>{stepLabels[id]}</Text>
+        <Text style={styles.helper}>{detail}</Text>
+      </View>
+      <Text style={styles.editLocationText}>Modifier</Text>
+    </TouchableOpacity>
+  );
   const showContinueFree = isMarketingStep;
   const activeKindDescription = ACCOUNT_KIND_OPTIONS.find(
     (option) => option.value === accountKind,
@@ -826,24 +714,7 @@ export default function OnboardingScreen() {
           </View>
         ) : null}
 
-        {stepId === 'welcome' ? (
-          <View style={styles.brandRow}>
-            <BrandMark size={22} />
-            <Text style={styles.brandLabel}>Moments Locaux</Text>
-          </View>
-        ) : stepId === 'promises' ? (
-          <View style={styles.stepHeader}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={goBack}
-              accessibilityRole="button"
-              accessibilityLabel="Revenir à l'étape précédente"
-            >
-              <BackIcon size={20} color={colors.brand.text} />
-              <Text style={styles.backText}>Retour</Text>
-            </TouchableOpacity>
-          </View>
-        ) : isMarketingStep ? (
+        {isMarketingStep ? (
           <View style={styles.stepHeader}>
             <View style={styles.stepHeaderRow}>
               <TouchableOpacity
@@ -869,7 +740,7 @@ export default function OnboardingScreen() {
         ) : (
           <View style={styles.stepHeader}>
             <View style={styles.stepHeaderRow}>
-              <TouchableOpacity
+              {stepIndex === 0 && !editing ? <BrandMark size={30} /> : <TouchableOpacity
                 style={styles.backButton}
                 onPress={goBack}
                 accessibilityRole="button"
@@ -877,9 +748,9 @@ export default function OnboardingScreen() {
               >
                 <BackIcon size={20} color={colors.brand.text} />
                 <Text style={styles.backText}>Retour</Text>
-              </TouchableOpacity>
+              </TouchableOpacity>}
               <Text style={styles.progressLabel}>
-                Étape {Math.max(1, progressSteps.indexOf(stepId) + 1)} / {progressSteps.length}
+                {stepLabels[stepId] ?? 'Étape'} · {Math.max(1, progressSteps.indexOf(stepId) + 1)} / {progressSteps.length}
               </Text>
             </View>
             <View
@@ -917,71 +788,19 @@ export default function OnboardingScreen() {
         scrollEventThrottle={16}
       >
         <OnboardingStepFrame stepKey={stepId} direction={stepDirection}>
-        {stepId === 'promises' && (
-          <View style={styles.welcomeHeader}>
-            <Text style={styles.welcomeTitle} accessibilityRole="header">
-              Prends tes repères
-            </Text>
-            <Text style={styles.welcomeSubtitle}>
-              Essaie ces exemples. Tes choix ici ne seront pas enregistrés.
-            </Text>
-          </View>
-        )}
-
-        {stepId === 'promises' && (
-          <View key="promises" style={styles.stepContainer}>
-            <OnboardingPromisesStep professional={isProfessionnel} />
-          </View>
-        )}
-
-        {stepId === 'welcome' && (
-          <View style={styles.welcomeHeader}>
-            {!features.diffuseur ? <OnboardingNeighborhood /> : null}
-            <Text style={styles.welcomeTitle} accessibilityRole="header">
-              {isReplay ? 'Revoir ton profil' : features.diffuseur ? 'Bienvenue sur\nMoments Locaux' : 'De beaux moments,\ntout près.'}
-            </Text>
-            <Text style={styles.welcomeSubtitle}>
-              {isReplay
-                ? 'Retrouve les nouveautés et ajuste ton profil.'
-                : features.diffuseur
-                  ? 'Pour te montrer ce qui se passe près de toi.'
-                  : MVP_PROMISE}
-            </Text>
-          </View>
-        )}
-
-        {stepId === 'welcome' && (
-          <View key="welcome" style={styles.stepContainer}>
-            <OnboardingWelcomeStep
-              preferredKind={accountKind}
-              onSelectKind={(kind) => {
-                if (!features.diffuseur && kind === 'professionnel') return;
-                setAccountKind(kind);
-                if (kind === 'particulier') {
-                  setProSubtype(null);
-                } else if (!proSubtype) {
-                  setProSubtype('independant');
-                }
-              }}
-              showProfessionnel={features.diffuseur}
-            />
-          </View>
-        )}
-
         {stepId === 'identity' && (
           <View key="identity" style={styles.stepContainer}>
-            <View style={styles.stepEmblem}><BrandIcon name="user" size={36} /></View>
             <Text style={styles.stepTitle} accessibilityRole="header">
-              {features.diffuseur ? 'Qui es-tu ici ?' : 'Comment t’appeler ?'}
+              {features.diffuseur ? 'Qui es-tu ici ?' : 'Faisons connaissance'}
             </Text>
             <Text style={styles.helper}>
               {features.diffuseur
                 ? 'Particulier pour découvrir, professionnel pour publier au nom d’une activité.'
-                : 'Ton prénom ou un pseudo, visible par les autres membres.'}
+                : 'Trouve des sorties près de toi, explore la carte et garde tes coups de cœur dans ton agenda.'}
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Nom d&apos;affichage</Text>
+              <Text style={styles.label}>Ton prénom ou pseudo public</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Ton prénom ou un pseudo"
@@ -996,7 +815,28 @@ export default function OnboardingScreen() {
               />
             </View>
 
-            <DemographicFields value={demographics} onChange={setDemographics} />
+            <View style={[styles.avatarIntro, styles.avatarIntroCompact]}>
+              <Text style={[styles.helper, styles.avatarIntroCopy]}>
+                Crée ton avatar, ajoute une photo ou garde tes initiales. Ton portrait sera public.
+              </Text>
+              <View style={styles.avatarPreviewWrap}>
+                <UserAvatar uri={avatarUrl || null} name={displayName} size={compactPortrait ? 56 : 72} />
+              </View>
+            </View>
+            <AvatarPresetPicker
+              selectedUrl={avatarUrl || null}
+              onSelectPreset={setAvatarUrl}
+              onPressPhoto={chooseAvatarPhoto}
+              photoBusy={uploadTarget === 'avatar'}
+            />
+            {avatarUrl && uploadTarget !== 'avatar' ? (
+              <Text style={styles.avatarHint}>
+                {isRemoteAvatarUrl(avatarUrl)
+                  ? 'Touche Photo pour remplacer l’image.'
+                  : 'Personnalise ce portrait, ou choisis-en un autre, ou une photo.'}
+              </Text>
+            ) : null}
+            <DemographicFields value={demographics} onChange={value => { demographicsEdited.current = true; setDemographics(value); }} />
 
             {features.diffuseur ? (
               <View style={styles.inputGroup}>
@@ -1175,7 +1015,7 @@ export default function OnboardingScreen() {
             <Text style={styles.helper}>
               {isProfessionnel
                 ? 'Tes publications s’ancrent sur ce territoire.'
-                : 'Ce lieu sert de repère à l’accueil quand ta position est indisponible. Tu peux chercher ailleurs dans Recherche.'}
+                : 'Ta ville apparaît sur ton profil et sert de repère sans GPS. Tu peux explorer d’autres quartiers sans la modifier.'}
             </Text>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Ville ou quartier</Text>
@@ -1244,18 +1084,20 @@ export default function OnboardingScreen() {
                 </TouchableOpacity>
               </View>
             ) : null}
+            {selectedAddress && <PermissionAction access={access} kind="location" />}
           </View>
         )}
 
         {stepId === 'permissions' && (
           <View key="permissions" style={styles.stepContainer}>
-            <OnboardingPermissionsStep pack={alertPack} onChange={setAlertPack} />
+            <OnboardingPermissionsStep access={access} local={local} pack={alertPack} onChange={setAlertPack} />
           </View>
         )}
 
         {stepId === 'push_policy' && (
           <View key="push_policy" style={styles.stepContainer}>
             <OnboardingPushPolicyStep policy={pushPolicy} onChangePolicy={setPushPolicy} />
+            {pushPolicy && <AlertOptions local={local} pack={alertPack} onChange={setAlertPack} />}
           </View>
         )}
 
@@ -1287,33 +1129,6 @@ export default function OnboardingScreen() {
               title="Qu’est-ce que tu vas proposer ?"
               subtitle="Les types de moments que tu comptes publier. C’est distinct de tes goûts : tu peux ajuster ou passer."
             />
-          </View>
-        )}
-
-        {stepId === 'avatar' && (
-          <View key="avatar" style={styles.stepContainer}>
-            <Text style={styles.stepTitle} accessibilityRole="header">Choisis un portrait</Text>
-            <View style={[styles.avatarIntro, compactPortrait && styles.avatarIntroCompact]}>
-              <Text style={[styles.helper, compactPortrait && styles.avatarIntroCopy]}>
-                Un visage pour tes rencontres locales. Tu pourras le changer à tout moment.
-              </Text>
-              <View style={styles.avatarPreviewWrap}>
-                <UserAvatar uri={avatarUrl || null} name={displayName} size={compactPortrait ? 64 : 112} />
-              </View>
-            </View>
-            <AvatarPresetPicker
-              selectedUrl={avatarUrl || null}
-              onSelectPreset={setAvatarUrl}
-              onPressPhoto={chooseAvatarPhoto}
-              photoBusy={uploadTarget === 'avatar'}
-            />
-            {avatarUrl && uploadTarget !== 'avatar' ? (
-              <Text style={styles.avatarHint}>
-                {isRemoteAvatarUrl(avatarUrl)
-                  ? 'Touche Photo pour remplacer l’image.'
-                  : 'Personnalise ce portrait, ou choisis-en un autre, ou une photo.'}
-              </Text>
-            ) : null}
           </View>
         )}
 
@@ -1417,6 +1232,35 @@ export default function OnboardingScreen() {
           </View>
         )}
 
+        {stepId === 'review' && (
+          <View style={styles.stepContainer}>
+            <Text style={styles.stepTitle} accessibilityRole="header">Tout te convient ?</Text>
+            <Text style={styles.helper}>Vérifie tes choix. Tu pourras les modifier dans tes paramètres.</Text>
+            <View style={styles.reviewHero}>
+              <UserAvatar uri={avatarUrl || null} name={displayName} size={64} />
+              <View style={styles.selectionCopy}>
+                <Text style={styles.stepTitle}>{displayName.trim()}</Text>
+                <Text style={styles.helper}>{selectedAddress?.city || selectedAddress?.label}</Text>
+              </View>
+            </View>
+            {reviewRow('identity', [avatarUrl ? 'Portrait personnalisé' : 'Initiales', ...demographicSummary(demographics)].join(' · '))}
+            {reviewRow('location', [selectedAddress?.label, access.phone.location === 'granted' ? 'GPS autorisé' : 'Sans GPS'].join(' · '))}
+            {!isProfessionnel && reviewRow('themes', themeSlugs.map(slug => CATEGORY_VISUAL_LABELS[slug as CategoryVisualSlug] ?? slug).join(' · ') || 'Tous les thèmes')}
+            {reviewRow('messaging', profileVisibility === 'private' ? 'Contacts mutuels uniquement · Profil visible' : 'Tous les membres · Profil visible')}
+            {reviewRow('push_policy', [
+              local ? 'Autour de moi' : 'L’essentiel', 'Rappels',
+              features.socialPeers && alertPack.social && 'Abonnés et J’aime',
+              local && alertPack.travel && (access.phone.location === 'granted' ? 'En déplacement' : 'Séjour en pause'),
+              local && alertPack.proximityLive && (proximityActive ? 'Proximité active' : 'Proximité en pause'),
+              alertPack.marketing && 'Actualités',
+            ].filter(Boolean).join(' · '))}
+            {reviewRow('permissions', [
+              Platform.OS === 'web' ? 'Notifications sur mobile' : pushActive ? 'Notifications autorisées' : 'Notifications en pause',
+              ...onboardingPackLines(alertPack, local),
+            ].join(' · '))}
+          </View>
+        )}
+
         {stepId === 'tiers' ? <OnboardingTiersStep /> : null}
 
         {stepId === 'eclairer' ? (
@@ -1445,7 +1289,7 @@ export default function OnboardingScreen() {
               onPress={() => handleUnlockTease('annual')}
               size="lg"
               style={[styles.footerButton, styles.premiumCta]}
-              disabled={!canContinue || isLoading || isUploading || permissionsBusy}
+              disabled={(preferencesReady ? !canContinue : !error) || isLoading || isUploading || permissionsBusy}
               accessibilityLabel={primaryTitle}
             />
           ) : (
@@ -1460,20 +1304,20 @@ export default function OnboardingScreen() {
                 permissionsBusy ||
                 (stepId === 'location' && locationLoading && !!selectedAddress)
               }
-              disabled={!canContinue || isLoading || isUploading || permissionsBusy}
+              disabled={(preferencesReady ? !canContinue : !error) || isLoading || isUploading || permissionsBusy}
               style={styles.footerPush}
             />
           )}
           {showSkip ? (
             <TouchableOpacity
-              onPress={skipOptionalToTiers}
+              onPress={skipOptionalStep}
               style={styles.secondaryFooterButton}
               disabled={isLoading || isUploading}
               accessibilityRole="button"
               accessibilityState={{ disabled: isLoading || isUploading }}
             >
               <Text style={styles.secondaryFooterText}>
-                {stepId === 'avatar' && !avatarUrl ? 'Continuer sans portrait' : 'Passer cette étape'}
+                Passer cette étape
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -1517,10 +1361,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   chrome: { paddingHorizontal: spacing.lg, backgroundColor: colors.brand.page },
-  brandRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  brandLabel: { ...typography.label, color: colors.brand.text },
   content: { paddingHorizontal: spacing.lg, flexGrow: 1 },
-  stepEmblem: { paddingVertical: spacing.sm, alignSelf: 'flex-start' },
   footer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
@@ -1547,17 +1388,6 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.brand.text,
     fontWeight: '600',
-  },
-  welcomeHeader: { marginBottom: spacing.xl, gap: spacing.md },
-  welcomeTitle: {
-    ...typography.h1,
-    color: colors.brand.text,
-    textAlign: 'center',
-  },
-  welcomeSubtitle: {
-    ...typography.body,
-    color: colors.brand.textSecondary,
-    textAlign: 'center',
   },
   stepHeader: {
     paddingBottom: spacing.md,
@@ -1641,35 +1471,6 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.error[500],
     marginTop: spacing.sm,
-  },
-  valueCard: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.brand.line,
-    alignItems: 'flex-start',
-  },
-  valueIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(124, 181, 24, 0.14)',
-  },
-  valueCopy: {
-    flex: 1,
-    gap: 4,
-  },
-  valueTitle: {
-    ...typography.h6,
-    color: colors.brand.text,
-  },
-  valueBody: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-    lineHeight: 20,
   },
   roleChips: {
     flexDirection: 'row',
@@ -1777,7 +1578,10 @@ const styles = StyleSheet.create({
     color: colors.brand.text,
     flex: 1,
   },
+  reviewHero: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md, backgroundColor: colors.brand.surfaceMuted, borderRadius: borderRadius.lg },
+  reviewCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.sm, backgroundColor: colors.brand.surface, borderRadius: borderRadius.lg, borderWidth: 1, borderColor: colors.brand.line },
   selection: {
+    backgroundColor: colors.brand.surfaceMuted, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

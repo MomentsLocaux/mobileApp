@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { BrandIcon, type BrandIconName } from '@/components/ui/BrandIcon';
 import { features } from '@/config/features';
 import { borderRadius, colors, minimumTouchTarget, spacing, typography } from '@/constants/theme';
-import { requestProximityLocationPermissions } from '@/hooks/useProximityAlerts';
+import { onboardingPreferences, type GrantState, type PhoneAccess, type OnboardingAlertPack } from '@/utils/onboarding';
+import type { PushPersonalizationAnswers } from '@/utils/push-personalization';
 import {
   type NotifyFrequency,
   PreferencesService,
@@ -26,22 +27,9 @@ import {
   registerForPushNotificationsAsync,
   requestNotificationPermission,
 } from '@/services/push.service';
-import { startProximityBackgroundAlerts } from '@/tasks/proximity-location';
 import { haptics } from '@/utils/haptics';
 
-type GrantState = 'granted' | 'denied' | 'undetermined' | 'unavailable';
-
-export type OnboardingAlertPack = {
-  radiusKm: number;
-  frequency: NotifyFrequency;
-  maxPerDay: number;
-  quietStart: string | null;
-  quietEnd: string | null;
-  travel: boolean;
-  marketing: boolean;
-  supportsV2?: boolean;
-  proximityLive: boolean;
-};
+export type { OnboardingAlertPack } from '@/utils/onboarding';
 
 export const DEFAULT_ONBOARDING_ALERT_PACK: OnboardingAlertPack = {
   radiusKm: 25,
@@ -52,6 +40,8 @@ export const DEFAULT_ONBOARDING_ALERT_PACK: OnboardingAlertPack = {
   travel: false,
   marketing: false,
   proximityLive: false,
+  social: true,
+  push: false,
 };
 
 const RADIUS_CHOICES = [5, 10, 25, 50, 100];
@@ -69,22 +59,14 @@ const QUIET_PRESETS: { label: string; start: string | null; end: string | null }
 
 const hourLabel = (value: string) => String(Number(value.slice(0, 2)));
 
-export function onboardingPackLines(pack: OnboardingAlertPack): string[] {
+export function onboardingPackLines(pack: OnboardingAlertPack, local: boolean): string[] {
   const rhythm = pack.frequency === 'daily' ? 'chaque jour à 18 h' : 'le jeudi à 18 h';
   const alerts = pack.maxPerDay > 1 ? 'alertes' : 'alerte';
   const budget =
     pack.quietStart && pack.quietEnd
       ? `${pack.maxPerDay} ${alerts} par jour au plus, et silence de ${hourLabel(pack.quietStart)} h à ${hourLabel(pack.quietEnd)} h`
       : `${pack.maxPerDay} ${alerts} par jour au plus, y compris la nuit`;
-  const lines = [
-    `Nouveaux moments dans un rayon de ${pack.radiusKm} km, ${rhythm}`,
-    'Rappel avant un moment que tu as gardé',
-  ];
-  if (features.socialPeers) {
-    lines.push('Un nouvel abonné, ou un like');
-  }
-  lines.push(budget);
-  return lines;
+  return local ? [`Nouveaux moments à ${pack.radiusKm} km, ${rhythm}`, budget] : [budget];
 }
 
 const fromStatus = (status: string | undefined): GrantState => {
@@ -100,243 +82,117 @@ const statusLabel: Record<GrantState, string> = {
   unavailable: 'Indisponible sur cet appareil',
 };
 
-async function readPhonePermissions(): Promise<{ notifications: GrantState; location: GrantState }> {
-  if (Platform.OS === 'web') {
-    return { notifications: 'unavailable', location: 'unavailable' };
-  }
-  const [notifications, location] = await Promise.allSettled([
-    Notifications.getPermissionsAsync(),
-    Location.getForegroundPermissionsAsync(),
+const unavailable: PhoneAccess = { notifications: 'unavailable', location: 'unavailable', background: 'unavailable' };
+
+export async function readPhonePermissions(): Promise<PhoneAccess> {
+  if (Platform.OS === 'web') return unavailable;
+  const [notifications, location, background] = await Promise.allSettled([
+    Notifications.getPermissionsAsync(), Location.getForegroundPermissionsAsync(), Location.getBackgroundPermissionsAsync(),
   ]);
   return {
-    notifications:
-      notifications.status === 'fulfilled' ? fromStatus(notifications.value.status) : 'unavailable',
+    notifications: notifications.status === 'fulfilled' ? fromStatus(notifications.value.status) : 'unavailable',
     location: location.status === 'fulfilled' ? fromStatus(location.value.status) : 'unavailable',
+    background: background.status === 'fulfilled' ? fromStatus(background.value.status) : 'unavailable',
   };
 }
 
-/**
- * Asks for the system dialogs that are still unanswered, then writes the
- * recommended alert pack. A refusal does not undo the other choices.
- * The neighborhood chosen on the previous step stays the home location.
- */
-export async function applyOnboardingPermissionPack(
-  userId: string,
-  pack: OnboardingAlertPack,
-): Promise<void> {
-  const base = {
-    notify_event_nearby: true,
-    ...(pack.supportsV2 ? {
-      notify_travel: pack.travel,
-      notify_marketing: pack.marketing,
-      notification_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris',
-    } : {}),
-    notify_radius_km: pack.radiusKm,
-    notify_frequency: pack.frequency,
-    notify_event_reminders: true,
-    notify_social: true,
-    max_push_per_day: pack.maxPerDay,
-    quiet_hours_start: pack.quietStart,
-    quiet_hours_end: pack.quietEnd,
-    ...(!pack.proximityLive ? { notify_proximity_live: false } : {}),
-  };
-
-  try {
-    if (Platform.OS === 'web') {
-      await PreferencesService.updateMine(userId, base, 'onboarding');
-      return;
-    }
-
-    let pushEnabled: boolean | undefined;
-    try {
-      const before = await Notifications.getPermissionsAsync();
-      const granted = before.status === 'granted' ? true : await requestNotificationPermission();
-      if (granted) {
-        pushEnabled = true;
-      } else {
-        const after = await Notifications.getPermissionsAsync();
-        if (after.status === 'denied') pushEnabled = false;
-      }
-    } catch (error) {
-      console.warn('[onboarding] notification permission sync failed', error);
-    }
-
-    await PreferencesService.updateMine(userId, {
-      ...base,
-      ...(pushEnabled === undefined ? {} : { push_enabled: pushEnabled }),
-    }, 'onboarding');
-    if (pushEnabled) {
-      await registerForPushNotificationsAsync(userId);
-    }
-
-    try {
-      const foreground = await Location.getForegroundPermissionsAsync();
-      if (foreground.status !== 'granted' && foreground.status !== 'denied') {
-        await Location.requestForegroundPermissionsAsync();
-      }
-    } catch (error) {
-      console.warn('[onboarding] foreground location request failed', error);
-    }
-
-    if (!pack.proximityLive) return;
-
-    const backgroundGranted = await requestProximityLocationPermissions();
-    if (!backgroundGranted) return;
-    await PreferencesService.updateMine(userId, { notify_proximity_live: true }, 'onboarding');
-    await ProximityAlertService.clearLocalThrottle();
-    try {
-      await startProximityBackgroundAlerts();
-    } catch (error) {
-      console.warn('[onboarding] proximity task start failed', error);
-    }
-  } catch (error) {
-    console.warn('[onboarding] alert pack save failed', error);
-    throw error;
-  }
-}
-
-type Props = {
-  pack: OnboardingAlertPack;
-  onChange: (pack: OnboardingAlertPack) => void;
-};
-
-export function OnboardingPermissionsStep({ pack, onChange }: Props) {
-  const [phone, setPhone] = useState<{ notifications: GrantState; location: GrantState }>({
-    notifications: 'undetermined',
-    location: 'undetermined',
-  });
+export function usePhoneAccess() {
+  const [phone, setPhone] = useState(unavailable);
   const [busy, setBusy] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-
-  const refresh = useCallback(async () => {
-    const next = await readPhonePermissions();
-    setPhone(next);
-  }, []);
-
+  const refresh = useCallback(async () => setPhone(await readPhonePermissions()), []);
   useEffect(() => {
     void refresh();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+    return () => sub.remove();
   }, [refresh]);
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') void refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
-
-  const notificationsSettled = phone.notifications === 'granted';
-  const locationSettled = phone.location === 'granted';
-  const bothSettled = notificationsSettled && locationSettled;
-  const canAsk =
-    phone.notifications === 'undetermined' || phone.location === 'undetermined';
-  const actionLabel = canAsk ? 'Activer' : 'Réglages';
-
-  const activate = async () => {
-    haptics.selection();
-    if (!canAsk) {
-      await Linking.openSettings().catch(() => undefined);
-      return;
-    }
+  const ask = async (key: keyof PhoneAccess) => {
     setBusy(true);
     try {
-      if (phone.notifications === 'undetermined') {
-        await requestNotificationPermission();
-      }
-      if (phone.location === 'undetermined') {
-        await Location.requestForegroundPermissionsAsync();
-      }
+      if (phone[key] === 'denied') await Linking.openSettings();
+      else if (key === 'notifications') await requestNotificationPermission();
+      else if (key === 'location') await Location.requestForegroundPermissionsAsync();
+      else await Location.requestBackgroundPermissionsAsync();
     } catch (error) {
-      console.warn('[onboarding] phone permission request failed', error);
+      console.warn('Permission unavailable', error);
     } finally {
       await refresh();
       setBusy(false);
     }
   };
+  return { phone, busy, ask };
+}
 
+export async function applyOnboardingPermissionPack(
+  userId: string, pack: OnboardingAlertPack, answers: PushPersonalizationAnswers, themes?: string[],
+) {
+  const patch = onboardingPreferences(answers, pack, await readPhonePermissions());
+  await PreferencesService.updateMine(userId, {
+    ...patch, ...(themes ? { preferred_category_slugs: themes } : {}),
+  }, 'onboarding');
+  if (Platform.OS === 'web') return;
+  if (patch.push_enabled) await registerForPushNotificationsAsync(userId);
+  // The root useProximityAlerts listener reconciles the shared travel/proximity task.
+  if (patch.notify_proximity_live) await ProximityAlertService.clearLocalThrottle();
+}
+
+type Props = {
+  pack: OnboardingAlertPack;
+  onChange: (pack: OnboardingAlertPack) => void;
+  local: boolean;
+};
+
+type Access = ReturnType<typeof usePhoneAccess>;
+
+export function PermissionAction({ access, kind }: { access: Access; kind: keyof PhoneAccess }) {
+  const status = access.phone[kind];
+  if (Platform.OS === 'web') return null;
+  const [title, reason] = {
+    location: ['Position pendant l’usage', 'Centre la carte autour de toi. Tu peux aussi garder ta ville.'],
+    notifications: ['Notifications', 'Reçois les alertes choisies sur cet appareil.'],
+    background: ['Position en arrière-plan', 'Pour les sorties à moins de 500 m, même quand l’application est fermée.'],
+  }[kind];
+  return <View style={styles.summary}>
+    <PhoneRow icon={kind === 'notifications' ? 'bell' : 'pin'} title={title} reason={reason} status={status} />
+    {status !== 'granted' && status !== 'unavailable' && <Pressable style={styles.action} disabled={access.busy}
+      accessibilityRole="button" accessibilityLabel={status === 'denied' ? 'Ouvrir les réglages' : 'Autoriser · ' + title} onPress={() => void access.ask(kind)}>
+      {access.busy ? <ActivityIndicator /> : <Text style={styles.actionLabel}>
+        {status === 'denied' ? 'Ouvrir les réglages' : 'Autoriser'}
+      </Text>}
+    </Pressable>}
+  </View>;
+}
+
+export function AlertOptions({ pack, onChange, local }: Props) {
+  const options: [keyof Pick<OnboardingAlertPack, 'social' | 'proximityLive' | 'travel' | 'marketing'>, string, string, boolean][] = [
+    ['social', 'Vie de mon profil', 'Nouveaux abonnés et mentions « J’aime ».', features.socialPeers],
+    ['proximityLive', 'Quand je passe à côté', 'Sorties à moins de 500 m, en cours ou dans les deux heures. Position en arrière-plan requise.', local && Platform.OS !== 'web'],
+    ['travel', 'En déplacement', 'Sorties du séjour dans le récap. Zone privée conservée 24 h, actualisée à l’ouverture et en arrière-plan si déjà autorisé. Ton domicile reste inchangé.', local && !!pack.supportsV2],
+    ['marketing', 'Actualités de Moments Locaux', 'Nouveautés et sélections promotionnelles de l’équipe.', !!pack.supportsV2],
+  ];
+  return <View style={styles.wrap}>{options.map(([key, title, reason, visible]) => visible && (
+    <View key={key} style={styles.proximity}>
+      <View style={styles.proximityCopy}>
+        <Text style={styles.rowTitle}>{title}</Text><Text style={styles.reason}>{reason}</Text>
+      </View>
+      <Switch accessibilityLabel={title} value={pack[key]} onValueChange={value => onChange({ ...pack, [key]: value })}
+        trackColor={{ true: colors.brand.secondary }} />
+    </View>
+  ))}</View>;
+}
+
+export function OnboardingPermissionsStep({ pack, onChange, local, access }: Props & { access: Access }) {
   const patch = (next: Partial<OnboardingAlertPack>) => {
     haptics.selection();
     onChange({ ...pack, ...next });
   };
-
+  const proximity = local && pack.proximityLive && pack.push && access.phone.notifications === 'granted';
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title} accessibilityRole="header">On te prévient au bon moment</Text>
-      <Text style={styles.subtitle}>
-        Des nouvelles près de toi, à ton rythme. Tout reste ajustable dans Paramètres.
-      </Text>
-
-      <PhoneRow
-        icon="bell"
-        title="Notifications"
-        reason="Pour les découvertes et les rappels de tes moments."
-        status={phone.notifications}
-      />
-      <PhoneRow
-        icon="pin"
-        title="Position pendant l’usage"
-        reason="Pour centrer la carte. Ton quartier reste ton point de départ."
-        status={phone.location}
-      />
-      {Platform.OS !== 'web' && !bothSettled ? (
-        <Pressable
-          style={styles.action}
-          onPress={() => void activate()}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel}
-        >
-          {busy ? (
-            <ActivityIndicator color={colors.brand.secondary} />
-          ) : (
-            <Text style={styles.actionLabel}>{actionLabel}</Text>
-          )}
-        </Pressable>
-      ) : null}
-
-      <View style={styles.summary}>
-        <Text style={styles.section}>Tes alertes</Text>
-        <Text style={styles.summaryTitle}>
-          Autour de toi, à {pack.radiusKm} km
-        </Text>
-        <Text style={styles.reason}>
-          {FREQUENCY_CHOICES.find((choice) => choice.value === pack.frequency)?.label}
-          {' · '}{pack.maxPerDay} alerte{pack.maxPerDay > 1 ? 's' : ''}/jour maximum
-          {pack.quietStart && pack.quietEnd
-            ? ` · Silence de ${hourLabel(pack.quietStart)} h à ${hourLabel(pack.quietEnd)} h`
-            : ' · Y compris la nuit'}
-        </Text>
-        <Text style={styles.reason}>
-          Rappels de tes moments{features.socialPeers ? ', nouveaux abonnés et j’aime' : ''} inclus.
-        </Text>
-      </View>
-      <Pressable
-        onPress={() => {
-          haptics.selection();
-          setExpanded((value) => !value);
-        }}
-        style={styles.adjust}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={expanded ? 'Replier les réglages' : 'Ajuster les alertes'}
-      >
-        <View style={styles.adjustCopy}>
-          <Text style={styles.adjustLabel}>{expanded ? 'Replier' : 'Ajuster'}</Text>
-          <Text style={styles.adjustHint}>Rayon, rythme, nuit, nombre d’alertes</Text>
-        </View>
-        {expanded ? (
-          <ChevronUp size={20} color={colors.brand.secondary} strokeWidth={2.4} />
-        ) : (
-          <ChevronDown size={20} color={colors.brand.secondary} strokeWidth={2.4} />
-        )}
-      </Pressable>
-      {expanded ? (
-        <View style={styles.adjustPanel}>
-          {onboardingPackLines(pack).map((line) => (
-            <View key={line} style={styles.checkRow}>
-              <Check size={16} color={colors.brand.text} strokeWidth={2.6} />
-              <Text style={styles.checkText}>{line}</Text>
-            </View>
-          ))}
+      <Text style={styles.title} accessibilityRole="header">À ton rythme</Text>
+      <Text style={styles.subtitle}>{local ? 'Choisis où et quand découvrir les nouvelles sorties.' : 'Aucun récap local. Choisis tes limites pour les autres alertes.'}</Text>
+      <View style={styles.adjustPanel}>
+        {local && <>
           <ChoiceGroup label="Rayon">
             {RADIUS_CHOICES.map((km) => (
               <Chip
@@ -357,6 +213,7 @@ export function OnboardingPermissionsStep({ pack, onChange }: Props) {
               />
             ))}
           </ChoiceGroup>
+        </>}
           <ChoiceGroup label="La nuit">
             {QUIET_PRESETS.map((preset) => (
               <Chip
@@ -377,43 +234,16 @@ export function OnboardingPermissionsStep({ pack, onChange }: Props) {
               />
             ))}
           </ChoiceGroup>
-        </View>
-      ) : null}
-
-      <View style={styles.proximity}>
-        <View style={styles.proximityCopy}>
-          <View style={styles.proximityTitleRow}>
-            <BrandIcon name="navigation" size={22} />
-            <Text style={styles.proximityTitle}>Quand je passe à côté</Text>
-          </View>
-          <Text style={styles.reason}>
-            Pour les moments en cours ou dans les deux heures à moins de 500 m. Nécessite la localisation en arrière-plan.
-          </Text>
-        </View>
-        <Switch
-          accessibilityLabel="Quand je passe à côté"
-          value={pack.proximityLive}
-          onValueChange={(proximityLive) => patch({ proximityLive })}
-          trackColor={{ false: colors.neutral[300], true: colors.primary[200] }}
-          thumbColor={pack.proximityLive ? colors.brand.secondary : colors.neutral[100]}
-        />
       </View>
-
-      {pack.supportsV2 && (['travel', 'marketing'] as const).map((key) => (
-        <View key={key} style={styles.proximity}>
-          <View style={styles.proximityCopy}>
-            <Text style={styles.proximityTitle}>{key === 'travel' ? 'En déplacement' : 'Actualités de Moments Locaux'}</Text>
-            <Text style={styles.reason}>{key === 'travel'
-              ? 'Ajouter les sorties du séjour à mon récap. Zone privée conservée 24 h, actualisée à l’ouverture et en arrière-plan si déjà autorisé. Mon domicile reste inchangé.'
-              : 'Recevoir les nouveautés et sélections promotionnelles de l’équipe.'}</Text>
-          </View>
-          <Switch accessibilityLabel={key === 'travel' ? 'Suggestions en déplacement' : 'Actualités de Moments Locaux'}
-            value={pack[key]} onValueChange={(value) => patch({ [key]: value })} />
-        </View>
-      ))}
-      <Text style={styles.note}>
-        Les photos et l’appareil photo seront demandés quand tu ajouteras un portrait.
-      </Text>
+      {Platform.OS !== 'web' && <>
+        <ChoiceGroup label="Recevoir les notifications sur ce téléphone ?">
+          <Chip label="Oui" active={pack.push} onPress={() => patch({ push: true })} />
+          <Chip label="Pas maintenant" active={!pack.push} onPress={() => patch({ push: false })} />
+        </ChoiceGroup>
+        {pack.push && <PermissionAction access={access} kind="notifications" />}
+        {proximity && <PermissionAction access={access} kind={access.phone.location === 'granted' ? 'background' : 'location'} />}
+        {!pack.push && <Text style={styles.note}>Tes préférences seront conservées sans activer les notifications.</Text>}
+      </>}
     </View>
   );
 }
@@ -479,8 +309,7 @@ const styles = StyleSheet.create({
   wrap: {
     gap: spacing.md,
   },
-  summary: { gap: spacing.sm, paddingTop: spacing.md },
-  summaryTitle: { ...typography.h5, color: colors.brand.text },
+  summary: { gap: spacing.sm, padding: spacing.md, borderRadius: borderRadius.lg, backgroundColor: colors.brand.surfaceMuted },
   title: {
     ...typography.h2,
     letterSpacing: -0.6,
@@ -490,11 +319,6 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.brand.textSecondary,
     lineHeight: 22,
-  },
-  section: {
-    ...typography.label,
-    color: colors.brand.textSecondary,
-    marginTop: spacing.xs,
   },
   row: {
     minHeight: 76,
@@ -548,41 +372,6 @@ const styles = StyleSheet.create({
     ...typography.label,
     color: colors.brand.text,
   },
-  checkRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  checkText: {
-    ...typography.bodySmall,
-    color: colors.brand.text,
-    flex: 1,
-    lineHeight: 20,
-  },
-  adjust: {
-    minHeight: minimumTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.brand.secondary,
-    backgroundColor: colors.brand.surfaceMuted,
-  },
-  adjustCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  adjustLabel: {
-    ...typography.h6,
-    color: colors.brand.text,
-  },
-  adjustHint: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-  },
   adjustPanel: {
     gap: spacing.md,
   },
@@ -633,16 +422,6 @@ const styles = StyleSheet.create({
   proximityCopy: {
     flex: 1,
     gap: spacing.xs,
-  },
-  proximityTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  proximityTitle: {
-    ...typography.h6,
-    flex: 1,
-    color: colors.brand.text,
   },
   note: {
     ...typography.bodySmall,

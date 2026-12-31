@@ -77,6 +77,7 @@
     "src/utils/map-marker-request.test.ts",
     "src/utils/map-viewport-request.test.ts",
     "src/utils/push-personalization.test.ts",
+    "src/utils/onboarding.test.ts",
     "src/utils/weather-forecast.test.ts",
     "src/utils/event-practical-info.test.ts",
     "src/utils/notification-routing.test.ts",

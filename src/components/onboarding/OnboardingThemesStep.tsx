@@ -1,18 +1,31 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Check, CheckCheck } from 'lucide-react-native';
 import {
   CATEGORY_VISUAL_LABELS,
   CATEGORY_VISUAL_SLUGS,
-  getCategoryLucideIcon,
   type CategoryVisualSlug,
 } from '@/constants/category-visuals';
 import { getCategoryHint } from '@/constants/category-hints';
-import { getCategoryColor, getCategoryTextColor } from '@/constants/categories';
+
 import { borderRadius, colors, spacing, typography } from '@/constants/theme';
 import { useTaxonomy } from '@/hooks/useTaxonomy';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
 import { haptics } from '@/utils/haptics';
+
+const covers: Record<CategoryVisualSlug, number> = {
+  'arts-culture': require('../../../assets/images/onboarding/arts-culture.jpg'),
+  'ateliers-apprentissage': require('../../../assets/images/onboarding/ateliers-apprentissage.jpg'),
+  'famille-enfants': require('../../../assets/images/onboarding/famille-enfants.jpg'),
+  'fetes-animations': require('../../../assets/images/onboarding/fetes-animations.jpg'),
+  'gastronomie-saveurs': require('../../../assets/images/onboarding/gastronomie-saveurs.jpg'),
+  'insolite-ephemere': require('../../../assets/images/onboarding/insolite-ephemere.jpg'),
+  'marches-artisanat': require('../../../assets/images/onboarding/marches-artisanat.jpg'),
+  'nature-bienetre': require('../../../assets/images/onboarding/nature-bienetre.jpg'),
+  'sport-loisirs': require('../../../assets/images/onboarding/sport-loisirs.jpg'),
+  'vie-locale': require('../../../assets/images/onboarding/vie-locale.jpg'),
+};
 
 type Props = {
   selected: string[];
@@ -89,49 +102,23 @@ export function OnboardingThemesStep({
           const category = categoriesMap[slug];
           const label = category?.label?.trim() || CATEGORY_VISUAL_LABELS[slug];
           const hint = getCategoryHint(slug);
-          const categoryColor = getCategoryColor(slug);
-          const categoryTextColor = getCategoryTextColor(slug);
-          const Icon = getCategoryLucideIcon(slug);
-
           return (
             <TouchableOpacity
               key={slug}
               onPress={() => onToggle(slug)}
               activeOpacity={0.75}
-              style={styles.categoryCard}
+              style={[styles.categoryCard, active && styles.selected]}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: active }}
               aria-checked={active}
               accessibilityLabel={`Catégorie ${label}. ${hint}`}
             >
-              <View
-                style={[
-                  styles.categoryIcon,
-                  {
-                    backgroundColor: `${categoryColor}22`,
-                    borderColor: `${categoryColor}66`,
-                  },
-                ]}
-              >
-                <Icon size={21} color={categoryColor} strokeWidth={2} />
+              <Image accessible={false} source={covers[slug]} style={StyleSheet.absoluteFill} resizeMode="cover" />
+              <LinearGradient style={StyleSheet.absoluteFill} colors={['#09281B12', '#09281BEF']} />
+              <View style={[styles.categoryCheck, active && styles.checked]}>
+                {active && <Check size={17} color={colors.brand.onAccent} strokeWidth={3} />}
               </View>
-              <View style={styles.categoryCopy}>
-                <Text style={styles.categoryLabel}>
-                  {label}
-                </Text>
-                <Text style={styles.categoryHint}>{hint}</Text>
-              </View>
-              <View
-                style={[
-                  styles.categoryCheck,
-                  { borderColor: active ? categoryColor : `${categoryColor}80` },
-                  active && { backgroundColor: categoryColor },
-                ]}
-              >
-                {active ? (
-                  <Check size={15} color={categoryTextColor} strokeWidth={3} />
-                ) : null}
-              </View>
+              <Text style={styles.categoryLabel}>{label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -184,46 +171,18 @@ const styles = StyleSheet.create({
   selectAllTextActive: {
     color: colors.brand.onAccent,
   },
-  categoryList: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.brand.line,
-  },
+  categoryList: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
   categoryCard: {
-    minHeight: 68,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.brand.line,
+    width: '49%', minHeight: 116, overflow: 'hidden', justifyContent: 'flex-end',
+    borderWidth: 3, borderColor: colors.brand.page, borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, paddingTop: 40, backgroundColor: colors.brand.text,
   },
-  categoryIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  categoryCopy: {
-    flex: 1,
-  },
-  categoryLabel: {
-    ...typography.h6,
-    color: colors.brand.text,
-  },
-  categoryHint: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-    marginTop: 3,
-    lineHeight: 18,
-  },
+  selected: { borderColor: colors.brand.secondary },
+  categoryLabel: { ...typography.label, color: '#FFFFFF' },
   categoryCheck: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
+    position: 'absolute', top: spacing.sm, right: spacing.sm, width: 24, height: 24,
+    borderRadius: 12, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#12372E66',
+    alignItems: 'center', justifyContent: 'center',
   },
+  checked: { backgroundColor: colors.brand.secondary },
 });

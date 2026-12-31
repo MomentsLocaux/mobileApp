@@ -14,10 +14,10 @@ export function OnboardingPushPolicyStep({ policy, onChangePolicy }: Props) {
   return (
     <View style={styles.wrap}>
       <Text style={styles.title} accessibilityRole="header">
-        Comment on te parle ?
+        Quelles alertes veux-tu ?
       </Text>
       <Text style={styles.subtitle}>
-        Le rayon, le rythme et les heures de silence restent ceux de l’étape précédente.
+        Choisis ce qui t’intéresse. Tu décideras ensuite du rythme et de l’activation sur ton téléphone.
       </Text>
 
       <View accessibilityRole="radiogroup" style={styles.group}>
@@ -45,7 +45,7 @@ export function OnboardingPushPolicyStep({ policy, onChangePolicy }: Props) {
         })}
       </View>
 
-      <Text style={styles.note}>Tu pourras changer ça dans Paramètres, Notifications.</Text>
+      <Text style={styles.note}>Ces choix restent modifiables dans Paramètres.</Text>
     </View>
   );
 }

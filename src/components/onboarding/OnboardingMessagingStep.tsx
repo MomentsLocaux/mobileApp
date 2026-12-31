@@ -8,13 +8,13 @@ import { haptics } from '@/utils/haptics';
 const OPTIONS: { value: ProfileMessagingVisibility; title: string; detail: string }[] = [
   {
     value: 'private',
-    title: 'Privé',
-    detail: 'On peut te trouver et te suivre. Seules les personnes que tu suis, et qui te suivent aussi, peuvent t’écrire.',
+    title: 'Mes contacts mutuels',
+    detail: 'Seules les personnes que tu suis, et qui te suivent aussi, peuvent t’écrire.',
   },
   {
     value: 'public',
-    title: 'Public',
-    detail: 'On peut te trouver et te suivre. N’importe quel membre connecté peut t’écrire, même sans te suivre.',
+    title: 'Tous les membres',
+    detail: 'N’importe quel membre connecté peut t’écrire, même sans te suivre.',
   },
 ];
 
@@ -30,7 +30,7 @@ export function OnboardingMessagingStep({ visibility, onChange }: Props) {
         Qui peut t’écrire ?
       </Text>
       <Text style={styles.subtitle}>
-        Ton profil reste dans Membres. Ce choix ne cache pas ton nom ni ta ville.
+        Ton profil reste visible. Les membres peuvent voir ton nom, ta ville et te suivre dans les deux cas.
       </Text>
 
       <View accessibilityRole="radiogroup" style={styles.group}>

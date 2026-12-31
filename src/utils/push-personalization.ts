@@ -39,7 +39,7 @@ export const PUSH_POLICY_OPTIONS: {
   {
     id: 'local',
     title: 'Autour de toi',
-    detail: 'Les nouveaux moments dans le rayon choisi à l’étape précédente.',
+    detail: 'L’essentiel et les nouvelles sorties dans le rayon que tu choisiras ensuite.',
   },
 ];
 

@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
   type SharedValue,
@@ -16,16 +17,16 @@ type Props = {
 
 /** Horizontal enter for the active onboarding step. Chrome and actions stay put. */
 export function OnboardingStepFrame({ stepKey, direction, children }: Props) {
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useReduceMotion(useReducedMotion());
   const progress = useSharedValue(reduceMotion ? 1 : 0);
   const travel = useSharedValue(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (reduceMotion) {
       progress.value = 1;
       return;
     }
-    travel.value = direction.value * 36;
+    travel.value = direction.value * 18;
     progress.value = 0;
     progress.value = withTiming(1, createEnterTiming(Motion.duration.normal));
   }, [direction, progress, reduceMotion, stepKey, travel]);

@@ -165,7 +165,7 @@ export default function RootLayout() {
   }, [coldStart.complete, fontsReady, initialized, onboardingCompleted, userId]);
 
   if (!fontsReady || !coldStart.complete) {
-    return <BrandStartupScreen onLayout={() => {
+    return <BrandStartupScreen coldStart onLayout={() => {
       hideNativeSplash();
       coldStart.onLayout();
     }} fontsReady={fontsReady} />;
