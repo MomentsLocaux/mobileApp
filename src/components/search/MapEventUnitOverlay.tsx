@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, StyleSheet, useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
   type SharedValue,
   interpolate,
@@ -20,7 +20,7 @@ import { useReduceMotion } from '@/hooks/useReduceMotion';
 import type { MapCardSwipeDirection } from '@/utils/map-card-neighbor';
 import { sharePublishedEvent } from '@/utils/event-share';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
-import { CarouselPressLock } from '@/hooks/usePressUnlessMoved';
+import { CarouselPressLock, usePressUnlessMoved } from '@/hooks/usePressUnlessMoved';
 import { PRESS_MOVE_SLOP_PX } from '@/utils/press-after-move';
 
 /** How much of the neighbor card stays inside the screen, measured from the screen edge. */
@@ -50,7 +50,18 @@ function slotLeft(role: SlotRole, cardWidth: number, stageWidth: number, inset: 
   return stageWidth - EDGE_PEEK;
 }
 
+function CalendarHandle({ onClose }: { onClose: () => void }) {
+  const handlers = usePressUnlessMoved(onClose);
+  return (
+    <Pressable {...handlers} style={styles.handleTarget} accessibilityRole="button"
+      accessibilityLabel="Fermer la fiche de l’événement">
+      <View style={[styles.handle, styles.calendarHandle]} />
+    </Pressable>
+  );
+}
+
 function CarouselCard({
+  onCloseHandle,
   event,
   role,
   baseLeft,
@@ -64,6 +75,7 @@ function CarouselCard({
 }: {
   event: EventWithCreator;
   role: SlotRole;
+  onCloseHandle?: () => void;
   baseLeft: number;
   cardWidth: number;
   dragX: SharedValue<number>;
@@ -88,12 +100,15 @@ function CarouselCard({
     <Animated.View
       style={[
         styles.cardShell,
+        onCloseHandle && styles.inFlow,
         role === 'center' ? styles.cardCenter : styles.cardSide,
         { width: cardWidth },
         slideStyle,
       ]}
     >
-      <View style={styles.handle} accessibilityElementsHidden />
+      {onCloseHandle
+        ? <CalendarHandle onClose={onCloseHandle} />
+        : <View style={styles.handle} accessibilityElementsHidden />}
       <View
         pointerEvents={role === 'center' ? 'auto' : 'none'}
         accessibilityElementsHidden={role !== 'center'}
@@ -124,6 +139,7 @@ function CarouselCard({
 }
 
 interface Props {
+  calendarScroll?: NativeGesture;
   event: EventWithCreator;
   progress: SharedValue<number>;
   currentUserId?: string | null;
@@ -142,6 +158,7 @@ interface Props {
 }
 
 export const MapEventUnitOverlay: React.FC<Props> = ({
+  calendarScroll,
   event,
   progress,
   currentUserId,
@@ -181,6 +198,8 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
   commitNeighborRef.current = onCommitNeighbor;
   reduceMotionRef.current = reduceMotion;
   onCloseRef.current = onClose;
+
+  const closePreview = useCallback(() => onCloseRef.current(), []);
 
   const measuredStage = stageWidth || windowWidth;
   const inset = carousel ? CARD_INSET : spacing.md;
@@ -249,7 +268,7 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
 
   const pan = useMemo(() => {
     const vertical = Gesture.Pan()
-      .activeOffsetY(12)
+      .activeOffsetY(calendarScroll ? 8 : 12)
       .failOffsetX([-24, 24])
       .onUpdate((gesture) => {
         if (switching.value === 1) return;
@@ -258,18 +277,24 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
           runOnJS(markSwipe)();
         }
       })
-      .onEnd((gesture) => {
+      .onEnd((gesture, success) => {
         if (switching.value === 1) return;
-        if (gesture.translationY > 72 || gesture.velocityY > 900) {
+        if (success && (gesture.translationY > 72 || gesture.velocityY > 900)) {
           // Keep the card where the finger released. Resetting dragY
           // snaps it back up before the close animation fades it out.
-          runOnJS(onCloseRef.current)();
+          runOnJS(closePreview)();
           runOnJS(releaseSwipeLock)();
           return;
         }
         dragY.value = withSpring(0, Motion.spring.sheet);
         runOnJS(releaseSwipeLock)();
       });
+
+    if (calendarScroll) {
+      // Only downward drags on the preview take priority. Yield upward moves
+      // to the calendar and never wait for the absent horizontal carousel.
+      return vertical.failOffsetY(-8).blocksExternalGesture(calendarScroll);
+    }
 
     const horizontal = Gesture.Pan()
       .enabled(Boolean(onPrepareNeighbor && onCommitNeighbor))
@@ -312,7 +337,7 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
       });
 
     return Gesture.Exclusive(horizontal, vertical);
-  }, [allowLeft, allowRight, dragX, dragY, markSwipe, onCommitNeighbor, onPrepareNeighbor, releaseHorizontal, releaseSwipeLock, stride, switching]);
+  }, [allowLeft, allowRight, calendarScroll, closePreview, dragX, dragY, markSwipe, onCommitNeighbor, onPrepareNeighbor, releaseHorizontal, releaseSwipeLock, stride, switching]);
 
   useEffect(() => () => {
     if (unlockSwipeTimer.current) clearTimeout(unlockSwipeTimer.current);
@@ -367,7 +392,7 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
       <GestureDetector gesture={pan}>
         <Animated.View
           pointerEvents={interactive ? 'box-none' : 'none'}
-          style={[styles.stage, { bottom: bottomInset, height: cardHeight }, stageStyle]}
+          style={[styles.stage, calendarScroll ? styles.inFlow : { bottom: bottomInset, height: cardHeight }, stageStyle]}
           onLayout={(layoutEvent) => {
             const width = layoutEvent.nativeEvent.layout.width;
             setStageWidth((prev) => (prev === width ? prev : width));
@@ -376,6 +401,7 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
           {cardWidth > 0 ? slots.map(({ item, role }) => (
             <CarouselCard
               key={item.id}
+              onCloseHandle={calendarScroll ? closePreview : undefined}
               event={item}
               role={role}
               baseLeft={slotLeft(role, cardWidth, measuredStage, inset)}
@@ -395,6 +421,9 @@ export const MapEventUnitOverlay: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
+  inFlow: { position: 'relative' },
+  handleTarget: { height: 32, alignItems: 'center', justifyContent: 'center' },
+  calendarHandle: { width: 44, marginTop: 0, marginBottom: 0, backgroundColor: colors.brand.textSecondary },
   stage: {
     position: 'absolute',
     left: 0,

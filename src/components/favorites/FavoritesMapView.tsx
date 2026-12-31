@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import type { NativeGesture } from 'react-native-gesture-handler';
 import MapboxGL from '@rnmapbox/maps';
 import { useSharedValue } from 'react-native-reanimated';
 import { LocationIcon } from '@/components/ui/ActionIcons';
@@ -23,6 +24,7 @@ MapboxGL.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN || '');
 const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] };
 
 type Props = {
+  calendarScroll?: NativeGesture;
   events: EventWithCreator[];
   selectedEvent?: EventWithCreator | null;
   currentUserId?: string | null;
@@ -35,6 +37,7 @@ type Props = {
 };
 
 export function FavoritesMapView({
+  calendarScroll,
   events,
   selectedEvent,
   currentUserId,
@@ -143,7 +146,7 @@ export function FavoritesMapView({
   }
 
   return (
-    <View style={styles.mapWrap} collapsable={false}>
+    <View style={[styles.mapWrap, calendarScroll && styles.calendarMap]} collapsable={false}>
       <MapboxGL.MapView
         style={StyleSheet.absoluteFill}
         styleURL={MapboxGL.StyleURL.Street}
@@ -206,6 +209,7 @@ export function FavoritesMapView({
       {selectedEvent ? (
         <MapEventUnitOverlay
           event={selectedEvent}
+          calendarScroll={calendarScroll}
           progress={previewProgress}
           currentUserId={currentUserId}
           isHearted={isHearted}
@@ -229,6 +233,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.surfaceMuted,
     marginBottom: spacing.md,
   },
+  // The calendar can grow with the card, including a long title or larger text.
+  calendarMap: { flex: 0, minHeight: 360, justifyContent: 'flex-end', paddingVertical: spacing.md, marginBottom: 0 },
   fallback: {
     flex: 1,
     minHeight: 280,

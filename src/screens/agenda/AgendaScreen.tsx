@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -140,6 +141,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [navEvent, setNavEvent] = useState<EventWithCreator | null>(null);
+  const calendarScroll = useMemo(() => Gesture.Native(), []);
   const [mapPreviewEvent, setMapPreviewEvent] = useState<EventWithCreator | null>(null);
   const [statsByEventId, setStatsByEventId] = useState<Record<string, EventCardStats>>({});
   const [pendingHeartIds, setPendingHeartIds] = useState<Set<string>>(() => new Set());
@@ -693,11 +695,13 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
               )}
               <Text style={styles.calendarToggleLabel}>{calendarExpanded ? 'Semaine' : 'Mois'}</Text>
             </TouchableOpacity>
+            <GestureDetector gesture={calendarScroll}>
             <ScrollView
               style={styles.agendaScroll}
               contentContainerStyle={styles.listContent}
               refreshControl={
                 <RefreshControl
+                  enabled={!(showMap && selectedBucket === 'interested' && mapPreviewEvent)}
                   refreshing={refreshing}
                   onRefresh={() => {
                     closeSwipe();
@@ -763,6 +767,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
                     ) : showMap && bucket === 'interested' ? (
                       <View style={styles.mapWrap}>
                         <FavoritesMapView
+                          calendarScroll={calendarScroll}
                           events={bucketEvents.filter(item => !item.cancelled_at)}
                           selectedEvent={mapPreviewEvent}
                           currentUserId={profile?.id}
@@ -847,7 +852,8 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
                 ) : null}
               </View>
             ) : null}
-          </ScrollView>
+            </ScrollView>
+            </GestureDetector>
           </View>
         )}
       </View>
@@ -1040,7 +1046,7 @@ const styles = StyleSheet.create({
     color: colors.brand.onAccent,
   },
   mapWrap: {
-    height: 360,
+    minHeight: 360,
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
   },
