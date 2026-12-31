@@ -20,8 +20,9 @@ import { StoryComments } from './StoryComments';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MessageCircle, Send } from 'lucide-react-native';
-import { DateIcon, HeartIcon, LocationIcon, ShareIcon } from '@/components/ui/ActionIcons';
+import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
+import { EventPhotoActions } from '@/components/events/EventPhotoActions';
 import { EventShareOverlay } from '@/components/events/EventShareSheet';
 import { features } from '@/config/features';
 import { colors, typography } from '@/constants/theme';
@@ -518,32 +519,15 @@ export function PublicationViewer({
                       <MessageCircle color={white} size={22} />
                     </Pressable>
                   )}
-                  <Pressable
-                    style={styles.icon}
-                    accessibilityRole="button"
-                    accessibilityLabel={liked ? 'Retirer des favoris' : 'Aimer cet événement'}
-                    accessibilityState={{ selected: liked }}
-                    disabled={pendingHearts.has(event.id)}
-                    onPress={() => (userId ? onToggleHeart(event) : signIn())}
-                  >
-                    <HeartIcon
-                      color={liked ? colors.brand.error : white}
-                      fill={liked ? colors.brand.error : 'transparent'}
-                      size={25}
-                    />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Partager cet événement"
-                    style={styles.icon}
-                    onPress={() => {
+                  <EventPhotoActions
+                    inline event={event} liked={liked} pending={pendingHearts.has(event.id)}
+                    onToggleHeart={() => (userId ? onToggleHeart(event) : signIn())}
+                    onShare={() => {
                       Keyboard.dismiss();
                       track('publication_share_open');
                       setSharing(event);
                     }}
-                  >
-                    <ShareIcon color={white} size={23} />
-                  </Pressable>
+                  />
                 </>
               )}
             </View>

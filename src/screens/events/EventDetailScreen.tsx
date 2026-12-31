@@ -84,7 +84,8 @@ import type { EventMediaSubmission, EventWithCreator } from '../../types/databas
 import { useComments } from '@/hooks/useComments';
 import { useLocationStore } from '@/store';
 import { PlaceMediaGallery, type MediaImage, type PlaceMediaGalleryHandle } from '@/components/events/PlaceMediaGallery';
-import { EventHeartButton } from '@/components/events/EventHeartButton';
+import { EventPhotoActions } from '@/components/events/EventPhotoActions';
+import { mayShareEvent } from '@/utils/event-share-message';
 import type { BrandIconName } from '@/components/ui/BrandIcon';
 import { EventDetailSection } from '@/components/events/EventDetailSection';
 import { EventNearbySection, type EventNearbySectionHandle } from '@/components/events/EventNearbySection';
@@ -1747,6 +1748,17 @@ export default function EventDetailScreen() {
           ) : null}
 
           <View style={styles.actionRow}>
+            {mayShareEvent(event) && (
+              <PushButton
+                icon="share"
+                iconSize={18}
+                tone="secondary"
+                label="Partager"
+                onPress={() => void handleShare()}
+                accessibilityLabel={`Partager ${event.title}`}
+                style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
+              />
+            )}
             <PushButton
               icon="heart"
               iconSize={18}
@@ -1755,16 +1767,7 @@ export default function EventDetailScreen() {
               label="Favori"
               disabled={heartPending}
               onPress={() => void handleToggleHeart()}
-              accessibilityLabel={`${isEventHearted ? 'Retirer le favori' : 'Mettre en favori'} ${event.title}`}
-              style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
-            />
-            <PushButton
-              icon="share"
-              iconSize={18}
-              tone="secondary"
-              label="Partager"
-              onPress={() => void handleShare()}
-              accessibilityLabel={`Partager ${event.title}`}
+              accessibilityLabel={`${isEventHearted ? 'Retirer des favoris ·' : 'Ajouter aux favoris ·'} ${event.title}`}
               style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
             />
           </View>
@@ -1842,13 +1845,13 @@ export default function EventDetailScreen() {
 
           {loadingCommunityPhotos ? <ActivityIndicator color={colors.brand.secondary} style={{ marginTop: spacing.md }} /> : null}
 
-          {eventStats.views > 0 || (eventStats.likes > 0 && peersEngaged.length === 0) ? (
+          {eventStats.views > 0 || eventStats.likes > 0 ? (
             <Text style={styles.quietLine}>
               {eventStats.views > 0
                 ? `${eventStats.views > 999 ? `${(eventStats.views / 1000).toFixed(1)}k` : eventStats.views} ${eventStats.views > 1 ? 'vues' : 'vue'}`
                 : ''}
-              {eventStats.views > 0 && eventStats.likes > 0 && peersEngaged.length === 0 ? ' · ' : ''}
-              {eventStats.likes > 0 && peersEngaged.length === 0 ? (
+              {eventStats.views > 0 && eventStats.likes > 0 ? ' · ' : ''}
+              {eventStats.likes > 0 ? (
                 <Text
                   style={styles.quietLink}
                   onPress={handleOpenLikers}
@@ -1958,24 +1961,10 @@ export default function EventDetailScreen() {
             </View>
           </View>
           <View pointerEvents="box-none" style={[styles.heroActions, { top: insets.top + spacing.sm }]}>
-            <EventHeartButton
-              appearance="overlay"
-              active={isEventHearted}
-              onPress={handleToggleHeart}
-              hapticsEnabled={false}
-              disabled={heartPending}
-              count={eventStats.likes}
-              compactCount
-              washScroll={scrollY}
-              washEnd={washEnd}
-              accessibilityLabel={`${isEventHearted ? 'Ne plus aimer' : 'Aimer'} ${event.title}, ${eventStats.likes} j’aime`}
-            />
-            <PhotoGlyphButton
-              name="share"
-              label={`Partager ${event.title}`}
-              onPress={() => void handleShare()}
-              washScroll={scrollY}
-              washEnd={washEnd}
+            <EventPhotoActions
+              inline event={event} liked={isEventHearted} pending={heartPending}
+              onToggleHeart={handleToggleHeart} onShare={handleShare} hapticsEnabled={false}
+              washScroll={scrollY} washEnd={washEnd}
             />
           </View>
           <View pointerEvents={addPhotoGone ? 'none' : 'box-none'} style={[styles.heroAddPhoto, { top: photoPeek - 56 }]}>

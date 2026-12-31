@@ -250,3 +250,15 @@ test('both removals keep the initiating account and event as mandatory filters',
     { table: 'favorites', filters: { profile_id: 'alice', event_id: 'favorite' } },
   ]);
 });
+
+test('undo after agenda removal restores the heart without toggling it off on retry', async () => {
+  const f = fixture();
+  const removed = await f.heart.removeEventHeart('alice', event);
+  assert.deepEqual(removed, off);
+  const restored = await f.heart.ensureEventHearted('alice', event, removed);
+  assert.deepEqual(restored, on);
+  await f.heart.ensureEventHearted('alice', event, restored);
+  assert.deepEqual(f.local(), on);
+  assert.deepEqual(f.server, on);
+  assert.deepEqual(f.calls.map(([action]) => action), ['unlike', 'removeFavorite', 'like', 'toggleFavorite']);
+});

@@ -3,6 +3,7 @@ import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check, Images, Sparkles } from 'lucide-react-native';
 import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
+import { EventPhotoActions, PHOTO_ACTIONS_INSET } from '@/components/events/EventPhotoActions';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
 import { DiscoveryEventCard } from '@/components/search/DiscoveryEventCard';
 import { CancelledMoment } from './CancelledMoment';
@@ -26,6 +27,10 @@ const empty = {
 
 type Props = {
   events: Moment[];
+  heartedIds: ReadonlySet<string>;
+  pendingIds: ReadonlySet<string>;
+  onShare: (event: Moment) => void;
+  onToggleHeart: (event: Moment) => void;
   livedIds: ReadonlySet<string>;
   now: Date;
   filtered: boolean;
@@ -74,7 +79,7 @@ function AlbumButton({ event, onAlbum }: Pick<Props, 'onAlbum'> & { event: Momen
   );
 }
 
-function NextMoment({ event, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'now' | 'onOpen' | 'onAlbum' | 'onCalendar'> & { event: Moment }) {
+function NextMoment({ event, photoActions, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'now' | 'onOpen' | 'onAlbum' | 'onCalendar'> & { event: Moment; photoActions: React.ReactNode }) {
   const place = [...new Set([event.venue_name?.trim(), getEventLocationLabel(event)].filter(Boolean))].join(' · ');
   return (
     <View style={styles.hero}>
@@ -82,15 +87,18 @@ function NextMoment({ event, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'no
         style={({ pressed }) => [styles.photo, pressed && styles.pressed]}>
         <Cover event={event} />
         <LinearGradient colors={['transparent', 'rgba(12,35,26,0.60)', 'rgba(12,35,26,0.94)']} style={StyleSheet.absoluteFill} />
-        <View style={styles.countdown}>
-          <Sparkles size={15} color={colors.brand.ink} />
-          <Text style={styles.action}>{formatEventAlbumCountdown(event, now)}</Text>
+        <View style={styles.countdownSlot}>
+          <View style={styles.countdown}>
+            <Sparkles size={15} color={colors.brand.ink} />
+            <Text style={styles.action}>{formatEventAlbumCountdown(event, now)}</Text>
+          </View>
         </View>
         <View style={styles.heroCopy}>
           <Text style={styles.eyebrow}>Ton prochain moment</Text>
           <Text style={styles.heroTitle} numberOfLines={3}>{event.title}</Text>
         </View>
       </Pressable>
+      {photoActions}
       <View style={styles.heroFooter}>
         <View style={styles.line}>
           <DateIcon size={16} color={colors.brand.ink} />
@@ -119,6 +127,10 @@ export function AgendaMoments(props: Props) {
   const next = section === 'planned' ? groups.next : null;
   const albumMode = section === 'albums';
   const items = next ? groups.planned.filter(event => event.id !== next.id) : groups[section];
+  const photoActions = (event: Moment) => (
+    <EventPhotoActions event={event} liked={props.heartedIds.has(event.id)} pending={props.pendingIds.has(event.id)}
+      onShare={props.onShare} onToggleHeart={props.onToggleHeart} />
+  );
   const hasCancellations = section === 'planned' && groups.cancelled.length > 0;
   return (
     <View style={styles.container}>
@@ -141,7 +153,7 @@ export function AgendaMoments(props: Props) {
         refreshing={props.refreshing} onRefresh={props.onRefresh}
         contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}
         ListHeaderComponent={<>
-          {next && <NextMoment event={next} now={now} onOpen={onOpen} onAlbum={onAlbum} onCalendar={props.onCalendar} />}
+          {next && <NextMoment photoActions={photoActions(next)} event={next} now={now} onOpen={onOpen} onAlbum={onAlbum} onCalendar={props.onCalendar} />}
           {section === 'planned' && groups.cancelled.map(event => (
             <CancelledMoment key={event.id} event={event} onOpen={onOpen} onRemove={() => props.onRemove(event)} />
           ))}
@@ -168,6 +180,7 @@ export function AgendaMoments(props: Props) {
             <View style={styles.card}>
               <DiscoveryEventCard
                 event={item}
+                photoActions={photoActions(item)}
                 onOpen={albumMode ? onAlbum : onOpen}
                 agendaStatus={albumMode ? 'Album · ' + status : status}
                 action={!albumMode && features.eventAlbum ? (
@@ -209,6 +222,7 @@ const styles = StyleSheet.create({
     padding: 16, gap: 48, justifyContent: 'space-between' },
   landscape: { width: '100%', height: '100%', backgroundColor: colors.brand.surfaceMuted },
   placeholder: { backgroundColor: colors.brand.ink, justifyContent: 'center', alignItems: 'center' },
+  countdownSlot: { paddingRight: PHOTO_ACTIONS_INSET - 16 },
   countdown: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5,
     borderRadius: 20, backgroundColor: colors.brand.page, paddingHorizontal: 12, paddingVertical: 6 },
   heroCopy: { gap: 4 },

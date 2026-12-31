@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
-import { PairedPhotoActions } from '@/components/search/MapDiscoveryEventCard';
+import { EventPhotoActions, PHOTO_ACTIONS_INSET } from '@/components/events/EventPhotoActions';
 import { colors, spacing, typography } from '@/constants/theme';
 import { getEventImageUrls, getEventLocationLabel, getEventPriceLabel, isMeaningfulPriceLabel } from '@/utils/event-card-display';
 import { getEventCardDateStamp } from '@/utils/event-card-meta';
@@ -35,7 +35,7 @@ export function RadarEventCard({ featured, ...props }: Props) {
             style={StyleSheet.absoluteFill} onError={() => setFailed(cover)} />
         </Pressable>
         {badge ? <View pointerEvents="none" style={styles.ribbon}><Text style={styles.badge} numberOfLines={1}>{badge}</Text></View> : null}
-        <PairedPhotoActions
+        <EventPhotoActions
           event={event}
           liked={hearted}
           pending={pending}
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   photo: { aspectRatio: 1.8, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.brand.surfaceMuted },
   copy: { gap: 2, paddingRight: spacing.xs, minHeight: 44 },
   ribbon: {
-    position: 'absolute', top: 12, left: 12, right: 112, alignItems: 'flex-start',
+    position: 'absolute', top: 12, left: 12, right: PHOTO_ACTIONS_INSET, alignItems: 'flex-start',
   },
   badge: {
     ...typography.caption, fontFamily: typography.label.fontFamily, fontWeight: '600', color: colors.brand.text,

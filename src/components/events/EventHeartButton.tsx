@@ -84,7 +84,7 @@ export function EventHeartButton({
   washEnd,
   accessibilityLabel = active
     ? 'Retirer des favoris'
-    : 'Aimer et enregistrer',
+    : 'Ajouter aux favoris',
 }: EventHeartButtonProps) {
   const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
@@ -173,7 +173,16 @@ export function EventHeartButton({
       {SPECK_OFFSETS.map((offset) => (
         <HeartSpeck key={`${offset.x}:${offset.y}`} progress={burst} x={offset.x} y={offset.y} />
       ))}
-      <Animated.View style={iconStyle}>{glyph}</Animated.View>
+      <Animated.View style={iconStyle}>
+        {washScroll ? (
+          <>
+            <Animated.View style={lightGlyphStyle}>{glyph}</Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, inkGlyphStyle]}>
+              {heartIcon('ink', colors.brand.ink, active ? colors.brand.error : 'transparent')}
+            </Animated.View>
+          </>
+        ) : glyph}
+      </Animated.View>
       {typeof count === 'number' && washScroll ? (
         <View>
           <Animated.Text style={[styles.count, styles.overlayCount, lightGlyphStyle]} maxFontSizeMultiplier={compactCount ? 1.3 : undefined}>{compactCount ? new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 0 }).format(count) : count}</Animated.Text>

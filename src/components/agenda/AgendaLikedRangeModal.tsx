@@ -16,6 +16,7 @@ import { isSameLocalDay } from '@/utils/agenda';
 
 type Props = {
   visible: boolean;
+  undo?: React.ReactNode;
   start: Date | null;
   end: Date | null;
   events: EventWithCreator[];
@@ -39,6 +40,7 @@ function rangeTitle(start: Date, end: Date): string {
 
 export function AgendaLikedRangeModal({
   visible,
+  undo,
   start,
   end,
   events,
@@ -101,6 +103,7 @@ export function AgendaLikedRangeModal({
             : events.length === 1 ? '1 moment aimé' : `${events.length} moments aimés`}
         </Text>
       </View>
+      {undo}
       <BottomSheetScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + spacing.lg }]}

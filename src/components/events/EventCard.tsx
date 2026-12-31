@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Pressable,
-  useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -50,8 +49,7 @@ import {
 } from '@/services/event-card-stats.service';
 import { EventCoverImage } from './EventCoverImage';
 import { EventCoverPlaceholder } from './EventCoverPlaceholder';
-import { EventHeartButton } from './EventHeartButton';
-import { EventShareButton } from './EventShareButton';
+import { EventPhotoActions, PHOTO_ACTIONS_INSET } from '@/components/events/EventPhotoActions';
 import { EventImageCarousel } from './EventImageCarousel';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { prefetchEventMedia } from '@/utils/prefetch-event-media';
@@ -121,8 +119,6 @@ const EventCardComponent: React.FC<EventCardProps> = ({
   mediaHeight: mediaHeightOverride,
 }) => {
   const { profile } = useAuth();
-  const { width } = useWindowDimensions();
-  const compactShare = width < 360;
   useTaxonomy();
   const tagsMap = useTaxonomyStore((s) => s.tagsMap);
   const categoriesMap = useTaxonomyStore((s) => s.categoriesMap);
@@ -189,11 +185,10 @@ const EventCardComponent: React.FC<EventCardProps> = ({
   const showSchedulePanel = false;
   const showCleanDateRow = usesCleanBody;
   const showMetaBadges = temporal === 'cancelled';
-  const showEngagement = variant !== 'compact' && Boolean(socialLabel || echoesLabel || onShare);
+  const showEngagement = variant !== 'compact' && Boolean(socialLabel || echoesLabel);
   const showFooter = false;
   const canNavigate = Boolean(onNavigate);
   const heartActive = isLiked || isFavorite;
-  const showHeart = Boolean(onHeartPress);
 
   const primaryCta = useMemo(() => {
     if (variant === 'favorite') {
@@ -284,7 +279,7 @@ const EventCardComponent: React.FC<EventCardProps> = ({
             style={styles.mediaGradient}
           />
 
-          <View style={styles.mediaTopRow} pointerEvents="box-none">
+          <View style={[styles.mediaTopRow, (onHeartPress || onShare) && { right: PHOTO_ACTIONS_INSET }]} pointerEvents="box-none">
             <View style={styles.badgeCol}>
               {showCategoryBadge ? (
                 <View style={[styles.categoryBadge, { backgroundColor: categoryColor }]}>
@@ -297,16 +292,10 @@ const EventCardComponent: React.FC<EventCardProps> = ({
                 </View>
               ))}
             </View>
-
-            {showHeart ? (
-              <EventHeartButton
-                appearance="overlay"
-                active={heartActive}
-                onPress={() => onHeartPress?.()}
-                disabled={!onHeartPress}
-              />
-            ) : null}
           </View>
+          {(onHeartPress || onShare) && (
+            <EventPhotoActions event={event} liked={heartActive} onShare={onShare} onToggleHeart={onHeartPress} />
+          )}
         </View>
 
         <View
@@ -427,10 +416,10 @@ const EventCardComponent: React.FC<EventCardProps> = ({
 
           {showEngagement ? (
             <View
-              style={[styles.socialRow, onShare ? styles.socialRowWithShare : null]}
-              accessible={!onShare}
-              accessibilityRole={onShare ? undefined : 'text'}
-              accessibilityLabel={onShare ? undefined : [socialLabel, echoesLabel].filter(Boolean).join(', ')}
+              style={styles.socialRow}
+              accessible
+              accessibilityRole="text"
+              accessibilityLabel={[socialLabel, echoesLabel].filter(Boolean).join(', ')}
             >
               {showSocialAvatars ? (
                 <View style={styles.likerStack} accessible={false}>
@@ -449,7 +438,6 @@ const EventCardComponent: React.FC<EventCardProps> = ({
                 <Text
                   style={styles.socialText}
                   numberOfLines={1}
-                  accessibilityLabel={onShare ? [socialLabel, echoesLabel].filter(Boolean).join(', ') : undefined}
                 >
                   {socialLabel}
                 </Text>
@@ -459,15 +447,6 @@ const EventCardComponent: React.FC<EventCardProps> = ({
                 <Text style={styles.echoesText} numberOfLines={1}>
                   {echoesLabel}
                 </Text>
-              ) : null}
-              {onShare ? (
-                <View style={styles.socialShare}>
-                  <EventShareButton
-                    compact={compactShare}
-                    onPress={onShare}
-                    accessibilityLabel={`Partager ${event.title}`}
-                  />
-                </View>
               ) : null}
             </View>
           ) : null}
@@ -763,13 +742,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginTop: 2,
     minHeight: 22,
-  },
-  socialRowWithShare: {
-    minHeight: 34,
-  },
-  socialShare: {
-    marginLeft: 'auto',
-    flexShrink: 0,
   },
   likerStack: {
     flexDirection: 'row',

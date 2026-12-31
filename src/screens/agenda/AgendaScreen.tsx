@@ -43,7 +43,7 @@ import { useLikesStore } from '@/store/likesStore';
 import { useAuthStore } from '@/state/auth';
 import type { CommunityMember } from '@/types/community';
 import type { EventWithCreator } from '@/types/database';
-import { isEventHearted, removeEventHeart, toggleEventHeart } from '@/utils/event-heart';
+import { ensureEventHearted, isEventHearted, removeEventHeart, toggleEventHeart } from '@/utils/event-heart';
 import { isEventPast } from '@/utils/event-status';
 import { sharePublishedEvent } from '@/utils/event-share';
 import { withUpdatedLikeCount } from '@/utils/likes-count';
@@ -143,6 +143,12 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
   const [mapPreviewEvent, setMapPreviewEvent] = useState<EventWithCreator | null>(null);
   const [statsByEventId, setStatsByEventId] = useState<Record<string, EventCardStats>>({});
   const [pendingHeartIds, setPendingHeartIds] = useState<Set<string>>(() => new Set());
+  const [removed, setRemoved] = useState<EventWithCreator | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const timeout = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(timeout);
+  }, [removed]);
   const pendingHeartRef = useRef(new Set<string>());
   const loadVersion = useRef(0);
   const { closeSwipe, handleSwipeStart } = useAgendaSwipeActions();
@@ -153,6 +159,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
   useFocusEffect(useCallback(() => closeSwipe, [closeSwipe]));
 
   const ownerId = session?.user.id ?? null;
+  useEffect(() => setRemoved(null), [ownerId]);
   const flags = useMemo(
     () => ({ checkin: features.checkin, eventCreate: features.eventCreate }),
     [],
@@ -338,6 +345,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
   const groupedBucketEvents = useMemo(() => groupAgendaEventsByDay(bucketEvents), [bucketEvents]);
   const likesSet = useMemo(() => new Set(likedEventIds), [likedEventIds]);
   const favoritesSet = useMemo(() => new Set(favorites.map((event) => event.id)), [favorites]);
+  const heartedIds = useMemo(() => new Set([...likesSet, ...favoritesSet]), [likesSet, favoritesSet]);
   const bucketEventIdsKey = useMemo(() => bucketEvents.map((event) => event.id).join(','), [bucketEvents]);
 
   useEffect(() => {
@@ -388,7 +396,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
   }, []);
 
   const handleChangeHeart = useCallback(
-    async (event: EventWithCreator, remove: boolean) => {
+    async (event: EventWithCreator, action: 'toggle' | 'remove' | 'restore') => {
       if (!ownerId || pendingHeartRef.current.has(event.id)) return;
       pendingHeartRef.current.add(event.id);
       loadVersion.current += 1;
@@ -422,13 +430,17 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
         }));
       };
       try {
-        const after = await (remove
-          ? removeEventHeart(ownerId, event)
-          : toggleEventHeart(ownerId, event, before));
+        const after = await (action === 'restore'
+          ? ensureEventHearted(ownerId, event, before)
+          : action === 'remove'
+            ? removeEventHeart(ownerId, event)
+            : toggleEventHeart(ownerId, event, before));
         loadVersion.current += 1;
         updateStats(after.isLiked);
 
         const hearted = isEventHearted(after.isLiked, after.isFavorite);
+        if (!hearted && !event.cancelled_at) setRemoved(event);
+        else setRemoved(current => current?.id === event.id ? null : current);
         const patch = (list: EventWithCreator[]) =>
           withUpdatedLikeCount(list, event.id, before.isLiked, after.isLiked);
         setInterestedEvents((prev) => {
@@ -467,8 +479,20 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
     ],
   );
 
-  const handleToggleHeart = useCallback((event: EventWithCreator) => handleChangeHeart(event, false), [handleChangeHeart]);
-  const handleRemoveHeart = useCallback((event: EventWithCreator) => handleChangeHeart(event, true), [handleChangeHeart]);
+  const handleToggleHeart = useCallback((event: EventWithCreator) => handleChangeHeart(event, 'toggle'), [handleChangeHeart]);
+  const undo = removed && !heartedIds.has(removed.id) ? (
+    <View style={styles.undo}>
+      <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.undoText}>
+        Retiré des favoris · {removed.title}
+      </Text>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Annuler le retrait des favoris"
+        disabled={pendingHeartIds.has(removed.id)} style={styles.undoButton}
+        onPress={() => void handleChangeHeart(removed, 'restore')}>
+        <Text style={styles.undoLabel}>Annuler</Text>
+      </TouchableOpacity>
+    </View>
+  ) : null;
+  const handleRemoveHeart = useCallback((event: EventWithCreator) => handleChangeHeart(event, 'remove'), [handleChangeHeart]);
 
   const handleCreate = () => {
     if (!features.eventCreate) return;
@@ -554,7 +578,8 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
         {hubTab === 'hidden' && !isModal ? (
           <HiddenMoments onOpen={openEvent} />
         ) : hubTab === 'moments' ? (
-          <AgendaMoments events={personalEvents} livedIds={livedIds} now={now}
+          <AgendaMoments heartedIds={heartedIds} pendingIds={pendingHeartIds}
+            onShare={handleShareEvent} onToggleHeart={handleToggleHeart} events={personalEvents} livedIds={livedIds} now={now}
             filtered={activeAgendaFilterCount > 0} refreshing={refreshing} saving={savingMemory}
             onRefresh={() => { setRefreshing(true); setNow(new Date()); void load(); }}
             onOpen={openEvent} onAlbum={openAlbum} onCalendar={showInCalendar}
@@ -828,13 +853,15 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
       </View>
       <MapFiltersSheet context="agenda" visible={filtersOpen} value={agendaFilters}
         onClose={() => setFiltersOpen(false)} onApply={next => { setAgendaFilters(next); setMapPreviewEvent(null); }} />
+      {!likedModalOpen && undo && <View style={styles.undoOverlay}>{undo}</View>}
       <AgendaLikedRangeModal
+        undo={undo}
         visible={likedModalOpen}
         start={rangeStart}
         end={rangeEnd}
         events={likedRangeEvents}
         statsByEventId={statsByEventId}
-        likedIds={new Set([...likesSet, ...favoritesSet])}
+        likedIds={heartedIds}
         pendingIds={pendingHeartIds}
         onClose={() => setLikedModalOpen(false)}
         onOpen={(event) => {
@@ -852,6 +879,12 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
 }
 
 const styles = StyleSheet.create({
+  undoOverlay: { position: 'absolute', bottom: CONTRIBUTION_FAB_STACK_SPACE, left: 0, right: 0 },
+  undo: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, paddingLeft: 16,
+    backgroundColor: colors.brand.surfaceMuted, borderRadius: 16, borderWidth: 1, borderColor: colors.brand.secondary },
+  undoText: { ...typography.bodySmall, color: colors.brand.ink, flex: 1 },
+  undoButton: { minHeight: 48, paddingHorizontal: 14, justifyContent: 'center' },
+  undoLabel: { ...typography.label, color: colors.brand.ink },
   albumLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   albumText: { color: colors.brand.secondary, fontWeight: '600' },
   container: {

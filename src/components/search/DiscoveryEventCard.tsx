@@ -3,8 +3,7 @@ import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
-import { EventHeartButton } from '@/components/events/EventHeartButton';
-import { EventShareButton } from '@/components/events/EventShareButton';
+import { EventPhotoActions, PHOTO_ACTIONS_INSET } from '@/components/events/EventPhotoActions';
 import { DateIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { getCategoryColor, getCategoryLabel } from '@/constants/categories';
 import { getCategoryLucideIcon, pickCategoryMetaSlug } from '@/constants/category-visuals';
@@ -28,6 +27,7 @@ import { useMomentPress } from './useMomentPress';
 export type DiscoveryEventCardProps = {
   event: EventWithCreator;
   distance: string | null;
+  pending?: boolean;
   liked: boolean;
   onOpen: (event: EventWithCreator) => void;
   onShare: (event: EventWithCreator) => void;
@@ -124,6 +124,7 @@ function Gallery({ images, photo }: { images: string[]; photo: React.ComponentPr
 }
 
 type AgendaCardProps = Pick<DiscoveryEventCardProps, 'event' | 'onOpen'> & {
+  photoActions?: React.ReactNode;
   agendaStatus: string;
   action?: React.ReactNode;
 };
@@ -164,22 +165,17 @@ export const DiscoveryEventCard = React.memo(function DiscoveryEventCard(
             style={styles.shade}
           />
           {!!label && (
-            <View pointerEvents="none" style={styles.category}>
-              <Icon color={color} size={16} />
-              <Text style={styles.categoryText} numberOfLines={1}>
-                {label}
-              </Text>
+            <View pointerEvents="none" style={styles.categorySlot}>
+              <View style={styles.category}>
+                <Icon color={color} size={16} />
+                <Text style={styles.categoryText} numberOfLines={1}>{label}</Text>
+              </View>
             </View>
           )}
-          {'liked' in props && (
-            <EventHeartButton
-              appearance="overlay"
-              active={props.liked}
-              style={styles.heart}
-              onPress={() => props.onToggleHeart(event)}
-              accessibilityLabel={`${props.liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
-            />
-          )}
+          {'liked' in props ? (
+            <EventPhotoActions event={event} liked={props.liked} pending={props.pending}
+              onShare={props.onShare} onToggleHeart={props.onToggleHeart} />
+          ) : props.photoActions}
         </View>
         <HideSwipe event={event} enabled={images.length > 1}>
           <View style={styles.details}>
@@ -198,15 +194,7 @@ export const DiscoveryEventCard = React.memo(function DiscoveryEventCard(
               </View>
               {isMeaningfulPriceLabel(price) && <Text style={styles.price}>{price}</Text>}
             </Pressable>
-            {'agendaStatus' in props ? (
-              props.action
-            ) : (
-              <EventShareButton
-                compact
-                onPress={() => props.onShare(event)}
-                accessibilityLabel={`Partager ${event.title}`}
-              />
-            )}
+            {'agendaStatus' in props && props.action}
           </View>
         </HideSwipe>
       </View>
@@ -219,11 +207,9 @@ const styles = StyleSheet.create({
   media: { width: '100%', aspectRatio: 1.45, borderRadius: 22, overflow: 'hidden' },
   photo: { height: '100%', alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', top: 0, left: 0, right: 0, height: 72 },
+  categorySlot: { position: 'absolute', top: 12, left: 12, right: PHOTO_ACTIONS_INSET, alignItems: 'flex-start' },
   category: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    maxWidth: '70%',
+    maxWidth: '100%',
     borderRadius: 20,
     backgroundColor: colors.brand.page,
     flexDirection: 'row',
@@ -234,7 +220,6 @@ const styles = StyleSheet.create({
   },
   categoryText: { ...typography.label, color: colors.brand.text, flexShrink: 1 },
   statusText: { ...typography.caption, color: colors.primary[800], fontWeight: '700' },
-  heart: { position: 'absolute', right: 5, top: 5 },
   dots: {
     position: 'absolute',
     alignSelf: 'center',

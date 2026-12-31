@@ -94,7 +94,11 @@ function CarouselCard({
       ]}
     >
       <View style={styles.handle} accessibilityElementsHidden />
-      <View pointerEvents={role === 'center' ? 'auto' : 'none'}>
+      <View
+        pointerEvents={role === 'center' ? 'auto' : 'none'}
+        accessibilityElementsHidden={role !== 'center'}
+        importantForAccessibility={role === 'center' ? 'auto' : 'no-hide-descendants'}
+      >
         <MapDiscoveryEventCard
           event={event}
           variant="feed"

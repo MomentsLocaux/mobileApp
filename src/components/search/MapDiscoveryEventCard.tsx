@@ -1,6 +1,6 @@
 import { useMomentPress } from './useMomentPress';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { EventWithCreator } from '@/types/database';
 import type { EventCardStats } from '@/services/event-card-stats.service';
 import { features } from '@/config/features';
@@ -8,17 +8,17 @@ import { colors, spacing, typography } from '@/constants/theme';
 import { getCategoryColor, getCategoryLabel } from '@/constants/categories';
 import { getCategoryLucideIcon, pickCategoryMetaSlug } from '@/constants/category-visuals';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
-import { BrandIcon } from '@/components/ui/BrandIcon';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { EventCoverImage } from '@/components/events/EventCoverImage';
-import { EventHeartButton } from '@/components/events/EventHeartButton';
-import { EventShareButton } from '@/components/events/EventShareButton';
+import { EventPhotoActions, PHOTO_ACTIONS_INSET } from '@/components/events/EventPhotoActions';
 import {
   getEventImageUrls, getEventLocationLabel, getEventPriceLabel,
   getEventSocialProofLabel, isMeaningfulPriceLabel,
 } from '@/utils/event-card-display';
 import { getEventCardDateStamp } from '@/utils/event-card-meta';
 import { useAuth } from '@/hooks';
+
+const compactCount = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
 
 export type MapDiscoveryEventCardProps = {
   event: EventWithCreator;
@@ -33,71 +33,16 @@ export type MapDiscoveryEventCardProps = {
   carousel?: boolean;
   /** Floating pin card: inset photo and a full text block, like a map listing. */
   framed?: boolean;
-  /** Keep the same pair of controls when a home carousel cover is unavailable. */
-  pairedActions?: boolean;
   onOpen: (event: EventWithCreator) => void;
   onHighlight?: (event: EventWithCreator) => void;
   onToggleHeart: (event: EventWithCreator) => void;
   onShare: (event: EventWithCreator) => void;
 };
 
-/** Same share glyph as the event detail photo: white icon, ink shadow, no disc. */
-function OverlayShareGlyph({
-  onPress,
-  accessibilityLabel,
-}: {
-  onPress: () => void;
-  accessibilityLabel: string;
-}) {
-  const handlePress = (event: GestureResponderEvent) => {
-    event.stopPropagation?.();
-    onPress();
-  };
-
-  return (
-    <TouchableOpacity
-      onPress={handlePress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={6}
-      activeOpacity={0.86}
-      style={styles.photoGlyph}
-    >
-      <View pointerEvents="none" style={styles.photoGlyphShadow}>
-        <BrandIcon name="share" size={22} color={colors.brand.ink} fillColor="transparent" />
-      </View>
-      <View pointerEvents="none" style={styles.photoGlyphLayer}>
-        <BrandIcon name="share" size={22} color="#FFFFFF" fillColor="transparent" />
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-export function PairedPhotoActions({
-  event, liked, pending, onShare, onToggleHeart,
-}: Pick<MapDiscoveryEventCardProps, 'event' | 'liked' | 'pending' | 'onShare' | 'onToggleHeart'>) {
-  return (
-    <View pointerEvents="box-none" style={styles.pairedActions}>
-      <View style={styles.actionDisc}>
-        <OverlayShareGlyph onPress={() => onShare(event)} accessibilityLabel={`Partager ${event.title}`} />
-      </View>
-      <View style={styles.actionDisc}>
-        <EventHeartButton
-          appearance="overlay"
-          active={liked}
-          disabled={pending}
-          onPress={() => onToggleHeart(event)}
-          accessibilityLabel={`${liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}`}
-        />
-      </View>
-    </View>
-  );
-}
-
 /** The viewport list and its Spotlight share real media, social data and category accents. */
 export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
   event, variant = 'row', stats, liked, pending = false, active = false, distance, badge, carousel = false, framed = false,
-  onOpen, onHighlight, onToggleHeart, onShare, pairedActions = false,
+  onOpen, onHighlight, onToggleHeart, onShare,
 }: MapDiscoveryEventCardProps) {
   const { profile } = useAuth();
   const { width, fontScale } = useWindowDimensions();
@@ -153,46 +98,14 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
           </Pressable>
           <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { borderWidth: active ? 2.5 : 1.5, borderColor: categoryColor, borderRadius: framed ? 14 : 16 }]} />
           {outline}
-          {framed ? (
-            <View pointerEvents="box-none" style={styles.framedActions}>
-              <EventHeartButton
-                appearance="overlay"
-                active={liked}
-                disabled={pending}
-                onPress={() => onToggleHeart(event)}
-                count={count}
-                compactCount
-                accessibilityLabel={`${liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}, ${count} j’aime`}
-              />
-              <OverlayShareGlyph
-                onPress={() => onShare(event)}
-                accessibilityLabel={`Partager ${event.title}`}
-              />
-            </View>
-          ) : pairedActions ? (
-            <PairedPhotoActions event={event} liked={liked} pending={pending} onShare={onShare} onToggleHeart={onToggleHeart} />
-          ) : (
-            <>
-              <EventHeartButton
-                appearance="overlay"
-                active={liked}
-                disabled={pending}
-                onPress={() => onToggleHeart(event)}
-                style={styles.coverHeart}
-                accessibilityLabel={`${liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}, ${count} j’aime`}
-              />
-              <View style={styles.listingShare}>
-                <EventShareButton compact onPress={() => onShare(event)} accessibilityLabel={`Partager ${event.title}`} />
-              </View>
-            </>
-          )}
+          <EventPhotoActions event={event} liked={liked} pending={pending} onShare={onShare} onToggleHeart={onToggleHeart} />
           {badge && !framed ? <View style={styles.listingBadge} pointerEvents="none"><Text style={styles.listingBadgeText} numberOfLines={1}>{badge}</Text></View> : null}
         </View>
         <Pressable {...handlers} onLongPress={hide && !framed ? handlers.onLongPress : undefined} accessibilityRole="button" accessibilityLabel={`Détails : ${event.title}`} accessibilityHint={stamp.label} style={[styles.listingCopy, framed && styles.listingCopyFramed]}>
           <View style={styles.listingTop}>
             <Text style={styles.listingKicker} numberOfLines={1} maxFontSizeMultiplier={1.3}>{kicker}</Text>
-            {(likers.length > 0 || extraLikes > 0) ? (
-              <View style={styles.listingFaces} accessible accessibilityLabel={socialLabel}>
+            {(likers.length > 0 || count > 0) ? (
+              <View style={styles.listingFaces} accessible accessibilityLabel={framed ? count + ' j’aime' : socialLabel}>
                 {likers.map((person, index) => (
                   <UserAvatar
                     key={person.id}
@@ -202,9 +115,11 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
                     style={[styles.listingFace, index > 0 && styles.listingFaceOverlap]}
                   />
                 ))}
-                {extraLikes > 0 ? (
+                {framed || !likers.length ? (
+                  <Text style={styles.likeCount} maxFontSizeMultiplier={1.2}>{compactCount.format(count)} j’aime</Text>
+                ) : extraLikes > 0 ? (
                   <View style={[styles.listingMore, likers.length > 0 && styles.listingFaceOverlap]}>
-                    <Text style={styles.listingMoreText} maxFontSizeMultiplier={1.2}>+{extraLikes}</Text>
+                    <Text style={styles.listingMoreText} maxFontSizeMultiplier={1.2}>+{compactCount.format(extraLikes)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -237,14 +152,7 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
       </Pressable>
       <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { borderWidth: 1.5, borderColor: categoryColor }]} />
       {outline}
-      <EventHeartButton
-        appearance="overlay"
-        active={liked}
-        disabled={pending}
-        onPress={() => onToggleHeart(event)}
-        style={spotlight ? styles.coverHeartLeft : styles.coverHeart}
-        accessibilityLabel={`${liked ? 'Ne plus aimer' : 'Aimer'} ${event.title}, ${count} j’aime`}
-      />
+      <EventPhotoActions event={event} liked={liked} pending={pending} onShare={onShare} onToggleHeart={onToggleHeart} />
     </View>
   );
   return (
@@ -270,8 +178,6 @@ export const MapDiscoveryEventCard = React.memo(function MapDiscoveryEventCard({
           <View style={styles.category} accessible accessibilityRole="image" accessibilityLabel={label || 'Catégorie de l’événement'}>
             <CategoryIcon size={28} color={categoryColor} />
           </View>
-          <View style={styles.actionSpacer} />
-          <EventShareButton compact={!spotlight && compact} onPress={() => onShare(event)} accessibilityLabel={`Partager ${event.title}`} />
         </View>
       </View>
     </View>
@@ -298,9 +204,7 @@ const styles = StyleSheet.create({
   titleTarget: { minHeight: 48, flex: 1, minWidth: 0 },
   title: { ...typography.bodySmall, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.brand.text },
   dateStamp: { flexDirection: 'column', flexShrink: 0, maxWidth: 92, paddingHorizontal: 5, paddingVertical: 5, borderRadius: 9, backgroundColor: colors.brand.page, alignItems: 'center' },
-  coverDate: { position: 'absolute', top: 8, right: 8, padding: 7, borderRadius: 10, backgroundColor: colors.brand.page },
-  coverHeart: { position: 'absolute', top: 2, right: 2, zIndex: 2 },
-  coverHeartLeft: { position: 'absolute', top: 2, left: 2, zIndex: 2 },
+  coverDate: { position: 'absolute', top: 8, left: 8, padding: 7, borderRadius: 10, backgroundColor: colors.brand.page },
   stampDate: { ...typography.caption, fontSize: 9, lineHeight: 12, color: colors.brand.text },
   stampTime: { ...typography.caption, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.brand.text },
   spotlightTime: { fontSize: 14, lineHeight: 18 },
@@ -309,7 +213,6 @@ const styles = StyleSheet.create({
   avatars: { flexDirection: 'row' },
   socialText: { ...typography.caption, fontSize: 10, lineHeight: 14, color: colors.brand.textSecondary },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34 },
-  actionSpacer: { flex: 1 },
   category: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   price: { ...typography.caption, fontSize: 10, fontWeight: '700', color: colors.brand.text },
   listing: { marginBottom: spacing.xl, gap: 10 },
@@ -317,41 +220,8 @@ const styles = StyleSheet.create({
   listingFramed: { marginBottom: 0, gap: 12, padding: 10, paddingBottom: 14 },
   listingMedia: { width: '100%', aspectRatio: 1.4, borderRadius: 16, overflow: 'hidden', position: 'relative', borderWidth: 0, borderColor: 'transparent' },
   listingMediaFramed: { aspectRatio: 1.85, borderRadius: 14 },
-  listingShare: { position: 'absolute', top: 10, left: 10, zIndex: 2 },
-  framedActions: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    zIndex: 3,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  pairedActions: {
-    position: 'absolute', top: spacing.sm, right: spacing.sm, flexDirection: 'row', gap: spacing.sm,
-  },
-  actionDisc: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(26, 51, 41, 0.62)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  photoGlyph: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoGlyphShadow: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    opacity: 0.55,
-  },
-  photoGlyphLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listingBadge: { position: 'absolute', left: 10, bottom: 10, maxWidth: '70%', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: colors.brand.page },
-  listingBadgeText: { ...typography.caption, color: colors.brand.text, fontWeight: '700' },
+  listingBadge: { position: 'absolute', left: 10, top: 12, right: PHOTO_ACTIONS_INSET, alignItems: 'flex-start' },
+  listingBadgeText: { overflow: 'hidden', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: colors.brand.page, ...typography.caption, color: colors.brand.text, fontWeight: '700' },
   listingCopy: { gap: 2 },
   listingCopyFramed: { gap: 3, paddingHorizontal: 4 },
   listingChip: {
@@ -365,6 +235,7 @@ const styles = StyleSheet.create({
   listingChipText: { ...typography.caption, color: colors.brand.text, fontWeight: '600' },
   listingTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   listingKicker: { ...typography.bodySmall, flex: 1, color: colors.brand.text, fontWeight: '600' },
+  likeCount: { ...typography.caption, color: colors.brand.textSecondary, marginLeft: 4 },
   listingFaces: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   listingFace: { borderWidth: 1.5, borderColor: colors.brand.page, borderRadius: 11 },
   listingFaceOverlap: { marginLeft: -8 },
