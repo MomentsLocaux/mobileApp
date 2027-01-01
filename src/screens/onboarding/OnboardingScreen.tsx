@@ -13,6 +13,7 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Building2,
@@ -32,7 +33,7 @@ import { OnboardingPreview, OnboardingProgress } from '@/components/onboarding/O
 import { Button, PushButton, UserAvatar } from '../../components/ui';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { onboardingSteps, type StepId } from '@/utils/onboarding';
-import { CATEGORY_VISUAL_LABELS } from '@/constants/category-visuals';
+import { CATEGORY_VISUAL_LABELS, CATEGORY_VISUAL_SLUGS, type CategoryVisualSlug } from '@/constants/category-visuals';
 import { OnboardingNeighborhood } from '@/components/onboarding/OnboardingNeighborhood';
 import { AvatarPresetPicker } from '@/components/onboarding/AvatarPresetPicker';
 import { OnboardingTiersStep } from '@/components/onboarding/OnboardingTiersStep';
@@ -75,7 +76,6 @@ import { supabase } from '@/lib/supabase/client';
 import { MapboxService, type GeocodeResult } from '@/services/mapbox.service';
 import { setHomeLocationFromCoords } from '@/services/push.service';
 import { PREMIUM_PLANS } from '@/services/subscription.service';
-import type { CategoryVisualSlug } from '@/constants/category-visuals';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAutoScrollOnFocus } from '@/hooks/useAutoScrollOnFocus';
 import { haptics } from '@/utils/haptics';
@@ -162,8 +162,10 @@ export default function OnboardingScreen() {
   const [selectedAddress, setSelectedAddress] = useState<GeocodeResult | null>(null);
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || '');
   const [coverUrl, setCoverUrl] = useState(profile?.cover_url || '');
-  const [themeSlugs, setThemeSlugs] = useState<string[]>([]);
-  const [createThemeSlugs, setCreateThemeSlugs] = useState<string[]>([]);
+  const [themeSlugs, setThemeSlugs] = useState<string[]>(() => [...CATEGORY_VISUAL_SLUGS]);
+  const [createThemeSlugs, setCreateThemeSlugs] = useState<string[] | null>(null);
+  const creatorChoices = createThemeSlugs ?? (profile?.creator_category_slugs?.length
+    ? profile.creator_category_slugs : [...CATEGORY_VISUAL_SLUGS]);
   const [createIntent, setCreateIntent] = useState<CreateIntent | null>(null);
   const [connectorDraft, setConnectorDraft] = useState<ConnectorDraft>({ status: 'none' });
   const [facebook, setFacebook] = useState(profile?.facebook_url || '');
@@ -183,7 +185,7 @@ export default function OnboardingScreen() {
     if (!user?.id) return;
     void PreferencesService.getMine(user.id).then(prefs => {
       if (!active) return;
-      setThemeSlugs(prefs.preferred_category_slugs ?? []);
+      setThemeSlugs(prefs.preferred_category_slugs?.length ? prefs.preferred_category_slugs : [...CATEGORY_VISUAL_SLUGS]);
       setPushPolicy(prefs.push_personalization?.policy ?? null);
       setAlertPack({
         supportsV2: prefs.notify_travel !== undefined,
@@ -210,6 +212,9 @@ export default function OnboardingScreen() {
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchSeq = useRef(0);
+  const [gpsState, setGpsState] = useState<'idle' | 'pending' | 'found' | 'failed'>('idle');
+  // Zero allows automatic detection. Manual edits suspend it until an explicit retry.
+  const [gpsAttempt, setGpsAttempt] = useState<number | null>(0);
   const profilePersisted = useRef(false);
   const displayNameSeededRef = useRef(Boolean(fallbackDisplayName.trim()));
   const visibilitySeededRef = useRef(false);
@@ -268,9 +273,8 @@ export default function OnboardingScreen() {
   };
 
   const toggleCreateThemeSlug = (slug: CategoryVisualSlug) => {
-    setCreateThemeSlugs((prev) =>
-      prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug],
-    );
+    setCreateThemeSlugs(creatorChoices.includes(slug)
+      ? creatorChoices.filter(s => s !== slug) : [...creatorChoices, slug]);
   };
 
   useEffect(() => {
@@ -301,12 +305,55 @@ export default function OnboardingScreen() {
 
   useEffect(
     () => () => {
+      searchSeq.current++;
       if (searchTimer.current) clearTimeout(searchTimer.current);
     },
     [],
   );
 
+  useEffect(() => {
+    if (stepId !== 'location' || access.phone.location !== 'granted' ||
+        gpsAttempt === null || selectedAddress || addressSearch) return;
+    let active = true;
+    setGpsState('pending');
+    setError(null);
+    const timeout = setTimeout(() => {
+      active = false;
+      setGpsState('failed');
+    }, 10000);
+
+    async function detectCity() {
+      try {
+        const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (!active) return;
+        // Store the municipality centre, never the device fix, as the home location.
+        const place = await MapboxService.reverse(coords.latitude, coords.longitude, { types: 'place' });
+        if (!active) return;
+        if (!place?.city) {
+          setGpsState('failed');
+          return;
+        }
+        setSelectedAddress(place);
+        setAddressSearch(place.label);
+        setGpsState('found');
+        Keyboard.dismiss();
+      } catch {
+        if (active) setGpsState('failed');
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    void detectCity();
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      setGpsState(state => state === 'pending' ? 'idle' : state);
+    };
+  }, [access.phone.location, addressSearch, gpsAttempt, selectedAddress, stepId]);
+
   const handleSearchChange = useCallback((query: string) => {
+    setGpsAttempt(null);
+    setGpsState('idle');
     setError(null);
     setAddressSearch(query);
     setSelectedAddress(null);
@@ -337,6 +384,9 @@ export default function OnboardingScreen() {
   }, []);
 
   const handleSelectLocation = useCallback((item: GeocodeResult) => {
+    setGpsAttempt(null);
+    searchSeq.current++;
+    setGpsState('idle');
     haptics.selection();
     Keyboard.dismiss();
     setSelectedAddress(item);
@@ -494,7 +544,7 @@ export default function OnboardingScreen() {
 
       if (!isProfessionnel && particulierAlsoCreates) {
         identityPayload.create_intent = createIntent;
-        identityPayload.creator_category_slugs = createThemeSlugs;
+        if (createThemeSlugs !== null) identityPayload.creator_category_slugs = createThemeSlugs;
       }
 
       try {
@@ -538,12 +588,7 @@ export default function OnboardingScreen() {
       setLoadAttempt(value => value + 1);
       return;
     }
-    if (stepId === 'themes') {
-      // Décision 5 : préremplir create_themes depuis thèmes découverte si vide
-      if (particulierAlsoCreates && createThemeSlugs.length === 0 && themeSlugs.length > 0) {
-        setCreateThemeSlugs([...themeSlugs]);
-      }
-    }
+    if (stepId === 'create_themes') setCreateThemeSlugs(creatorChoices);
 
     if (editing) {
       setEditing(false);
@@ -978,28 +1023,75 @@ export default function OnboardingScreen() {
             </Text>
             <Text style={styles.helper}>
               {isProfessionnel
-                ? 'Tes publications s’ancrent sur ce territoire.'
-                : 'Ta ville apparaît sur ton profil et sert de point de départ sans GPS. Tu pourras explorer d’autres villes à tout moment.'}
+                ? 'Choisis la ville où tu publieras tes moments.'
+                : 'Quelle ville veux-tu afficher sur ton profil ? Elle servira de point de départ pour tes sorties sans GPS.'}
             </Text>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Ville ou quartier</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Ex. Lyon, Bastille, Nantes…"
-                placeholderTextColor={colors.brand.textSecondary}
-                value={addressSearch}
-                onChangeText={handleSearchChange}
-                autoCapitalize="none"
-                autoCorrect={false}
-                accessibilityLabel="Rechercher une ville ou un quartier"
-                ref={(node) => {
-                  locationInputRef.current = node;
-                  registerFieldRef('addressSearch')(node);
-                }}
-                onFocus={() => handleInputFocus('addressSearch')}
-              />
-            </View>
-            {!addressSearch.trim() && !selectedAddress ? <OnboardingNeighborhood compact /> : null}
+            {!selectedAddress && !addressSearch.trim() && access.phone.location !== 'unavailable' && (
+              <View style={styles.inputGroup}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={access.busy || gpsState === 'pending'}
+                  style={styles.locate}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setGpsAttempt(previous => (previous ?? 0) + 1);
+                    if (access.phone.location !== 'granted') void access.ask('location');
+                  }}
+                >
+                  {gpsState === 'pending' || access.busy
+                    ? <ActivityIndicator color={colors.brand.text} />
+                    : <Compass size={22} color={colors.brand.text} />}
+                  <Text style={[styles.label, { flexShrink: 1 }]} accessibilityLiveRegion="polite">
+                    {gpsState === 'pending' ? 'Recherche de ta ville…'
+                      : access.phone.location === 'denied' ? 'Autoriser le GPS dans les réglages'
+                      : 'Utiliser ma position'}
+                  </Text>
+                </TouchableOpacity>
+                <Text style={styles.placeHint}>
+                  {gpsState === 'failed' ? 'Ville introuvable. Réessaie ou saisis son nom.'
+                    : 'Seule la ville sera retenue. Tu peux aussi la saisir ci-dessous.'}
+                </Text>
+              </View>
+            )}
+            <OnboardingNeighborhood place={selectedAddress}>
+              {selectedAddress ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={'Modifier le lieu sélectionné, ' + selectedAddress.label}
+                  style={[styles.placeRow, styles.placeSelected]}
+                  onPress={() => {
+                    handleSearchChange('');
+                    requestAnimationFrame(() => locationInputRef.current?.focus());
+                  }}
+                >
+                  <MapPinCheck size={24} color={colors.brand.text} />
+                  <View style={styles.selectionCopy}>
+                    <Text style={styles.meta}>{gpsState === 'found' ? 'Ville détectée' : 'Ton point de départ'}</Text>
+                    <Text style={styles.label}>{selectedAddress.label}</Text>
+                  </View>
+                  <Text style={styles.placeEdit}>Modifier</Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={styles.placeRow}>
+                  <LocationIcon size={22} color={colors.brand.secondary} />
+                  <TextInput
+                    style={[styles.input, styles.placeInput]}
+                    placeholder="Ville ou quartier"
+                    placeholderTextColor={colors.brand.textSecondary}
+                    value={addressSearch}
+                    onChangeText={handleSearchChange}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    accessibilityLabel="Rechercher une ville ou un quartier"
+                    ref={(node) => {
+                      locationInputRef.current = node;
+                      registerFieldRef('addressSearch')(node);
+                    }}
+                    onFocus={() => handleInputFocus('addressSearch')}
+                  />
+                </View>
+              )}
+            </OnboardingNeighborhood>
             {locationLoading && !selectedAddress ? (
               <View style={styles.searchStatus}>
                 <ActivityIndicator size="small" color={colors.brand.secondary} />
@@ -1028,21 +1120,9 @@ export default function OnboardingScreen() {
                 <Text style={styles.meta}>Aucun lieu trouvé. Essaie une autre orthographe.</Text>
               </View>
             ) : null}
-            {selectedAddress ? (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={'Modifier le lieu sélectionné, ' + selectedAddress.label}
-                onPress={() => {
-                  handleSearchChange('');
-                  locationInputRef.current?.focus();
-                }}
-              >
-                <OnboardingPreview title={selectedAddress.label} detail="Ton point de départ · Modifier  ›">
-                  <MapPinCheck size={30} color={colors.primary[100]} />
-                </OnboardingPreview>
-              </TouchableOpacity>
-            ) : null}
-            {selectedAddress && <PermissionAction access={access} kind="location" />}
+            {selectedAddress && access.phone.location !== 'granted' && (
+              <PermissionAction access={access} kind="location" />
+            )}
           </View>
         )}
 
@@ -1072,8 +1152,8 @@ export default function OnboardingScreen() {
               onToggle={toggleThemeSlug}
               onSelectAll={(slugs) => setThemeSlugs(slugs)}
               title="Qu’est-ce qui te tente ?"
-              subtitle="Choisis tes univers préférés ou garde un peu de tout."
-              emptyHint="Tous les thèmes"
+              subtitle="Retire les catégories qui ne te tentent pas. Tu pourras changer tes envies plus tard."
+              emptyHint="Aucune sélection"
             />
           </View>
         )}
@@ -1081,7 +1161,7 @@ export default function OnboardingScreen() {
         {stepId === 'create_themes' && (
           <View key="create_themes" style={styles.stepContainer}>
             <OnboardingThemesStep
-              selected={createThemeSlugs}
+              selected={creatorChoices}
               onToggle={toggleCreateThemeSlug}
               onSelectAll={(slugs) => setCreateThemeSlugs(slugs)}
               title="Qu’est-ce que tu vas proposer ?"
@@ -1201,7 +1281,7 @@ export default function OnboardingScreen() {
             </OnboardingPreview>
             {reviewRow('identity', [avatarUrl ? 'Portrait personnalisé' : 'Initiales', ...demographicSummary(demographics)].join(' · '))}
             {reviewRow('location', [selectedAddress?.label, access.phone.location === 'granted' ? 'GPS autorisé' : 'Sans GPS'].join(' · '))}
-            {!isProfessionnel && reviewRow('themes', themeSlugs.map(slug => CATEGORY_VISUAL_LABELS[slug as CategoryVisualSlug] ?? slug).join(' · ') || 'Tous les thèmes')}
+            {!isProfessionnel && reviewRow('themes', CATEGORY_VISUAL_SLUGS.every(slug => themeSlugs.includes(slug)) ? 'Tous les thèmes' : themeSlugs.map(slug => CATEGORY_VISUAL_LABELS[slug as CategoryVisualSlug] ?? slug).join(' · ') || 'Tous les thèmes')}
             {reviewRow('messaging', profileVisibility === 'private' ? 'Contacts mutuels uniquement · Profil visible' : 'Tous les membres · Profil visible')}
             {reviewRow('push_policy', [
               local ? 'Autour de moi' : 'L’essentiel', 'Rappels',
@@ -1485,6 +1565,25 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.brand.textSecondary,
   },
+  placeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.neutral[200],
+    minHeight: 60,
+  },
+  placeInput: { flex: 1, paddingHorizontal: 0, borderWidth: 0 },
+  locate: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    minHeight: 56, padding: 12, borderRadius: 20, backgroundColor: colors.brand.surfaceMuted,
+    borderWidth: 1, borderColor: colors.brand.secondary,
+  },
+  placeSelected: { borderColor: colors.brand.secondary, paddingVertical: 12, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  placeEdit: { ...typography.label, color: colors.brand.text, textDecorationLine: 'underline' },
+  placeHint: { ...typography.caption, color: colors.brand.textSecondary, marginHorizontal: 12, marginTop: 6 },
   searchStatus: {
     flexDirection: 'row',
     alignItems: 'center',
