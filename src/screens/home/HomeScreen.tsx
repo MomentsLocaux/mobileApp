@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/state/auth';
 import { visibleEventIds } from '@/utils/hidden-events';
+import { useReportHomeReady } from '@/hooks/useColdStartPresentation';
 import { useHomeTiming } from '@/hooks/useHomeTiming';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Text, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -89,6 +90,7 @@ function HomeContent({ layout, userKey, save }: {
     if (book && book.day < feed.dayKey) setBook(null);
   }, [book, feed.dayKey]);
   const activityEnabled = order.includes('activity');
+  useReportHomeReady((!territoryEnabled || !!layout) && feed.startupReady);
   const startTiming = useHomeTiming(
     !feed.refreshing && (!territoryEnabled || !!layout) && (!sources.pool || !feed.poolLoading),
   );

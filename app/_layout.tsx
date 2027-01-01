@@ -1,7 +1,8 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
+import Animated, { FadeOut } from 'react-native-reanimated';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { resumeAgendaIntent } from '@/services/agenda-intent';
@@ -13,7 +14,7 @@ import { brandFontAssets } from '../src/constants/fonts';
 import { useFrameworkReady } from '../hooks/useFrameworkReady';
 import { useAuthStore } from '../src/state/auth';
 import { AuthService } from '../src/services/auth.service';
-import { consumeNotificationHref, markNotificationRoutingReady } from '@/services/notification-intent';
+import { consumeNotificationHref, markNotificationRoutingReady, peekNotificationHref } from '@/services/notification-intent';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { useProductAnalytics } from '../src/hooks/useProductAnalytics';
 import { useProximityAlerts } from '../src/hooks/useProximityAlerts';
@@ -26,7 +27,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { LegalAcceptanceGate } from '@/components/legal/LegalAcceptanceGate';
 import { EventShareHost } from '@/components/events/EventShareSheet';
 import { stackModalOptions, stackPushOptions } from '@/constants/navigation';
-import { useColdStartPresentation } from '@/hooks/useColdStartPresentation';
+import { HomeStartupContext, useColdStartPresentation } from '@/hooks/useColdStartPresentation';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -45,13 +46,25 @@ export default function RootLayout() {
   useFrameworkReady();
   const [fontsLoaded, fontError] = useFonts(brandFontAssets);
   const fontsReady = fontsLoaded || !!fontError;
-  const coldStart = useColdStartPresentation();
+  const pathname = usePathname();
 
   const { setUser, setSession, setProfile, setLoading, initialized, setInitialized } = useAuthStore();
   const userId = useAuthStore((state) => state.user?.id);
   const onboardingCompleted = useAuthStore(
     (state) => state.profile?.onboarding_completed === true,
   );
+
+  const homeLaunch = pathname === '/' && initialized && !!userId && onboardingCompleted;
+  const [flightDone, setFlightDone] = useState(false);
+  const onSettled = useCallback(() => setFlightDone(true), []);
+  const resolvingSession = pathname === '/' && !initialized;
+  const coldStart = useColdStartPresentation(flightDone && (resolvingSession || homeLaunch) && !peekNotificationHref());
+  const { onLayout: startPresentation } = coldStart;
+  const onStartupLayout = useCallback(() => {
+    hideNativeSplash();
+    startPresentation();
+  }, [startPresentation]);
+  const presenting = !fontsReady || !coldStart.complete;
 
   usePushNotifications(userId);
   useProximityAlerts(userId);
@@ -164,19 +177,33 @@ export default function RootLayout() {
     return () => cancelAnimationFrame(frame);
   }, [coldStart.complete, fontsReady, initialized, onboardingCompleted, userId]);
 
-  if (!fontsReady || !coldStart.complete) {
-    return <BrandStartupScreen coldStart onLayout={() => {
-      hideNativeSplash();
-      coldStart.onLayout();
-    }} fontsReady={fontsReady} />;
-  }
-
   return (
     <GestureHandlerRootView
       style={{ flex: 1 }}
       onLayout={Platform.OS === 'android' ? hideNativeSplash : undefined}
     >
-      <BottomSheetModalProvider>
+      {fontsReady && (coldStart.complete || (homeLaunch && flightDone)) && (
+        <View style={{ flex: 1 }} pointerEvents={presenting ? 'none' : 'auto'}
+          accessibilityElementsHidden={presenting}
+          importantForAccessibility={presenting ? 'no-hide-descendants' : 'auto'}>
+          <HomeStartupContext.Provider value={presenting ? coldStart.reportHomeReady : null}>
+            <AppStack visible={!presenting} />
+          </HomeStartupContext.Provider>
+        </View>
+      )}
+      {presenting && (
+        <Animated.View style={StyleSheet.absoluteFill} exiting={FadeOut.duration(180)}>
+          <BrandStartupScreen coldStart fontsReady={fontsReady}
+            onLayout={onStartupLayout} onSettled={onSettled} />
+        </Animated.View>
+      )}
+    </GestureHandlerRootView>
+  );
+}
+
+function AppStack({ visible }: { visible: boolean }) {
+  return (
+    <BottomSheetModalProvider>
       <AppBackground />
       <Stack
         screenOptions={{
@@ -218,11 +245,10 @@ export default function RootLayout() {
         />
         <Stack.Screen name="+not-found" />
       </Stack>
-      <LegalAcceptanceGate />
+      {visible && <LegalAcceptanceGate />}
       <EventShareHost />
       <StatusBar style="dark" />
       <Toast config={toastConfig} />
-      </BottomSheetModalProvider>
-    </GestureHandlerRootView>
+    </BottomSheetModalProvider>
   );
 }

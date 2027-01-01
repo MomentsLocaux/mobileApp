@@ -4,7 +4,7 @@ import { getVisibleHomeLocation } from '@/services/home-location.service';
 import { MapboxService } from '@/services/mapbox.service';
 import type { TerritoryPoint } from '@/utils/territory-activity';
 
-type Residence = { userId: string; city: string; center: TerritoryPoint };
+type Residence = { userId: string; city: string; center: TerritoryPoint | null };
 
 /** Look up the saved home only when neither a search nor a GPS fix is available. */
 export function useHomeResidence(enabled: boolean, userId: string, city: string) {
@@ -27,12 +27,16 @@ export function useHomeResidence(enabled: boolean, userId: string, city: string)
           center = { latitude, longitude };
         }
       }
-      if (active) setHome(center ? { userId, city, center } : null);
+      if (active) setHome({ userId, city, center });
     }
-    void load().catch(() => { if (active) setHome(null); });
+    void load().catch(() => { if (active) setHome({ userId, city, center: null }); });
     return () => { active = false; };
   }, [enabled, userId, city]);
-  return home?.userId === userId && home.city === city ? home.center : null;
+  const resolved = home?.userId === userId && home.city === city;
+  return {
+    center: resolved ? home.center : null,
+    pending: enabled && !!userId && !!city && !resolved,
+  };
 }
 
 /** Never show a previous town while the system is resolving a new position. */

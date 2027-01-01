@@ -106,7 +106,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
   }, [book?.center]);
 
   const profileCity = profile?.city?.trim() || '';
-  const residence = useHomeResidence(ready && !place.center && !currentLocation && !locationLoading, userId, profileCity);
+  const { center: residence, pending: residencePending } = useHomeResidence(ready && !place.center && !currentLocation && !locationLoading, userId, profileCity);
   const gpsLatitude = currentLocation?.coords.latitude;
   const gpsLongitude = currentLocation?.coords.longitude;
   const territory = useMemo(() => resolveTerritoryContext({
@@ -429,6 +429,9 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     expanded, expand: (radius: number) => setExpansion({ key: baseKey, radius }),
     restoreRadius: () => setExpansion(undefined),
     rankedEvents, slotCount, complete, hero, pulse, nextEvent, reasonFor, pendingHearts,
+    startupReady: hydrated && !residencePending && (browseCenter
+      ? !needsPool || !!poolError || (pool.key === key && (pool.fetchedAt > 0 || poolEvents.length > 0))
+      : !locationLoading),
     poolLoading: poolLoading || !hydrated, poolError, poolEvents, refreshing, browseCenter, browseRadiusKm, locationLoading, locationError, requestPermission,
     zoneLabel,
     canWiden: browseRadiusKm < HOME_NEARBY_MAX_RADIUS_KM,

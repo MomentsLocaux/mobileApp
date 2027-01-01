@@ -4,6 +4,7 @@ import { ModeSwitch } from '@/components/identity/ModeSwitch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Pressable, Text, ScrollView, Platform } from 'react-native';
 import { BrandIcon, UserAvatar } from '@/components/ui';
+import { HomeStartupContext } from '@/hooks/useColdStartPresentation';
 import { BrandStartupScreen } from '@/components/ui/BrandStartupScreen';
 import type { BrandIconName } from '@/components/ui/BrandIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -90,6 +91,7 @@ export default function TabsLayout() {
     canContribute: publishSurfaces.showCenterTabAction,
     canReportBug: !isGuest,
   });
+  const starting = React.useContext(HomeStartupContext) !== null;
   const { visible: lumiaTourVisible, steps: lumiaTourSteps, dismiss: dismissLumiaTour } = useLumiaTour();
   const setTourTarget = useLumiaTourStore((s) => s.setTarget);
   const bumpTourMeasure = useLumiaTourStore((s) => s.bumpMeasure);
@@ -674,7 +676,7 @@ export default function TabsLayout() {
         }}
       />
       <LumiaTourOverlay
-        visible={lumiaTourVisible}
+        visible={!starting && lumiaTourVisible}
         steps={lumiaTourSteps}
         tabBarHeight={tabBarHeight}
         onDismiss={dismissLumiaTour}
