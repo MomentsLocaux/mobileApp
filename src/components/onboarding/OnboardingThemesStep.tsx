@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Check, Plus } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import {
+  CATEGORY_VISUALS,
   CATEGORY_VISUAL_LABELS,
   CATEGORY_VISUAL_SLUGS,
   type CategoryVisualSlug,
@@ -108,6 +109,7 @@ export function OnboardingThemesStep({
       </View>
       <View style={styles.categoryList}>
         {CATEGORY_VISUAL_SLUGS.map((slug) => {
+          const { Icon } = CATEGORY_VISUALS[slug];
           const active = selectedSet.has(slug);
           const category = categoriesMap[slug];
           const label = category?.label?.trim() || CATEGORY_VISUAL_LABELS[slug];
@@ -126,8 +128,8 @@ export function OnboardingThemesStep({
             >
               <CategoryCover slug={slug} url={category?.default_cover_url} />
               <LinearGradient style={StyleSheet.absoluteFill} locations={[0, 0.38, 1]} colors={['#09281B00', '#09281B00', '#09281BEB']} />
-              <View style={[styles.categoryCheck, active && { backgroundColor: categoryColor }]}>
-                {active ? <Check size={16} color={getCategoryTextColor(slug)} strokeWidth={3} /> : <Plus size={16} color={colors.brand.page} strokeWidth={2.5} />}
+              <View style={[styles.categoryBadge, active && { backgroundColor: categoryColor }]}>
+                {active ? <Icon size={20} color={getCategoryTextColor(slug)} strokeWidth={2} /> : <Plus size={16} color={colors.brand.page} strokeWidth={2.5} />}
               </View>
               <Text style={styles.categoryLabel}>{label}</Text>
               <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.outline,
@@ -190,13 +192,13 @@ const styles = StyleSheet.create({
   categoryCard: {
     width: '49%', minHeight: 124, overflow: 'hidden', justifyContent: 'flex-end',
     borderRadius: 20,
-    paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, paddingTop: 40, backgroundColor: colors.brand.text,
+    paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, paddingTop: 44, backgroundColor: colors.brand.text,
   },
   outline: { borderRadius: 20 },
   categoryLabel: { ...typography.label, color: '#FFFFFF' },
-  categoryCheck: {
-    position: 'absolute', top: spacing.sm, right: spacing.sm, width: 24, height: 24,
-    borderRadius: 12, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#12372E66',
+  categoryBadge: {
+    position: 'absolute', top: spacing.sm, right: spacing.sm, width: 32, height: 32,
+    borderRadius: 16, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#12372E66',
     alignItems: 'center', justifyContent: 'center',
   },
 });
