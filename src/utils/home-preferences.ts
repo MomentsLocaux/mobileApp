@@ -135,7 +135,7 @@ export const widgetRegistry = {
   next: defineWidget(
     'next',
     'Ma prochaine sortie',
-    'Affiche la prochaine sortie de ton agenda et te donne accès à sa fiche.',
+    'Retrouve ta prochaine sortie et indique si tu as participé à la dernière. Ta réponse reste privée.',
     'full',
     ['agenda'],
   ),

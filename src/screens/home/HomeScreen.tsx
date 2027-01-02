@@ -35,6 +35,7 @@ import { TerritoryActivitySection } from '@/components/home/TerritoryActivitySec
 import { HomeLumiaProposals } from '@/components/home/HomeLumiaProposals';
 import { LocalPulseCard } from '@/components/home/LocalPulseCard';
 import { NearbyMomentsSection } from '@/components/home/NearbyMomentsSection';
+import { AfterMoment, useUnansweredMoment } from '@/components/home/AfterMoment';
 import { NextMomentCard } from '@/components/home/NextMomentCard';
 import { PendingSuggestionAccess } from '@/components/home/PendingSuggestionAccess';
 import { useHomeFriends } from '@/hooks/useHomeFriends';
@@ -293,7 +294,9 @@ function HomeContent({ layout, userKey, save }: {
       />
     );
   };
-  const nextCard = feed.nextEvent && (
+  const recent = useUnansweredMoment(feed.profile?.id || '', feed.recentMoment);
+  const [answered, setAnswered] = useState<string>();
+  const upcoming = feed.nextEvent && (
     <NextMomentCard
       event={feed.nextEvent}
       distanceLabel={feed.distanceLabelFor(feed.nextEvent)}
@@ -306,6 +309,12 @@ function HomeContent({ layout, userKey, save }: {
       onOpenAgenda={feed.openAgenda}
     />
   );
+  const nextCard = recent && recent.id !== answered && feed.profile?.id ? (
+    <View style={{ gap: 14 }}>
+      <AfterMoment key={recent.id} owner={feed.profile.id} event={recent} onDone={() => setAnswered(recent.id)} />
+      {upcoming}
+    </View>
+  ) : upcoming;
   const nearbyCard = feed.browseCenter && (
     <NearbyMomentsSection
       dated={!!previewDay}

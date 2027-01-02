@@ -23,7 +23,7 @@ import { useDiscoverySnapshotStore } from '@/store/discoverySnapshotStore';
 import { useEventPreviewStore } from '@/store/eventPreviewStore';
 import { useTaxonomyStore } from '@/store/taxonomyStore';
 import type { EventWithCreator } from '@/types/database';
-import { toLocalDateKey } from '@/utils/agenda';
+import { recentAgendaMoment, toLocalDateKey } from '@/utils/agenda';
 import { isCacheFresh, TERRITORY_CACHE_TTL } from '@/utils/territory-cache';
 import { homeReasonCode } from '@/utils/analytics-events';
 import { listMapViewportForMap } from '@/utils/bbox-event-fetch';
@@ -219,6 +219,11 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
 
   const agendaEvents = useMemo(() => privateData.userId === userId && userId ? privateData.agenda : [], [privateData, userId]);
   const categorySlugs = useMemo(() => Object.fromEntries(Object.entries(taxonomy).map(([id, category]) => [id, category.slug])), [taxonomy]);
+  const recentMoment = useMemo(() => {
+    if (!needsAgenda || book || privateData.userId !== userId || !privateData.agendaLoaded) return null;
+    const favorites = new Set(privateData.interestedIds);
+    return recentAgendaMoment(agendaEvents.filter(event => favorites.has(event.id)), now, hiddenIds);
+  }, [needsAgenda, book, privateData, userId, agendaEvents, now, hiddenIds]);
   const nextEvent = useMemo(() => needsAgenda ? selectNextAgendaEvent(visibleEvents(agendaEvents, hiddenIds), now) : null, [agendaEvents, now, needsAgenda, hiddenIds]);
   const rankContext = useMemo(() => ({ now, slot, center: browseCenter, preferredCategorySlugs: privateData.userId === userId && userId ? privateData.themes : [], categorySlugs }), [now, slot, browseCenter, privateData, userId, categorySlugs]);
   const rankedEvents = useMemo(() => rankHomeEvents(poolEvents, { ...rankContext, excludeIds: nextEvent ? [nextEvent.id] : [] }), [poolEvents, rankContext, nextEvent]);
@@ -428,7 +433,7 @@ export function useHomeFeed(configured: Widget[], book: Notebook | null) {
     alternative, wider: wider?.key === probeKey ? wider : undefined,
     expanded, expand: (radius: number) => setExpansion({ key: baseKey, radius }),
     restoreRadius: () => setExpansion(undefined),
-    rankedEvents, slotCount, complete, hero, pulse, nextEvent, reasonFor, pendingHearts,
+    rankedEvents, slotCount, complete, hero, pulse, nextEvent, recentMoment, reasonFor, pendingHearts,
     startupReady: hydrated && !residencePending && (browseCenter
       ? !needsPool || !!poolError || (pool.key === key && (pool.fetchedAt > 0 || poolEvents.length > 0))
       : !locationLoading),

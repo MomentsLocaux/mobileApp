@@ -1,7 +1,7 @@
 import type { EventFilters } from '../types/filters';
 import { filterEvents } from './filter-events';
 import type { EventWithCreator } from '@/types/database';
-import { isEventPast } from './event-status';
+import { getEffectiveEventEnd, isEventPast } from './event-status';
 
 export type AgendaBucketId = 'interested' | 'participating' | 'organizing' | 'past';
 
@@ -311,4 +311,21 @@ export function buildPersonalAgenda(events: EventWithCreator[], livedIds: Readon
     lived: past.filter(event => livedIds.has(event.id)),
     albums: [...planned, ...past],
   };
+}
+
+/** Only the last completed outing is eligible. Never infer attendance from a heart. */
+export function recentAgendaMoment(events: EventWithCreator[], now: Date, hidden: ReadonlySet<string>) {
+  let latest: EventWithCreator | null = null;
+  let threshold = now.getTime() - 48 * 60 * 60 * 1000;
+  for (const event of events) {
+    if (!isAvailableAgendaMoment(event) || hidden.has(event.id)) continue;
+    const start = Date.parse(event.starts_at);
+    if (!Number.isFinite(start) || start >= now.getTime()) continue;
+    const end = getEffectiveEventEnd(event, now)?.getTime();
+    if (end && end >= start && end > threshold && end < now.getTime()) {
+      latest = event;
+      threshold = end;
+    }
+  }
+  return latest;
 }

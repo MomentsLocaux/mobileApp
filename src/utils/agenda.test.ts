@@ -5,6 +5,7 @@ import {
   AGENDA_BUCKET_COPY,
   buildMonthGrid,
   buildPersonalAgenda,
+  recentAgendaMoment,
   buildWeekDays,
   countAgendaDayActivities,
   eventOverlapsLocalDay,
@@ -187,4 +188,18 @@ test('agenda keeps an event without a stated end until the end of its local day'
   assert.equal(today.planned.length, 1);
   assert.equal(today.lived.length, 0);
   assert.equal(buildPersonalAgenda([item], ids, new Date(2026, 8, 23)).lived.length, 1);
+});
+
+test('the reminder only uses the most recently finished visible outing within 48 hours', () => {
+  const earlier = { ...event('a', '2026-09-20T08:00:00Z', '2026-09-21T13:00:00Z'), status: 'published', visibility: 'public' } as EventWithCreator;
+  const recent = { ...earlier, id: 'b', ends_at: '2026-09-22T08:00:00Z' };
+  const skipped: EventWithCreator[] = [
+    { ...recent, id: 'cancelled', cancelled_at: now.toISOString() },
+    { ...recent, id: 'private', visibility: 'prive' },
+    { ...recent, id: 'live', ends_at: '2026-09-23T09:00:00Z' },
+    { ...earlier, id: 'old', ends_at: '2026-09-20T09:00:00Z' },
+  ];
+  assert.equal(recentAgendaMoment(skipped, now, new Set()), null);
+  assert.equal(recentAgendaMoment([...skipped, earlier, recent], now, new Set())?.id, 'b');
+  assert.equal(recentAgendaMoment([recent, earlier], now, new Set(['b']))?.id, 'a');
 });
