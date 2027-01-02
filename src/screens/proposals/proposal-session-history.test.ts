@@ -7,6 +7,7 @@ import {
   getProposalSessionEvents,
   keepRecentProposalSessions,
   recordProposalDecision,
+  removeHiddenProposals,
   reviseProposalDecision,
 } from './proposal-session-history';
 import type { ProposalPreferences } from './proposal.types';
@@ -89,4 +90,29 @@ test('history retains the ten most recently updated sessions', () => {
   assert.equal(recent.length, 10);
   assert.equal(recent[0].id, 'session-11');
   assert.equal(recent.at(-1)?.id, 'session-2');
+});
+
+test('hiding proposals skips pending cards without changing previous choices', () => {
+  const cards = ['liked', 'current', 'next', 'later'].map(event);
+  const session = recordProposalDecision(
+    createProposalSession(cards, preferences, { id: 'hidden' }), cards[0], 'like',
+  );
+  assert.equal(removeHiddenProposals(session, new Set(['liked'])), session);
+  const updated = removeHiddenProposals(session, new Set(['liked', 'current', 'later']));
+  assert.deepEqual(updated.pool, [cards[0], cards[2]]);
+  assert.equal(updated.currentIndex, 1);
+  assert.equal(updated.status, 'in_progress');
+  const done = removeHiddenProposals(updated, new Set(['next']));
+  assert.equal(done.status, 'completed');
+  assert.ok(done.completedAt);
+  assert.deepEqual(done.decisions, session.decisions);
+  assert.deepEqual(getProposalSessionEvents(done).likedEvents, [cards[0]]);
+});
+
+test('hiding the only proposal creates no pass', () => {
+  const session = createProposalSession([event('only')], preferences, { id: 'single' });
+  const done = removeHiddenProposals(session, new Set(['only']));
+  assert.equal(done.status, 'completed');
+  assert.equal(done.pool.length, 0);
+  assert.deepEqual(done.decisions, []);
 });

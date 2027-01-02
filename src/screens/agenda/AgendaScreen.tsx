@@ -1,5 +1,7 @@
+import { HUB_TABS, type HubTab } from '@/components/agenda/sections';
 import { HiddenMoments } from '@/components/agenda/HiddenMoments';
 import { AnalyticsService } from '@/services/analytics.service';
+import { FollowedMemberRow } from '@/components/agenda/FollowedMemberRow';
 import { AgendaMoments } from '@/components/agenda/AgendaMoments';
 import { readLivedIds, setLived } from '@/services/agenda-memories';
 import { CancelledMoment } from '@/components/agenda/CancelledMoment';
@@ -18,15 +20,15 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronUp, Compass, SlidersHorizontal } from 'lucide-react-native';
-import { AppBackground, BrandIcon, DiscoveryLoadingState, EmptyState, SlidingSegmentedControl, UserAvatar } from '@/components/ui';
+import { Compass, SlidersHorizontal } from 'lucide-react-native';
+import { AppBackground, BrandIcon, DiscoveryLoadingState, EmptyState, SlidingSegmentedControl } from '@/components/ui';
 import { GuestGateModal } from '@/components/auth/GuestGateModal';
 import { AgendaBucketRow } from '@/components/agenda/AgendaBucketRow';
 import { AgendaEmptyIllustration } from '@/components/agenda/AgendaEmptyIllustration';
 import { useAgendaSwipeActions } from '@/components/agenda/AgendaSwipeAction';
 import { AgendaEventRow } from '@/components/agenda/AgendaEventRow';
 import { AgendaLikedRangeModal } from '@/components/agenda/AgendaLikedRangeModal';
-import { AgendaMonthGrid } from '@/components/agenda/AgendaMonthGrid';
+import { AgendaMonthGrid, CalendarToggle } from '@/components/agenda/AgendaMonthGrid';
 import { AgendaCountLabel, AgendaWeekStrip } from '@/components/agenda/AgendaWeekStrip';
 import { FavoritesMapView } from '@/components/favorites/FavoritesMapView';
 import { NavigationOptionsSheet } from '@/components/search/NavigationOptionsSheet';
@@ -72,15 +74,6 @@ import {
 type Props = {
   presentation?: 'tab' | 'modal';
 };
-
-type HubTab = 'moments' | 'agenda' | 'following' | 'hidden';
-
-const HUB_TABS = [
-  { value: 'moments' as const, label: 'Mes moments' },
-  { value: 'agenda' as const, label: 'Calendrier' },
-  { value: 'following' as const, label: 'Suivis' },
-  { value: 'hidden' as const, label: 'Masqués' },
-];
 
 export default function AgendaScreen(props: Props) {
   const account = useAuthStore(state => state.session?.user.id);
@@ -612,20 +605,11 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
               />
             ) : (
               followedMembers.map((member) => (
-                <TouchableOpacity
+                <FollowedMemberRow
                   key={member.user_id}
-                  style={styles.memberCard}
+                  member={member}
                   onPress={() => router.push(`/community/${member.user_id}` as any)}
-                  accessibilityRole="button"
-                  accessibilityLabel={member.display_name}
-                >
-                  <UserAvatar uri={member.avatar_url} name={member.display_name} size={52} />
-                  <View style={styles.memberBody}>
-                    <Text style={styles.memberName}>{member.display_name}</Text>
-                    <Text style={styles.memberMeta}>{member.city || 'Membre'}</Text>
-                  </View>
-                  <BrandIcon name="users" size={18} color={colors.brand.textSecondary} />
-                </TouchableOpacity>
+                />
               ))
             )}
           </ScrollView>
@@ -679,22 +663,10 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
                 }}
               />
             )}
-            <TouchableOpacity
-              style={styles.calendarToggle}
-              onPress={() => {
-                if (!calendarExpanded) setAnchor(selectedDay);
-                setCalendarExpanded((open) => !open);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={calendarExpanded ? 'Réduire le calendrier à la semaine' : 'Ouvrir le calendrier du mois'}
-            >
-              {calendarExpanded ? (
-                <ChevronUp size={18} color={colors.brand.textSecondary} />
-              ) : (
-                <ChevronDown size={18} color={colors.brand.textSecondary} />
-              )}
-              <Text style={styles.calendarToggleLabel}>{calendarExpanded ? 'Semaine' : 'Mois'}</Text>
-            </TouchableOpacity>
+            <CalendarToggle calendarExpanded={calendarExpanded} onPress={() => {
+              if (!calendarExpanded) setAnchor(selectedDay);
+              setCalendarExpanded((open) => !open);
+            }} />
             <GestureDetector gesture={calendarScroll}>
             <ScrollView
               style={styles.agendaScroll}
@@ -943,19 +915,6 @@ const styles = StyleSheet.create({
   agendaBody: {
     flex: 1,
   },
-  calendarToggle: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 36,
-    paddingHorizontal: spacing.sm,
-  },
-  calendarToggleLabel: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-    fontWeight: '700',
-  },
   agendaScroll: {
     flex: 1,
   },
@@ -1049,26 +1008,5 @@ const styles = StyleSheet.create({
     minHeight: 360,
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
-  },
-  memberCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.brand.line,
-  },
-  memberBody: {
-    flex: 1,
-    gap: 2,
-  },
-  memberName: {
-    ...typography.body,
-    color: colors.brand.text,
-    fontWeight: '700',
-  },
-  memberMeta: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
   },
 });

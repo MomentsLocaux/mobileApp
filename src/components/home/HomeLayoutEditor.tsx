@@ -13,6 +13,7 @@ import {
   type HomeLayout,
   type Preset,
 } from '@/utils/home-preferences';
+import { HomePresetPicker } from './HomePresetPicker';
 import { WidgetArt } from './WidgetArt';
 function Action({ label, text, press }: { label: string; text: string; press: () => void }) {
   return (
@@ -46,10 +47,12 @@ type Drag = { index: number; delta: number; target: number };
 
 export function HomeLayoutEditor({
   initial,
+  preview = false,
   close,
   save,
 }: {
   initial: HomeLayout;
+  preview?: boolean;
   close: () => void;
   save: (layout: HomeLayout) => Promise<void>;
 }) {
@@ -141,8 +144,8 @@ export function HomeLayoutEditor({
       style={[
         styles.root,
         {
-          paddingTop: insets.top + spacing.sm,
-          paddingBottom: insets.bottom,
+          paddingTop: preview ? 0 : insets.top + spacing.sm,
+          paddingBottom: preview ? 0 : insets.bottom,
           paddingLeft: insets.left,
           paddingRight: insets.right,
         },
@@ -199,36 +202,7 @@ export function HomeLayoutEditor({
         <Text style={styles.title} accessibilityRole="header">
           Personnaliser mon accueil
         </Text>
-        <View style={styles.presets}>
-          {(['territory', 'daily'] as const).map((base) => {
-            const active = !layout.custom && layout.base === base;
-            const preset = presets[base];
-            return (
-              <Pressable
-                key={base}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-                accessibilityLabel={
-                  preset.name + '. ' + preset.order.map((id) => widgetRegistry[id].name).join(', ')
-                }
-                style={[styles.preset, active && styles.target]}
-                onPress={() => choose(base)}
-              >
-                <Text style={styles.label}>
-                  {active ? '✓ ' : ''}
-                  {preset.name}
-                </Text>
-                {preset.order.slice(0, 4).map((id) => (
-                  <View key={id} style={styles.preview}>
-                    <WidgetArt id={id} mode="header" />
-                    <Text style={styles.small}>{widgetRegistry[id].name}</Text>
-                  </View>
-                ))}
-                <Text style={styles.small}>+ {preset.order.length - 4} autres widgets</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <HomePresetPicker layout={layout} onChoose={choose} />
         <Text style={styles.label}>
           {layout.custom ? 'Personnalisé' : presets[layout.base].name} · {draft.length} widget
           {draft.length === 1 ? '' : 's'} actif{draft.length === 1 ? '' : 's'}
@@ -236,8 +210,7 @@ export function HomeLayoutEditor({
         <Text style={styles.text}>Maintiens une ligne puis fais-la glisser, ou utilise les flèches.</Text>
         {draft.map((id, i) => {
           const name = widgetRegistry[id].name;
-          return (
-            <GestureDetector key={id} gesture={gesture(i)}>
+          const row = (
               <View
                 collapsable={false}
                 onLayout={(e) => {
@@ -276,7 +249,9 @@ export function HomeLayoutEditor({
                   />
                 </View>
               </View>
-            </GestureDetector>
+          );
+          return preview ? <React.Fragment key={id}>{row}</React.Fragment> : (
+            <GestureDetector key={id} gesture={gesture(i)}>{row}</GestureDetector>
           );
         })}
         {draft.length < allWidgets.length && <Text style={styles.title}>Widgets désactivés</Text>}
@@ -321,19 +296,6 @@ const styles = StyleSheet.create({
   saveLabel: { ...typography.subtitle, color: colors.brand.onAccent },
   body: { padding: spacing.md, gap: spacing.sm },
 
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  preset: {
-    flexBasis: 142,
-    flexGrow: 1,
-    borderRadius: 18,
-    backgroundColor: colors.brand.surface,
-    borderWidth: 2,
-    borderColor: colors.brand.line,
-    padding: spacing.sm,
-    gap: spacing.xs,
-  },
-  preview: { minHeight: 36, justifyContent: 'center', paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  small: { ...typography.caption, color: colors.brand.text, fontWeight: '600' },
   button: {
     minHeight: 48,
     minWidth: 48,

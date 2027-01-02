@@ -1,15 +1,33 @@
 export type LumiaTourStepId =
+  | 'welcome'
+  | 'like'
   | 'home'
   | 'widgets'
   | 'searchViews'
+  | 'hideEvent'
   | 'proposals'
   | 'map'
+  | 'agendaMoments'
+  | 'agendaCalendar'
+  | 'agendaFollowing'
   | 'favorites'
   | 'menu'
   | 'headerProfile'
   | 'headerChat'
   | 'headerNotifications'
   | 'closing';
+
+/** Static frame before the demo leaves the screen or removes its example. */
+export function tourStillFrame(id: LumiaTourStepId): number {
+  switch (id) {
+    case 'proposals': return 910;
+    case 'hideEvent': return 1550;
+    case 'favorites':
+    case 'menu':
+    case 'headerProfile': return 1800;
+    default: return 4900;
+  }
+}
 
 /** Control to spotlight for a given step. */
 export type LumiaTourTargetId =
@@ -32,15 +50,10 @@ export type LumiaTourTargetRect = {
   radius?: number;
 };
 
-export type LumiaTourHref = '/(tabs)' | '/(tabs)/map' | '/(tabs)/proposals' | '/(tabs)/favorites';
-
 export type LumiaTourStep = {
   id: LumiaTourStepId;
   title: string;
   body: string;
-  /** Real UI control to reveal through the overlay. Omit for the closing beat. */
-  target?: LumiaTourTargetId;
-  href?: LumiaTourHref;
 };
 
 export const LUMIA_INTRO =
@@ -101,90 +114,94 @@ type BuildOpts = {
 export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: BuildOpts): LumiaTourStep[] {
   const steps: LumiaTourStep[] = [
     {
+      id: 'welcome',
+      title: 'Je suis Lumia !',
+      body: 'On fait le tour ensemble ? Je te montre les gestes utiles. Les exemples ne changent rien à ton compte.',
+    },
+    {
       id: 'home',
       title: 'Ton accueil',
-      target: 'home',
-      href: '/(tabs)',
       body: dashboard
-        ? 'Ici, tes widgets suivent ta commune et ton rayon. Tu peux chercher une sortie ailleurs sans déplacer ton accueil.'
+        ? 'Maintiens un widget pour le déplacer ou le retirer. Pour « Quoi de neuf ? », maintiens le titre.'
         : 'Retrouve les sorties près de toi. Pour explorer une autre ville, ouvre Recherche.',
     },
   ];
   if (dashboard)
     steps.push({
       id: 'widgets',
-      title: 'Choisis tes widgets',
-      target: 'headerProfile',
-      href: '/(tabs)',
-      body: 'Dans « Quoi de neuf ? », les photos cerclées de couleur restent à découvrir. Maintiens le titre pour déplacer ou retirer le widget.',
+      title: 'Ajuste ton accueil',
+      body: 'Touche la roue dentée près de la loupe pour changer de modèle ou ajouter des widgets.',
     });
   if (!isProfessionnel)
     steps.push({
       id: 'proposals',
       title: 'Propositions',
-      target: 'proposals',
-      href: '/(tabs)/proposals',
-      body: 'Fais glisser une affiche à droite pour aimer ou à gauche pour passer. Une simple pression ouvre la fiche.',
+      body: 'Glisse à droite pour aimer, à gauche pour passer. Touche pour ouvrir, fais un appui long pour masquer.',
     });
   steps.push(
     {
       id: 'map',
       title: 'Recherche',
-      target: 'map',
-      href: '/(tabs)/map',
-      body: 'Choisis un lieu, un rayon et une date. Affine les résultats par catégorie, puis sélectionne ton tri.',
+      body: 'Ouvre Recherche et choisis un lieu, un rayon et une date. Tu peux ensuite filtrer par catégorie et trier les sorties.',
     },
     {
       id: 'searchViews',
       title: 'De la liste à la carte',
-      target: 'searchViews',
-      href: '/(tabs)/map',
-      body: 'En haut à droite, les trois lignes affichent la liste et l’icône de carte situe les sorties. Tes filtres restent actifs dans les deux vues.',
+      body: 'Touche la carte en haut à droite, puis le repère pour retrouver la sortie. Tes filtres restent actifs.',
     },
   );
   if (!isProfessionnel)
     steps.push({
+      id: 'hideEvent',
+      title: 'Une sortie ne te tente pas ?',
+      body: 'Maintiens la photo, puis confirme. Dans la liste ou le tiroir de la carte, glisse à gauche pour voir « Masquer ».',
+    }, {
+      id: 'like',
+      title: 'Garde une idée de sortie',
+      body: 'Touche le cœur sur une affiche pour retrouver cette sortie dans ton agenda.',
+    }, {
+      id: 'agendaMoments',
+      title: 'Mes moments',
+      body: 'Retrouve tes favoris dans ton agenda. Dans « Passés », touche « J’y étais » pour garder un souvenir de tes sorties.',
+    }, {
+      id: 'agendaCalendar',
+      title: 'Calendrier',
+      body: 'Touche « Mois » pour déplier le calendrier. Choisis une date marquée d’un point pour retrouver tes favoris du jour.',
+    }, {
+      id: 'agendaFollowing',
+      title: 'Suivis',
+      body: 'Retrouve les membres que tu suis. Touche leur portrait ou leur nom pour ouvrir leur profil.',
+    }, {
       id: 'favorites',
-      title: 'Ton agenda',
-      target: 'favorites',
-      href: '/(tabs)/favorites',
-      body: 'Touche le cœur d’une sortie pour la retrouver à la bonne date. Tu peux ensuite parcourir tes semaines.',
+      title: 'Masqués',
+      body: 'Ouvre « Masqués » et touche « Réafficher ». Tu peux aussi sélectionner plusieurs sorties à la fois.',
     });
   steps.push({
     id: 'menu',
-    title: 'Profil et réglages',
-    target: 'menu',
-    href: '/(tabs)',
-    body: 'Ton portrait en bas à droite ouvre le menu. Retrouve ton profil et les paramètres pour régler tes alertes ou rejouer ce tour.',
+    title: 'Menu et réglages',
+    body: 'Ton portrait en bas ouvre le menu. Dans Paramètres, règle tes alertes ou rejoue ce tour.',
   });
   if (!isProfessionnel) {
-    steps.push({
-      id: 'headerProfile',
-      title: 'Ton profil',
-      target: 'headerProfile',
-      href: '/(tabs)',
-      body: 'Ton portrait dans l’en-tête ouvre directement ton profil. Tu peux y modifier tes informations.',
-    });
     if (lumiaChat)
       steps.push({
         id: 'headerChat',
-        title: 'Une question ?',
-        target: 'headerChat',
-        href: '/(tabs)',
-        body: 'Touche mon portrait pour discuter avec moi. Demande-moi par exemple une idée pour ce week-end.',
+        title: 'Une question pour Lumia ?',
+        body: 'Sur l’accueil, touche mon portrait. Demande-moi par exemple une idée pour ce week-end.',
       });
     steps.push({
       id: 'headerNotifications',
       title: 'Tes notifications',
-      target: 'headerNotifications',
-      href: '/(tabs)',
-      body: 'La cloche regroupe tes notifications. Tu peux les consulter ici quand tu veux.',
+      body: 'Touche la cloche pour retrouver tes alertes et les nouvelles de ta communauté.',
+    });
+    steps.push({
+      id: 'headerProfile',
+      title: 'Ton profil',
+      body: 'Ton portrait dans l’en-tête ouvre directement ton profil. Tu peux y modifier tes informations.',
     });
   }
   steps.push({
     id: 'closing',
     title: 'À toi de jouer',
-    href: '/(tabs)',
     body: dashboard
       ? 'Commence par choisir tes widgets ou ouvre Recherche pour préparer ta prochaine sortie.'
       : 'Ouvre Recherche pour trouver ta prochaine sortie, en liste ou sur la carte.',

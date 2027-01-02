@@ -1,12 +1,11 @@
 import { Tabs, Redirect, usePathname, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { ModeSwitch } from '@/components/identity/ModeSwitch';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Pressable, Text, ScrollView, Platform } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, StyleSheet, TouchableOpacity, Pressable, Text, ScrollView } from 'react-native';
 import { BrandIcon, UserAvatar } from '@/components/ui';
 import { HomeStartupContext } from '@/hooks/useColdStartPresentation';
 import { BrandStartupScreen } from '@/components/ui/BrandStartupScreen';
-import type { BrandIconName } from '@/components/ui/BrandIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   interpolate,
@@ -39,13 +38,7 @@ import { prefetchMySuggestionHistory } from '@/services/suggestion-history.servi
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { LumiaTourOverlay } from '@/components/lumia/LumiaTourOverlay';
 import { useLumiaTour } from '@/hooks/useLumiaTour';
-import {
-  isLumiaTourTabTarget,
-  LUMIA_TOUR_TARGET_RADIUS,
-  type LumiaTourStep,
-  type LumiaTourTargetId,
-} from '@/constants/lumiaTour';
-import { useLumiaTourStore } from '@/store/lumiaTourStore';
+import { AccountLinks, DrawerLink, ProfileTabIcon } from '@/components/navigation/AccountControls';
 import {
   MapAwareTabBar,
   MapTabBarMotionProvider,
@@ -93,56 +86,6 @@ export default function TabsLayout() {
   });
   const starting = React.useContext(HomeStartupContext) !== null;
   const { visible: lumiaTourVisible, steps: lumiaTourSteps, dismiss: dismissLumiaTour } = useLumiaTour();
-  const setTourTarget = useLumiaTourStore((s) => s.setTarget);
-  const bumpTourMeasure = useLumiaTourStore((s) => s.bumpMeasure);
-  const activeTourTarget = useLumiaTourStore((s) => s.activeTargetId);
-  const targetRefs = useRef<Partial<Record<LumiaTourTargetId, View | null>>>({});
-
-  const setTargetRef = useCallback(
-    (id: LumiaTourTargetId) => (node: View | null) => {
-      targetRefs.current[id] = node;
-    },
-    [],
-  );
-
-  const measureTourTargets = useCallback(() => {
-    (Object.keys(targetRefs.current) as LumiaTourTargetId[]).forEach((id) => {
-      const node = targetRefs.current[id];
-      if (!node) return;
-      node.measureInWindow((x, y, width, height) => {
-        if (width <= 0 || height <= 0) return;
-        const radius = Math.min(LUMIA_TOUR_TARGET_RADIUS[id], width / 2, height / 2);
-        setTourTarget(id, { x, y, width, height, radius });
-      });
-    });
-  }, [setTourTarget]);
-
-  const handleLumiaTourStep = useCallback(
-    (step: LumiaTourStep) => {
-      if (step.href) {
-        router.navigate(step.href as any);
-      }
-      requestAnimationFrame(() => {
-        measureTourTargets();
-        bumpTourMeasure();
-        setTimeout(() => {
-          measureTourTargets();
-          bumpTourMeasure();
-        }, 280);
-      });
-    },
-    [router, measureTourTargets, bumpTourMeasure],
-  );
-
-  useEffect(() => {
-    if (!lumiaTourVisible) return;
-    const frame = requestAnimationFrame(() => {
-      measureTourTargets();
-      setTimeout(measureTourTargets, 280);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [lumiaTourVisible, lumiaTourSteps, measureTourTargets]);
-
   const openGuestGate = (title: string) => setGuestGate({ visible: true, title });
   const closeGuestGate = () => setGuestGate({ visible: false, title: '' });
 
@@ -197,29 +140,11 @@ export default function TabsLayout() {
     opacity: drawerProgress.value,
   }));
 
-  const renderTabIconSlot = (
-    focused: boolean,
-    content: React.ReactNode,
-    targetId?: LumiaTourTargetId,
-  ) => {
-    const androidTour = Platform.OS === 'android' && isLumiaTourTabTarget(activeTourTarget);
-    const highlighted = androidTour && targetId === activeTourTarget;
-    return (
-      <View
-        ref={targetId ? setTargetRef(targetId) : undefined}
-        collapsable={false}
-        onLayout={targetId ? measureTourTargets : undefined}
-        style={[
-          styles.tabIconSlot,
-          focused && { backgroundColor: accent.accentMuted },
-          highlighted && styles.tabIconSlotTour,
-          androidTour && !highlighted && styles.tabIconSlotTourDimmed,
-        ]}
-      >
-        {content}
-      </View>
-    );
-  };
+  const renderTabIconSlot = (focused: boolean, content: React.ReactNode) => (
+    <View style={[styles.tabIconSlot, focused && { backgroundColor: accent.accentMuted }]}>
+      {content}
+    </View>
+  );
 
   const renderProtectedTabButton = (
     props: any,
@@ -298,7 +223,7 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: 'Accueil',
-            tabBarIcon: ({ focused, size }) => renderTabIconSlot(focused, <BrandIcon name="home" size={size} active={focused} color={colors.brand.ink} />, 'home'),
+            tabBarIcon: ({ focused, size }) => renderTabIconSlot(focused, <BrandIcon name="home" size={size} active={focused} color={colors.brand.ink} />),
           }}
         />
         <Tabs.Screen
@@ -315,7 +240,6 @@ export default function TabsLayout() {
                         name="proposals"
                         size={size}
                       />,
-                      'proposals',
                     ),
                   tabBarButton: (props) => renderProtectedTabButton(props, 'Créer vos propositions'),
                 }
@@ -329,7 +253,6 @@ export default function TabsLayout() {
               renderTabIconSlot(
                 focused,
                 <BrandIcon name="search" size={size} active={focused} color={colors.brand.ink} />,
-                'map',
               ),
             tabBarStyle: {
               ...tabBarStyleBase,
@@ -360,7 +283,6 @@ export default function TabsLayout() {
                         active={focused && !isGuest}
                         color={isGuest ? colors.brand.textSecondary : colors.brand.ink}
                       />,
-                      'favorites',
                     ),
                   tabBarButton: (props) => renderProtectedTabButton(props, 'Accéder à votre agenda'),
                 }
@@ -373,33 +295,8 @@ export default function TabsLayout() {
             tabBarIcon: ({ focused, size }) =>
               renderTabIconSlot(
                 focused,
-                <View style={styles.profileTabIconWrap}>
-                  {profile?.avatar_url ? (
-                    <PremiumAvatarFrame isPremium={false} size={26} showBadge={false}>
-                      <UserAvatar
-                        uri={profile.avatar_url}
-                        name={profile.display_name}
-                        size={26}
-                        style={focused ? styles.tabAvatarActive : undefined}
-                      />
-                    </PremiumAvatarFrame>
-                  ) : (
-                    <BrandIcon
-                      name="user"
-                      size={size}
-                      active={focused && !isGuest}
-                      color={isGuest ? colors.brand.textSecondary : colors.brand.ink}
-                    />
-                  )}
-                  {unreadNotifications > 0 ? (
-                    <View style={styles.profileTabBadge}>
-                      <Text style={styles.profileTabBadgeText}>
-                        {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>,
-                'menu',
+                <ProfileTabIcon focused={focused} size={size} isGuest={isGuest}
+                  avatarUrl={profile?.avatar_url} name={profile?.display_name} unreadNotifications={unreadNotifications} />,
               ),
             tabBarButton: (props) =>
               renderProtectedTabButton(props, 'Accéder à votre profil', () => toggleDrawer(true)),
@@ -517,26 +414,16 @@ export default function TabsLayout() {
           </View>
 
           {/* Section: Compte */}
-          <View style={styles.drawerSection}>
-            <Text style={styles.sectionTitle}>COMPTE</Text>
-            <DrawerLink
-              icon="settings"
-              label="Paramètres"
-              onPress={() => {
-                toggleDrawer(false);
-                router.push('/settings' as any);
-              }}
-            />
-            <DrawerLink
-              icon="bell"
-              label="Notifications"
-              badgeCount={unreadNotifications}
-              onPress={() => {
-                toggleDrawer(false);
-                router.push('/notifications' as any);
-              }}
-            />
-          </View>
+          <AccountLinks unreadNotifications={unreadNotifications}
+            onSettings={() => {
+              toggleDrawer(false);
+              router.push('/settings' as any);
+            }}
+            onNotifications={() => {
+              toggleDrawer(false);
+              router.push('/notifications' as any);
+            }}
+          />
 
           {/* Section: Activité */}
           <View style={styles.drawerSection}>
@@ -678,65 +565,14 @@ export default function TabsLayout() {
       <LumiaTourOverlay
         visible={!starting && lumiaTourVisible}
         steps={lumiaTourSteps}
-        tabBarHeight={tabBarHeight}
+        city={profile?.city?.trim()}
+        name={profile?.display_name?.trim().split(/\s+/)[0]}
+        avatarUrl={profile?.avatar_url}
         onDismiss={dismissLumiaTour}
-        onStepChange={handleLumiaTourStep}
       />
     </MapTabBarMotionProvider>
   );
 }
-
-const DrawerLink = ({
-  icon,
-  label,
-  onPress,
-  active,
-  badgeCount,
-  iconColor,
-  premium,
-}: {
-  icon: BrandIconName;
-  label: string;
-  onPress: () => void;
-  active?: boolean;
-  badgeCount?: number;
-  iconColor?: string;
-  premium?: boolean;
-}) => (
-  <TouchableOpacity
-    style={[
-      styles.linkRow,
-      active && styles.linkRowActive,
-      premium && styles.linkRowPremium,
-    ]}
-    onPress={onPress}
-    activeOpacity={0.7}
-    accessibilityRole="button"
-    accessibilityLabel={
-      typeof badgeCount === 'number' && badgeCount > 0
-        ? `${label}, ${badgeCount} notification${badgeCount > 1 ? 's' : ''}`
-        : label
-    }
-    accessibilityState={{ selected: !!active }}
-  >
-    <BrandIcon
-      name={icon}
-      size={22}
-      active={Boolean(active)}
-      color={iconColor || (active ? colors.brand.ink : colors.brand.textSecondary)}
-    />
-    <View style={styles.linkLabelWrapper}>
-      <Text style={[styles.linkLabel, active && styles.linkLabelActive, premium && styles.linkLabelPremium]}>
-        {label}
-      </Text>
-    </View>
-    {typeof badgeCount === 'number' && badgeCount > 0 ? (
-      <View style={styles.linkBadge}>
-        <Text style={styles.linkBadgeText}>{badgeCount > 99 ? '99+' : badgeCount}</Text>
-      </View>
-    ) : null}
-  </TouchableOpacity>
-);
 
 const styles = StyleSheet.create({
   container: {
@@ -750,10 +586,6 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
   },
-  tabAvatarActive: {
-    borderWidth: 2,
-    borderColor: colors.brand.secondary,
-  },
   tabIconSlot: {
     minWidth: 48,
     height: 40,
@@ -761,42 +593,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 20,
   },
-  tabIconSlotTour: {
-    backgroundColor: colors.brand.surfaceMuted,
-    borderWidth: 2,
-    borderColor: colors.brand.secondary,
-  },
-  tabIconSlotTourDimmed: {
-    opacity: 0.4,
-  },
   tabIconSlotActive: {
     backgroundColor: 'rgba(124, 181, 24, 0.18)',
-  },
-  profileTabIconWrap: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileTabBadge: {
-    position: 'absolute',
-    top: -5,
-    right: -9,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.brand.error,
-    borderWidth: 2,
-    borderColor: colors.brand.primary,
-  },
-  profileTabBadgeText: {
-    fontSize: 9,
-    color: '#fff',
-    fontWeight: '700',
-    lineHeight: 10,
   },
   backdrop: {
     position: 'absolute',
@@ -884,37 +682,6 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
     letterSpacing: 0.3,
   },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    marginBottom: 2,
-    marginHorizontal: 16,
-  },
-  linkLabelWrapper: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  linkLabel: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.brand.textSecondary,
-  },
-  linkBadge: {
-    backgroundColor: colors.brand.secondary,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  linkBadgeText: {
-    color: colors.brand.onAccent,
-    fontSize: 11,
-    fontWeight: 'bold',
-  },
   drawerUserRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -932,16 +699,6 @@ const styles = StyleSheet.create({
     padding: 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  linkRowPremium: {
-    borderWidth: 1,
-    borderColor: colors.brand.premiumBorder,
-    backgroundColor: colors.brand.premiumMuted,
-    borderRadius: 12,
-  },
-  linkLabelPremium: {
-    color: colors.brand.premiumLight,
-    fontWeight: '700',
   },
   drawerScroll: {
     flex: 1,
@@ -962,14 +719,6 @@ const styles = StyleSheet.create({
     marginLeft: 24,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
-  },
-  linkRowActive: {
-    backgroundColor: 'rgba(124, 181, 24, 0.15)',
-    borderRadius: 12,
-  },
-  linkLabelActive: {
-    color: colors.brand.secondary,
-    fontWeight: '700',
   },
   drawerFooter: {
     marginTop: 'auto',

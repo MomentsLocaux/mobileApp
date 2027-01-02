@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { PauseCircle, ThumbsDown } from 'lucide-react-native';
+import { useHideMoment } from '@/components/search/HideMoment';
 import { HeartIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -51,6 +52,7 @@ type Props = {
 };
 
 const SWIPE_THRESHOLD = 105;
+const HOLD_MS = 450;
 const TAP_MAX_DISTANCE = 8;
 
 export function ProposalSwipeDeck({
@@ -65,6 +67,8 @@ export function ProposalSwipeDeck({
   onPause,
   onOpenDetails,
 }: Props) {
+  const hide = useHideMoment();
+  const outline = useSharedValue(0);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const translateX = useSharedValue(0);
@@ -107,6 +111,7 @@ export function ProposalSwipeDeck({
     .enabled(!disabled)
     .activeOffsetX([-12, 12])
     .onUpdate((gesture) => {
+      if (decisionLocked.value) return;
       translateX.value = gesture.translationX;
       translateY.value = gesture.translationY * 0.18;
     })
@@ -141,7 +146,28 @@ export function ProposalSwipeDeck({
     .onEnd((_, success) => {
       if (success && decisionLocked.value === 0) runOnJS(onOpenDetails)(eventId);
     });
-  const cardGesture = Gesture.Exclusive(pan, tap);
+  const confirmHide = () => {
+    haptics.selection();
+    hide?.confirm(event);
+  };
+  const hold = Gesture.LongPress()
+    .enabled(!disabled && !!hide)
+    .minDuration(HOLD_MS)
+    .maxDistance(TAP_MAX_DISTANCE)
+    .onBegin(() => {
+      if (decisionLocked.value) return;
+      outline.value = 0.45;
+      outline.value = withTiming(1, { duration: HOLD_MS });
+    })
+    .onStart(() => {
+      if (!decisionLocked.value) runOnJS(confirmHide)();
+    })
+    .onFinalize(() => {
+      outline.value = withTiming(0, { duration: 130 });
+    });
+  const cardGesture = Gesture.Race(pan, hold, tap);
+  const outlineStyle = useAnimatedStyle(() => ({ opacity: outline.value }));
+  const outlineColor = getCategoryColor(categoryMap.get(event.category || '')?.slug ?? event.category ?? '');
 
   const cardStyle = useAnimatedStyle(() => ({
     transform: [
@@ -162,6 +188,7 @@ export function ProposalSwipeDeck({
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.pauseButton}
+          disabled={disabled}
           onPress={onPause}
           accessibilityRole="button"
           accessibilityLabel="Arrêter et reprendre plus tard"
@@ -192,29 +219,32 @@ export function ProposalSwipeDeck({
               accessible
               accessibilityRole="button"
               accessibilityState={{ disabled }}
-              accessibilityActions={[{ name: 'activate' }]}
+              accessibilityHint="Maintiens le doigt sur la carte pour masquer ce moment."
+              accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: 'Masquer ce moment' }]}
               onAccessibilityAction={({ nativeEvent }) => {
-                if (nativeEvent.actionName === 'activate' && !disabled && !decisionLocked.value) {
-                  onOpenDetails(eventId);
-                }
+                if (disabled || decisionLocked.value) return;
+                if (nativeEvent.actionName === 'activate') onOpenDetails(eventId);
+                if (nativeEvent.actionName === 'longpress') confirmHide();
               }}
               accessibilityLabel={`Voir le détail de ${event.title}`}
             >
               <ProposalCardContent event={event} anchor={anchor} categoryMap={categoryMap} />
             </View>
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.outline, { borderColor: outlineColor }, outlineStyle]}
+            />
             <Animated.View pointerEvents="none" style={[styles.decisionStamp, styles.likeStamp, likeStyle]}>
-              <HeartIcon size={22} color={colors.brand.error} fill={colors.brand.error} />
-              <Text style={styles.likeStampText}>J’AIME</Text>
+              <ProposalStamp decision="like" />
             </Animated.View>
             <Animated.View pointerEvents="none" style={[styles.decisionStamp, styles.passStamp, passStyle]}>
-              <ThumbsDown size={22} color="#451a1a" />
-              <Text style={styles.passStampText}>JE PASSE</Text>
+              <ProposalStamp decision="pass" />
             </Animated.View>
           </Animated.View>
         </GestureDetector>
       </View>
 
-      <Text style={styles.instruction}>Glisse à droite pour aimer · à gauche pour passer</Text>
+      <Text style={styles.instruction}>← Passer · Appui long pour masquer · Aimer →</Text>
       <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
         <TouchableOpacity
           style={[styles.actionButton, styles.passButton]}
@@ -241,7 +271,7 @@ export function ProposalSwipeDeck({
   );
 }
 
-function ProposalCardContent({
+export function ProposalCardContent({
   event,
   anchor,
   categoryMap,
@@ -326,6 +356,7 @@ const styles = StyleSheet.create({
   counterPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: borderRadius.full, backgroundColor: colors.brand.surface },
   counterText: { ...typography.label, color: colors.brand.text },
   deck: { width: '100%', alignItems: 'center', justifyContent: 'center' },
+  outline: { ...StyleSheet.absoluteFillObject, borderRadius: 30, borderWidth: 3 },
   card: { position: 'absolute', overflow: 'hidden', borderRadius: 30, backgroundColor: '#243136', borderWidth: 1, borderColor: '#3b4a4f', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   nextCard: { transform: [{ scale: 0.955 }, { translateY: 12 }], opacity: 0.7 },
   imageFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: '#17333b' },
@@ -352,3 +383,23 @@ const styles = StyleSheet.create({
   passButton: { borderColor: '#7f1d1d' },
   likeButton: { borderColor: '#065f46' },
 });
+
+export function ProposalStamp({ decision }: { decision: ProposalDecision }) {
+  return decision === 'like' ? (
+    <>
+      <HeartIcon size={22} color={colors.brand.error} fill={colors.brand.error} />
+      <Text style={styles.likeStampText}>J’AIME</Text>
+    </>
+  ) : (
+    <>
+      <ThumbsDown size={22} color="#451a1a" />
+      <Text style={styles.passStampText}>JE PASSE</Text>
+    </>
+  );
+}
+
+export const proposalCardStyles = {
+  eyebrow: styles.eyebrow, headerTitle: styles.headerTitle, instruction: styles.instruction,
+  card: styles.card, outline: styles.outline, stamp: styles.decisionStamp,
+  like: styles.likeStamp, pass: styles.passStamp,
+};

@@ -315,3 +315,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 });
+
+export const dashboardTileStyle = styles.tile;

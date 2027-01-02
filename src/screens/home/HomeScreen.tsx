@@ -42,7 +42,6 @@ import { AdCard } from '@/components/ads/AdCard';
 import { EmptyState } from '@/components/ui';
 import { features, homeDashboardEnabled } from '@/config/features';
 import { colors, spacing, typography } from '@/constants/theme';
-import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { useHomeFeed } from '@/hooks/useHomeFeed';
 import { useTerritoryGem } from '@/hooks/useTerritoryGem';
@@ -188,10 +187,6 @@ function HomeContent({ layout, userKey, save }: {
   const seenGem = useRef('');
   const seenMemories = useRef('');
   const { accountKind } = useAccountIdentity();
-  const headerProfileTour = useLumiaTourTarget('headerProfile');
-  const headerChatTour = useLumiaTourTarget(features.lumiaChat ? 'headerChat' : undefined);
-  const headerNotificationsTour = useLumiaTourTarget('headerNotifications');
-
   useEffect(() => {
     if (!__DEV__ || !features.ads) return;
     console.warn('[ads] accueil', {
@@ -470,9 +465,6 @@ function HomeContent({ layout, userKey, save }: {
           onPressProfile={feed.openProfile}
           onPressLumia={() => router.push('/lumia-chat' as never)}
           onPressNotifications={feed.openNotifications}
-          profileTour={headerProfileTour}
-          lumiaTour={headerChatTour}
-          notificationsTour={headerNotificationsTour}
         />
         {book && (
           <TerritoryNotebook

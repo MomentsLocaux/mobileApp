@@ -1,3 +1,4 @@
+import { dateTabs, sectionStyles, Chip, SearchPill, SearchTimeChoices } from './SearchControls';
 import { CategoryFilterSelector } from '@/components/filters/CategoryFilterSelector';
 import { EventDurationSelector, EVENT_DURATION_OPTIONS } from '@/components/filters/EventDurationSelector';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,11 +26,11 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { Tag, ChevronDown, ChevronRight, Search, Bookmark, Clock } from 'lucide-react-native';
+import { Tag, ChevronDown, ChevronRight, Bookmark, Clock } from 'lucide-react-native';
 import { CloseIcon, LocationIcon, DateIcon } from '@/components/ui/ActionIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
-import { colors, spacing, borderRadius, typography, shadows } from '@/constants/theme';
+import { colors, spacing, borderRadius, typography } from '@/constants/theme';
 import { Motion, createEnterTiming, createExitTiming } from '@/constants/motion';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { getCategoryColor, getCategoryTextColor } from '@/constants/categories';
@@ -78,19 +79,9 @@ import {
 import { resolveDiscoveryTagChips } from '@/constants/discovery-tags';
 import { isHiddenDiscoveryTag } from '@/utils/event-card-display';
 
-const dateTabs = [{ value: 'dates', label: 'Dates' }, { value: 'periods', label: 'Périodes' }] as const;
 type SectionKey = 'where' | 'when' | 'what';
 // Tab icons and the raised central action, above the bottom safe area.
 const BOTTOM_BAR_GUTTER = 76;
-
-type ChipTone = {
-  inactiveBackgroundColor?: string;
-  inactiveTextColor?: string;
-  inactiveBorderColor?: string;
-  activeBackgroundColor?: string;
-  activeTextColor?: string;
-  activeBorderColor?: string;
-};
 
 interface Props {
   onApply: (filters: DiscoveryFilters) => void;
@@ -697,20 +688,9 @@ export function SearchBar({
   return (
     <View style={standalone ? styles.standalone : styles.wrapper} onAccessibilityEscape={closeExpanded}>
       {!standalone && <Animated.View collapsable={false} style={[styles.collapsedRow, barAnimatedStyle]} ref={barRef}>
-        <Pressable
-          style={[styles.searchPill, compact && styles.compactPill]}
-          accessibilityRole="button"
+        <SearchPill compact={compact} label={collapsedLabel} active={!isMembersSearch && !!summaryText}
           accessibilityLabel={isMembersSearch ? collapsedLabel : summaryText || 'Rechercher un événement'}
-          onPress={openExpanded}
-        >
-          <Search size={18} color={colors.brand.textSecondary} />
-          <Text
-            style={[styles.searchText, compact && styles.compactText, !isMembersSearch && summaryText ? styles.searchTextActive : null]}
-            numberOfLines={1}
-          >
-            {collapsedLabel}
-          </Text>
-        </Pressable>
+          onPress={openExpanded} />
       </Animated.View>}
 
       {overlayVisible && (
@@ -1038,19 +1018,13 @@ export function SearchBar({
                           height={calendarHeight}
                         />
                       ) : (
-                        <View style={styles.row}>
-                          {SEARCH_TEMPORAL_CHOICES.map((choice) => (
-                            <Chip
-                              key={choice.key}
-                              label={choice.label}
-                              active={resolveSearchTemporalChoice(status, when) === choice.key}
-                              onPress={() => {
-                                setTemporalChoice(choice.key);
-                                activate('what');
-                              }}
-                            />
-                          ))}
-                        </View>
+                        <SearchTimeChoices
+                          value={resolveSearchTemporalChoice(status, when)}
+                          onChange={choice => {
+                            setTemporalChoice(choice);
+                            activate('what');
+                          }}
+                        />
                       )}
                       <View style={styles.dateActions}>
                         <Pressable accessibilityRole="button" accessibilityLabel="Réinitialiser les dates"
@@ -1242,44 +1216,6 @@ export function SearchBar({
   );
 }
 
-const Chip = ({
-  label,
-  active,
-  onPress,
-  tone,
-}: {
-  label: string;
-  active?: boolean;
-  onPress: () => void;
-  tone?: ChipTone;
-}) => {
-  const isActive = !!active;
-  return (
-    <TouchableOpacity
-      style={[
-        styles.chip,
-        active && styles.chipActive,
-        tone?.inactiveBackgroundColor ? { backgroundColor: tone.inactiveBackgroundColor } : null,
-        tone?.inactiveBorderColor ? { borderColor: tone.inactiveBorderColor, borderWidth: 1 } : null,
-        isActive && tone?.activeBackgroundColor ? { backgroundColor: tone.activeBackgroundColor } : null,
-        isActive && tone?.activeBorderColor ? { borderColor: tone.activeBorderColor, borderWidth: 1 } : null,
-      ]}
-      onPress={onPress}
-    >
-      <Text
-        style={[
-          styles.chipText,
-          active && styles.chipTextActive,
-          tone?.inactiveTextColor ? { color: tone.inactiveTextColor } : null,
-          isActive && tone?.activeTextColor ? { color: tone.activeTextColor } : null,
-        ]}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-};
-
 const SectionCard: React.FC<{
   title: string;
   summary?: string;
@@ -1376,33 +1312,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     justifyContent: 'center',
   },
-  searchPill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: colors.brand.surface,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  compactPill: { minHeight: 44, paddingHorizontal: spacing.sm },
-  compactText: { ...typography.label, marginLeft: spacing.xs },
-  searchText: {
-    marginLeft: spacing.sm,
-    color: colors.brand.textSecondary,
-    ...typography.body,
-    flex: 1,
-  },
-  searchTextActive: {
-    color: colors.brand.text,
-    fontWeight: '600',
-  },
   overlayRoot: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 100,
@@ -1477,53 +1386,7 @@ const styles = StyleSheet.create({
   contentScroll: {
     flex: 1,
   },
-  card: {
-    ...shadows.sm,
-    borderRadius: 24,
-    backgroundColor: colors.brand.surface,
-    marginBottom: 12,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.brand.line,
-  },
-  cardActive: { ...shadows.md },
-  cardHeader: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  cardTitle: {
-    ...typography.bodyBold,
-    lineHeight: 32,
-    color: colors.brand.text,
-  },
-  cardSummary: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-    flexShrink: 1,
-    marginLeft: spacing.sm,
-    textAlign: 'right',
-  },
-  cardBody: {
-    overflow: 'hidden',
-  },
-  cardContent: {
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  cardContentFloating: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-  },
+  ...sectionStyles,
   input: {
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderRadius: borderRadius.md,
@@ -1558,27 +1421,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.full,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  chipActive: {
-    backgroundColor: colors.brand.secondary,
-    borderWidth: 1,
-    borderColor: colors.brand.secondary,
-  },
-  chipText: {
-    ...typography.caption,
-    color: colors.brand.textSecondary,
-  },
-  chipTextActive: {
-    color: colors.brand.primary,
-    fontWeight: '700',
   },
   sliderRow: {
     width: '100%',

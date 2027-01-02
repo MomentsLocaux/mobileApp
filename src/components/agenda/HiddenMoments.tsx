@@ -126,43 +126,20 @@ export function HiddenMoments({ onOpen }: { onOpen: (event: EventWithCreator) =>
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           error ? null : (
-            <View style={styles.empty}>
-              <EyeOff size={27} color={colors.brand.forest} />
-              <Text style={styles.title}>Aucun moment masqué</Text>
-              <Text style={styles.caption}>
-                Dans Recherche, maintiens le doigt sur une photo ou glisse une fiche vers la gauche pour la
-                masquer.
-              </Text>
-            </View>
+            <NoHiddenMoments />
           )
         }
         renderItem={({ item: id }) => {
           const event = cards.get(id);
           const checked = !!selection?.has(id);
           const action = (
-            <Pressable
-              accessibilityRole={selection ? 'checkbox' : 'button'}
-              accessibilityState={selection ? { checked, disabled: saving } : { disabled: saving }}
-              accessibilityLabel={
-                (selection ? 'Sélectionner ' : 'Réafficher ') + (event?.title ?? 'ce moment')
-              }
-              disabled={saving}
+            <RestoreAction
+              title={event?.title}
+              saving={saving}
+              checked={checked}
+              selection={!!selection}
               onPress={() => (selection ? toggle(id) : void restore([id]))}
-              style={[styles.button, checked && styles.active]}
-            >
-              {selection ? (
-                checked ? (
-                  <Check color={colors.brand.ink} size={19} />
-                ) : (
-                  <View style={styles.box} />
-                )
-              ) : (
-                <>
-                  <Eye size={16} color={colors.brand.ink} />
-                  <Text style={styles.label}>Réafficher</Text>
-                </>
-              )}
-            </Pressable>
+            />
           );
           if (!event)
             return (
@@ -218,3 +195,51 @@ const styles = StyleSheet.create({
   list: { gap: spacing.lg, paddingBottom: CONTRIBUTION_FAB_STACK_SPACE + spacing.xxl },
   empty: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.xl },
 });
+
+
+export function RestoreAction({ title, saving = false, selection = false, checked = false, onPress }: {
+  title?: string;
+  saving?: boolean;
+  selection?: boolean;
+  checked?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={selection ? 'checkbox' : 'button'}
+      accessibilityState={selection ? { checked, disabled: saving } : { disabled: saving }}
+      accessibilityLabel={
+        (selection ? 'Sélectionner ' : 'Réafficher ') + (title ?? 'ce moment')
+      }
+      disabled={saving}
+      onPress={onPress}
+      style={[styles.button, checked && styles.active]}
+    >
+      {selection ? (
+        checked ? (
+          <Check color={colors.brand.ink} size={19} />
+        ) : (
+          <View style={styles.box} />
+        )
+      ) : (
+        <>
+          <Eye size={16} color={colors.brand.ink} />
+          <Text style={styles.label}>Réafficher</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export function NoHiddenMoments() {
+  return (
+    <View style={styles.empty}>
+      <EyeOff size={27} color={colors.brand.forest} />
+      <Text style={styles.title}>Aucun moment masqué</Text>
+      <Text style={styles.caption}>
+        Dans Recherche, maintiens le doigt sur une photo ou glisse une fiche vers la gauche pour la
+        masquer.
+      </Text>
+    </View>
+  );
+}

@@ -23,6 +23,7 @@ import {
   type NotifyFrequency,
   PreferencesService,
 } from '@/services/preferences.service';
+import { showProximityPermissionDialog } from '@/utils/proximity-permission-dialog';
 import { ProximityAlertService } from '@/services/proximity-alert.service';
 import {
   registerForPushNotificationsAsync,
@@ -63,10 +64,10 @@ const hourLabel = (value: string) => String(Number(value.slice(0, 2)));
 export function onboardingPackLines(pack: OnboardingAlertPack, local: boolean): string[] {
   const rhythm = pack.frequency === 'daily' ? 'chaque jour à 18 h' : 'le jeudi à 18 h';
   const alerts = pack.maxPerDay > 1 ? 'alertes' : 'alerte';
-  const budget =
-    pack.quietStart && pack.quietEnd
-      ? `${pack.maxPerDay} ${alerts} par jour au plus, et silence de ${hourLabel(pack.quietStart)} h à ${hourLabel(pack.quietEnd)} h`
-      : `${pack.maxPerDay} ${alerts} par jour au plus, y compris la nuit`;
+  const limit = `${pack.maxPerDay}\u00a0${alerts}/jour max`;
+  const budget = pack.quietStart && pack.quietEnd
+    ? `${limit} · Pause\u00a0${hourLabel(pack.quietStart)}h\u2060–\u2060${hourLabel(pack.quietEnd)}h`
+    : `${limit} · Nuit incluse`;
   return local ? [`Nouveaux moments à ${pack.radiusKm} km, ${rhythm}`, budget] : [budget];
 }
 
@@ -100,7 +101,11 @@ export async function readPhonePermissions(): Promise<PhoneAccess> {
 export function usePhoneAccess() {
   const [phone, setPhone] = useState(unavailable);
   const [busy, setBusy] = useState(false);
-  const refresh = useCallback(async () => setPhone(await readPhonePermissions()), []);
+  const refresh = useCallback(async () => {
+    const current = await readPhonePermissions();
+    setPhone(current);
+    return current;
+  }, []);
   useEffect(() => {
     void refresh();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
@@ -110,15 +115,19 @@ export function usePhoneAccess() {
   const ask = async (key: keyof PhoneAccess) => {
     setBusy(true);
     try {
-      if (phone[key] === 'denied') await Linking.openSettings();
+      if (key === 'background') {
+        if (phone.background !== 'denied') await Location.requestBackgroundPermissionsAsync();
+      } else if (phone[key] === 'denied') await Linking.openSettings();
       else if (key === 'notifications') await requestNotificationPermission();
       else if (key === 'location') await Location.requestForegroundPermissionsAsync();
-      else await Location.requestBackgroundPermissionsAsync();
     } catch (error) {
       console.warn('Permission unavailable', error);
     } finally {
-      await refresh();
+      const current = await refresh();
       setBusy(false);
+      if (key === 'background' && current.background === 'denied') {
+        showProximityPermissionDialog('onboarding');
+      }
     }
   };
   return { phone, busy, ask };
@@ -147,6 +156,8 @@ type Access = ReturnType<typeof usePhoneAccess>;
 
 export function PermissionAction({ access, kind }: { access: Access; kind: keyof PhoneAccess }) {
   const status = access.phone[kind];
+  const actionLabel = status !== 'denied' ? 'Autoriser'
+    : kind === 'background' ? 'Finaliser l’activation' : 'Ouvrir les réglages';
   if (Platform.OS === 'web') return null;
   const [title, reason] = {
     location: ['Position pendant l’usage', 'Centre la carte autour de toi. Tu peux aussi garder ta ville.'],
@@ -156,9 +167,9 @@ export function PermissionAction({ access, kind }: { access: Access; kind: keyof
   return <View style={styles.summary}>
     <PhoneRow icon={kind === 'notifications' ? 'bell' : 'pin'} title={title} reason={reason} status={status} />
     {status !== 'granted' && status !== 'unavailable' && <Pressable style={styles.action} disabled={access.busy}
-      accessibilityRole="button" accessibilityLabel={status === 'denied' ? 'Ouvrir les réglages' : 'Autoriser · ' + title} onPress={() => void access.ask(kind)}>
+      accessibilityRole="button" accessibilityLabel={actionLabel + ' · ' + title} onPress={() => void access.ask(kind)}>
       {access.busy ? <ActivityIndicator /> : <Text style={styles.actionLabel}>
-        {status === 'denied' ? 'Ouvrir les réglages' : 'Autoriser'}
+        {actionLabel}
       </Text>}
     </Pressable>}
   </View>;
@@ -401,8 +412,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipActive: {
-    backgroundColor: colors.brand.ink,
-    borderColor: colors.brand.ink,
+    backgroundColor: colors.brand.secondary,
+    borderColor: colors.brand.secondary,
   },
   chipText: {
     ...typography.caption,
@@ -410,7 +421,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   chipTextActive: {
-    color: colors.brand.page,
+    color: colors.brand.primary,
+    fontWeight: '700',
   },
   proximity: {
     flexDirection: 'row',

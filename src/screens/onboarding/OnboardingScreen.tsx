@@ -83,14 +83,17 @@ import {
   normalizeProfileVisibility,
   type ProfileMessagingVisibility,
 } from '@/utils/messaging-access';
-import { features } from '@/config/features';
+import { features, homeDashboardEnabled } from '@/config/features';
+import { useHomeLayout } from '@/store/homeLayoutStore';
+import { presetLayout, presets, type HomeLayout } from '@/utils/home-preferences';
+import { OnboardingHomeStep } from '@/components/onboarding/OnboardingHomeStep';
 import {
   buildPushPersonalizationAnswers,
   type PushPolicy,
 } from '@/utils/push-personalization';
 
 const stepLabels: Partial<Record<StepId, string>> = {
-  identity: 'Mon profil', location: 'Mon territoire', themes: 'Mes envies', messaging: 'Mes échanges',
+  identity: 'Mon profil', location: 'Mon territoire', themes: 'Mes envies', home: 'Mon accueil', messaging: 'Mes échanges',
   push_policy: 'Mes alertes', permissions: 'Mon rythme', review: 'Mon bilan',
 };
 
@@ -233,7 +236,11 @@ export default function OnboardingScreen() {
     [],
   );
 
-  const steps = useMemo(() => onboardingSteps(isProfessionnel, particulierAlsoCreates, features.offers),
+  const configureHome = homeDashboardEnabled && !isProfessionnel;
+  const { layout, save: saveHome } = useHomeLayout(configureHome);
+  const [homeDraft, setHomeDraft] = useState<HomeLayout>();
+  const home = homeDraft ?? layout ?? presetLayout();
+  const steps = useMemo(() => onboardingSteps(isProfessionnel, particulierAlsoCreates, features.offers, homeDashboardEnabled),
     [isProfessionnel, particulierAlsoCreates]);
   const local = pushPolicy === 'local';
   const pushActive = alertPack.push && access.phone.notifications === 'granted';
@@ -505,6 +512,13 @@ export default function OnboardingScreen() {
         setError('Impossible d’enregistrer ta ville. Réessaie dans un instant.');
         return false;
       }
+      if (configureHome && homeDraft) {
+        if (!layout) {
+          setError('Ton accueil se prépare encore. Réessaie dans un instant.');
+          return false;
+        }
+        await saveHome(homeDraft);
+      }
       await applyOnboardingPermissionPack(user.id, alertPack, answers, isProfessionnel ? undefined : themeSlugs);
       if (demographicsEdited.current) await saveDemographics(user.id, demographics);
 
@@ -665,6 +679,7 @@ export default function OnboardingScreen() {
   };
 
   const skipOptionalStep = () => {
+    if (stepId === 'home') setHomeDraft(undefined);
     setError(null);
     haptics.selection();
     stepDirection.value = 1;
@@ -694,7 +709,8 @@ export default function OnboardingScreen() {
     : editing ? 'Revenir au bilan'
     : stepId === 'identity' ? 'Choisir ma ville'
     : stepId === 'location' && !isProfessionnel ? 'Choisir mes envies'
-    : stepId === 'themes' && !particulierAlsoCreates ? 'Choisir qui peut m’écrire'
+    : stepId === 'themes' && configureHome ? 'Personnaliser mon accueil'
+    : (stepId === 'themes' || stepId === 'home') && !particulierAlsoCreates ? 'Choisir qui peut m’écrire'
     : stepId === 'messaging' ? 'Choisir mes alertes'
     : stepId === 'push_policy' ? 'Régler mon rythme'
     : stepId === 'permissions' && !canCreate && !isProfessionnel ? 'Vérifier mes choix'
@@ -703,7 +719,7 @@ export default function OnboardingScreen() {
     : stepId === 'tiers' ? 'Voir l’offre Éclaireur'
     : stepId === 'eclairer' ? 'Choisir l’offre annuelle' : 'Continuer';
 
-  const showSkip = !editing && ['create_themes', 'creator', 'connector'].includes(stepId);
+  const showSkip = !editing && ['home', 'create_themes', 'creator', 'connector'].includes(stepId);
   const reviewRow = (id: StepId, detail: string) => (
     <TouchableOpacity style={styles.reviewCard} accessibilityRole="button" disabled={isLoading}
       onPress={() => {
@@ -1158,6 +1174,12 @@ export default function OnboardingScreen() {
           </View>
         )}
 
+        {stepId === 'home' && (
+          <View key="home" style={styles.stepContainer}>
+            <OnboardingHomeStep layout={home} onChange={setHomeDraft} />
+          </View>
+        )}
+
         {stepId === 'create_themes' && (
           <View key="create_themes" style={styles.stepContainer}>
             <OnboardingThemesStep
@@ -1282,6 +1304,9 @@ export default function OnboardingScreen() {
             {reviewRow('identity', [avatarUrl ? 'Portrait personnalisé' : 'Initiales', ...demographicSummary(demographics)].join(' · '))}
             {reviewRow('location', [selectedAddress?.label, access.phone.location === 'granted' ? 'GPS autorisé' : 'Sans GPS'].join(' · '))}
             {!isProfessionnel && reviewRow('themes', CATEGORY_VISUAL_SLUGS.every(slug => themeSlugs.includes(slug)) ? 'Tous les thèmes' : themeSlugs.map(slug => CATEGORY_VISUAL_LABELS[slug as CategoryVisualSlug] ?? slug).join(' · ') || 'Tous les thèmes')}
+            {configureHome && reviewRow('home',
+              (home.custom ? 'Personnalisé' : presets[home.base].name) + ' · ' +
+              home.order.length + (home.order.length > 1 ? ' widgets' : ' widget'))}
             {reviewRow('messaging', profileVisibility === 'private' ? 'Contacts mutuels uniquement · Profil visible' : 'Tous les membres · Profil visible')}
             {reviewRow('push_policy', [
               local ? 'Autour de moi' : 'L’essentiel', 'Rappels',

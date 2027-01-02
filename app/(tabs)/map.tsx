@@ -2,8 +2,7 @@ import { usePublicationDates } from '@/hooks/map/usePublicationDates';
 import { visibleEvents } from '@/utils/hidden-events';
 import { useHiddenEvents } from '@/store/hiddenEventsStore';
 import { HideMomentProvider } from '@/components/search/HideMoment';
-import { useLumiaTourTarget } from '@/hooks/useLumiaTourTarget';
-import { useLumiaTourStore } from '@/store/lumiaTourStore';
+import { SearchViewSwitch } from '@/components/search/SearchControls';
 import { DiscoveryList } from '@/components/search/DiscoveryList';
 import { SortControl } from '@/components/filters';
 import { useLocalPreference } from '@/hooks/useLocalPreference';
@@ -51,7 +50,7 @@ import {
   useMapFilterActions,
 } from '@/hooks/map';
 import { useNavigation, useRouter, useLocalSearchParams } from 'expo-router';
-import { History, Layers, List, Map as MapIcon, Navigation, SlidersHorizontal } from 'lucide-react-native';
+import { History, Layers, Navigation, SlidersHorizontal } from 'lucide-react-native';
 import { BackIcon } from '@/components/ui/ActionIcons';
 import Mapbox from '@rnmapbox/maps';
 import { useFocusEffect, useIsFocused, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -155,8 +154,6 @@ export default function MapScreen() {
   const { focus: focusParam, criteria } = useLocalSearchParams<{ focus?: string | string[]; criteria?: string }>();
   const focus = normalizeMapFocusParam(focusParam);
   const isMapFocused = useIsFocused();
-  const searchViewsTarget = useLumiaTourTarget('searchViews');
-  const showSearchTab = useLumiaTourStore(state => state.activeTargetId === 'map');
   const { requestPermission: requestLocationPermission } = useLocation();
   const reduceMotion = useReduceMotion();
 
@@ -286,11 +283,11 @@ export default function MapScreen() {
   }, [isSheetDragging, sheetDraggingRef]);
 
   useAnimatedReaction(
-    () => listMode || showSearchTab ? 1 : resolveMapTabBarProgress(sheetProgress.value),
+    () => listMode ? 1 : resolveMapTabBarProgress(sheetProgress.value),
     (progress) => {
       tabBarProgress.value = progress;
     },
-    [tabBarProgress, listMode, showSearchTab],
+    [tabBarProgress, listMode],
   );
 
   const userLocation = useMemo(() => {
@@ -1491,40 +1488,14 @@ export default function MapScreen() {
               <SlidersHorizontal size={20} color={colors.brand.text} />
               {hasViewportRefine ? <View style={styles.filterActiveDot} /> : null}
             </FloatingPressable>
-            <View
-              ref={searchViewsTarget.ref}
-              onLayout={searchViewsTarget.onLayout}
-              collapsable={false}
-              style={styles.switchRow}
-            >
-              {(['list', 'map'] as const).map((mode) => {
-                const selected = listMode === (mode === 'list');
-                const Icon = mode === 'list' ? List : MapIcon;
-                return (
-                  <TouchableOpacity
-                    key={mode}
-                    accessibilityRole="tab"
-                    accessibilityLabel={mode === 'list' ? 'Liste' : 'Carte'}
-                    accessibilityState={{ selected }}
-                    style={styles.switchOption}
-                    onPress={() => {
-                      if (selected) return;
-                      if (mode === 'list') {
-                        if (unitCardEvent) dismissUnitCardRef.current(true);
-                        resultsSheetRef.current?.collapseToPeek();
-                      }
-                      setOverride(undefined);
-                      saveView(mode);
-                    }}
-                  >
-                    <View style={[styles.switchFace, selected && styles.selectedOption]}>
-                      <Icon size={19} color={selected ? colors.brand.onAccent : colors.brand.textSecondary}
-                        strokeWidth={selected ? 2.4 : 1.8} />
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <SearchViewSwitch listMode={listMode} onChange={mode => {
+              if (mode === 'list') {
+                if (unitCardEvent) dismissUnitCardRef.current(true);
+                resultsSheetRef.current?.collapseToPeek();
+              }
+              setOverride(undefined);
+              saveView(mode);
+            }} />
           </View>
         </View>
 
@@ -1853,14 +1824,6 @@ function parseView(value: unknown) {
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   historyButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  switchRow: {
-    flexDirection: 'row',
-    backgroundColor: colors.brand.surfaceMuted,
-    borderRadius: borderRadius.full,
-  },
-  switchOption: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  switchFace: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: borderRadius.full },
-  selectedOption: { backgroundColor: colors.brand.secondary },
   container: {
     flex: 1,
     backgroundColor: 'transparent',

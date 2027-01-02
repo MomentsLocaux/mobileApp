@@ -24,6 +24,8 @@ import {
 import { formatEventCardRangeLine } from '@/utils/event-card-meta';
 import { useMomentPress } from './useMomentPress';
 
+export const discoveryPhotoStyle = { width: '100%', aspectRatio: 1.45, borderRadius: 22, overflow: 'hidden' } as const;
+
 export type DiscoveryEventCardProps = {
   event: EventWithCreator;
   distance: string | null;
@@ -204,7 +206,7 @@ export const DiscoveryEventCard = React.memo(function DiscoveryEventCard(
 
 const styles = StyleSheet.create({
   card: { gap: 10 },
-  media: { width: '100%', aspectRatio: 1.45, borderRadius: 22, overflow: 'hidden' },
+  media: discoveryPhotoStyle,
   photo: { height: '100%', alignItems: 'center', justifyContent: 'center' },
   shade: { position: 'absolute', top: 0, left: 0, right: 0, height: 72 },
   categorySlot: { position: 'absolute', top: 12, left: 12, right: PHOTO_ACTIONS_INSET, alignItems: 'flex-start' },

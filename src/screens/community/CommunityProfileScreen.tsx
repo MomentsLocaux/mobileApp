@@ -7,7 +7,7 @@ import { Flag, Lock, MessageCircle, Users } from 'lucide-react-native';
 import { BackIcon, LocationIcon } from '@/components/ui/ActionIcons';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { AppBackground } from '@/components/ui';
-import { UserAvatar } from '@/components/ui/UserAvatar';
+import { MemberIdentity, memberStyles } from '@/components/profile/MemberIdentity';
 import { CommunityService, type FriendLikedEvent } from '../../services/community.service';
 import { EventsService } from '@/services/events.service';
 import { EventCardStatsService, type EventCardStats } from '@/services/event-card-stats.service';
@@ -360,15 +360,7 @@ export default function CommunityProfileScreen() {
         ) : (
           <View style={styles.coverFallback} />
         )}
-        <View style={styles.headerOverlay}>
-          <UserAvatar
-            uri={member.avatar_url}
-            name={member.display_name}
-            size={100}
-            style={styles.avatar}
-          />
-          <Text style={styles.name}>{member.display_name}</Text>
-          <Text style={styles.meta}>{cityLabel || 'Membre de la communauté'}</Text>
+        <MemberIdentity avatarUrl={member.avatar_url} name={member.display_name} city={cityLabel}>
           {isPrivate ? (
             <View style={styles.privateBadge}>
               <Lock size={12} color={colors.brand.ink} />
@@ -429,7 +421,7 @@ export default function CommunityProfileScreen() {
               {messagingBlockedCopy({ firstName, viewerFollowsTarget: isFollowing })}
             </Text>
           ) : null}
-        </View>
+        </MemberIdentity>
       </View>
 
       <View style={styles.statsRow}>
@@ -632,6 +624,7 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
 }
 
 const styles = StyleSheet.create({
+  ...memberStyles,
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -649,29 +642,9 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.error[500],
   },
-  header: {
-    backgroundColor: 'transparent',
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  backText: {
-    ...typography.bodySmall,
-    color: colors.brand.text,
-    fontWeight: '600',
-  },
   cover: {
     width: '100%',
     height: 180,
-  },
-  coverFallback: {
-    width: '100%',
-    height: 120,
-    backgroundColor: colors.brand.surfaceMuted,
   },
   galleryWrap: {
     position: 'relative',
@@ -694,19 +667,6 @@ const styles = StyleSheet.create({
   galleryDotActive: {
     backgroundColor: colors.brand.secondary,
   },
-  headerOverlay: {
-    alignItems: 'center',
-    marginTop: -60,
-    paddingBottom: spacing.md,
-  },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: borderRadius.full,
-    borderWidth: 3,
-    borderColor: colors.brand.surface,
-    marginBottom: spacing.sm,
-  },
   avatarFallback: {
     width: 100,
     height: 100,
@@ -721,15 +681,6 @@ const styles = StyleSheet.create({
   avatarInitial: {
     ...typography.h3,
     color: colors.brand.text,
-  },
-  name: {
-    ...typography.h3,
-    color: colors.brand.text,
-  },
-  meta: {
-    ...typography.bodySmall,
-    color: colors.brand.textSecondary,
-    marginBottom: spacing.xs,
   },
   ambassadorBadge: {
     marginTop: spacing.xs,
@@ -899,66 +850,6 @@ const styles = StyleSheet.create({
   },
   chipTextActive: {
     color: colors.brand.text,
-  },
-  profileActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  followButton: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.brand.secondary,
-  },
-  followButtonActive: {
-    backgroundColor: colors.brand.surface,
-    borderWidth: 1,
-    borderColor: colors.neutral[200],
-  },
-  followText: {
-    ...typography.body,
-    color: colors.brand.onAccent,
-    fontWeight: '700',
-  },
-  followTextActive: {
-    color: colors.brand.textSecondary,
-  },
-  messageButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.brand.surface,
-    borderWidth: 1,
-    borderColor: colors.neutral[200],
-  },
-  messageButtonDisabled: {
-    opacity: 0.7,
-  },
-  messageText: {
-    ...typography.bodySmall,
-    color: colors.brand.text,
-    fontWeight: '700',
-  },
-  reportButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.brand.surfaceMuted,
-  },
-  reportText: {
-    ...typography.bodySmall,
-    color: colors.brand.text,
-    fontWeight: '600',
   },
   loadingEvents: {
     flexDirection: 'row',

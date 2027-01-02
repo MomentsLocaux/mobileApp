@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react-native';
 import { runOnJS } from 'react-native-reanimated';
 import { colors, spacing, typography } from '@/constants/theme';
 import {
@@ -116,7 +116,41 @@ export function AgendaMonthGrid({
   );
 }
 
+export function CalendarToggle({ calendarExpanded, onPress }: {
+  calendarExpanded: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.calendarToggle}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={calendarExpanded ? 'Réduire le calendrier à la semaine' : 'Ouvrir le calendrier du mois'}
+    >
+      {calendarExpanded ? (
+        <ChevronUp size={18} color={colors.brand.textSecondary} />
+      ) : (
+        <ChevronDown size={18} color={colors.brand.textSecondary} />
+      )}
+      <Text style={styles.calendarToggleLabel}>{calendarExpanded ? 'Semaine' : 'Mois'}</Text>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
+  calendarToggle: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 36,
+    paddingHorizontal: spacing.sm,
+  },
+  calendarToggleLabel: {
+    ...typography.caption,
+    color: colors.brand.textSecondary,
+    fontWeight: '700',
+  },
   wrap: { gap: spacing.sm },
   monthRow: {
     flexDirection: 'row',

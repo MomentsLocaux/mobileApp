@@ -79,7 +79,7 @@ function AlbumButton({ event, onAlbum }: Pick<Props, 'onAlbum'> & { event: Momen
   );
 }
 
-function NextMoment({ event, photoActions, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'now' | 'onOpen' | 'onAlbum' | 'onCalendar'> & { event: Moment; photoActions: React.ReactNode }) {
+export function NextMoment({ event, photoActions, now, onOpen, onAlbum, onCalendar }: Pick<Props, 'now' | 'onOpen' | 'onAlbum' | 'onCalendar'> & { event: Moment; photoActions: React.ReactNode }) {
   const place = [...new Set([event.venue_name?.trim(), getEventLocationLabel(event)].filter(Boolean))].join(' · ');
   return (
     <View style={styles.hero}>
@@ -120,6 +120,30 @@ function NextMoment({ event, photoActions, now, onOpen, onAlbum, onCalendar }: P
   );
 }
 
+export function MomentSections({ section, groups, setSection }: {
+  section: Section;
+  groups: ReturnType<typeof buildPersonalAgenda>;
+  setSection: (section: Section) => void;
+}) {
+  return (
+    <View style={styles.tabs}>
+      {(Object.keys(labels) as Section[]).map(key => {
+        if (key === 'albums' && !features.eventAlbum) return null;
+        const selected = key === section;
+        return (
+          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }}
+            accessibilityLabel={labels[key] + ', ' + groups[key].length}
+            onPress={() => setSection(key)}
+            style={({ pressed }) => [styles.tab, selected && styles.selected, pressed && styles.pressed]}>
+            <Text style={styles.number}>{groups[key].length}</Text>
+            <Text style={[styles.caption, selected && styles.dark]}>{labels[key]}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function AgendaMoments(props: Props) {
   const { events, now, livedIds, onOpen, onAlbum, onMark, saving, filtered } = props;
   const [section, setSection] = useState<Section>('planned');
@@ -134,21 +158,7 @@ export function AgendaMoments(props: Props) {
   const hasCancellations = section === 'planned' && groups.cancelled.length > 0;
   return (
     <View style={styles.container}>
-      <View style={styles.tabs}>
-        {(Object.keys(labels) as Section[]).map(key => {
-          if (key === 'albums' && !features.eventAlbum) return null;
-          const selected = key === section;
-          return (
-            <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }}
-              accessibilityLabel={labels[key] + ', ' + groups[key].length}
-              onPress={() => setSection(key)}
-              style={({ pressed }) => [styles.tab, selected && styles.selected, pressed && styles.pressed]}>
-              <Text style={styles.number}>{groups[key].length}</Text>
-              <Text style={[styles.caption, selected && styles.dark]}>{labels[key]}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <MomentSections section={section} groups={groups} setSection={setSection} />
       <FlatList key={section} data={items} keyExtractor={item => item.id}
         refreshing={props.refreshing} onRefresh={props.onRefresh}
         contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}

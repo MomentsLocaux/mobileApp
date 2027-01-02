@@ -6,6 +6,7 @@ import {
   getProposalSessionEvents,
   keepRecentProposalSessions,
   recordProposalDecision,
+  removeHiddenProposals,
   reviseProposalDecision,
 } from '@/screens/proposals/proposal-session-history';
 import type {
@@ -56,6 +57,7 @@ interface ProposalsState {
   beginLoading: (options?: { resetSession?: boolean }) => void;
   digestId?: string;
   setPool: (pool: EventWithCreator[], digestId?: string) => void;
+  removeHiddenFromDeck: (ids: ReadonlySet<string>) => void;
   applyDecision: (
     event: EventWithCreator,
     decision: ProposalDecision,
@@ -193,6 +195,30 @@ export const useProposalsStore = create<ProposalsState>()(
           selectedSessionId: null,
         }));
       },
+      removeHiddenFromDeck: (ids) =>
+        set((state) => {
+          if (state.phase !== 'deck') return state;
+          const active = state.sessions.find((item) => item.id === state.activeSessionId);
+          if (!active) return state;
+          const updated = removeHiddenProposals(active, ids);
+          if (updated === active) return state;
+          if (!updated.pool.length) {
+            // No choices were made. Avoid an empty 0/0 entry in history.
+            return {
+              ...emptySessionState,
+              sessions: state.sessions.filter((item) => item.id !== updated.id),
+              phase: 'empty',
+              activeSessionId: null,
+            };
+          }
+          const completed = updated.status === 'completed';
+          return {
+            pool: updated.pool,
+            sessions: state.sessions.map((item) => item.id === updated.id ? updated : item),
+            phase: completed ? 'summary' : 'deck',
+            activeSessionId: completed ? null : updated.id,
+          };
+        }),
       applyDecision: (event, decision, options) =>
         set((state) => {
           const activeSession = state.activeSessionId

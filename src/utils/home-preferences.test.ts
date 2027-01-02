@@ -102,6 +102,16 @@ describe('personal dashboard', () => {
     assert.ok(!sources.overview && sources.social && !sources.pool && !sources.radar);
     assert.deepEqual(explorationWidgets(['publications', 'today'], true), ['today']);
   });
+  it('round-trips each onboarding model with unique widgets and preserves edits', () => {
+    for (const id of Object.keys(presets) as (keyof typeof presets)[]) {
+      const layout = presetLayout(id);
+      assert.equal(new Set(layout.order).size, layout.order.length);
+      assert.deepEqual(parseLayout(layout), layout);
+      const edited = { ...layout, custom: true, order: layout.order.slice(1), updatedAt: 123 };
+      assert.deepEqual(parseLayout(edited), edited);
+    }
+  });
+
   it('keeps both dashboard presets stable and independent of drafts', () => {
     const initial = presetLayout();
     assert.deepEqual(initial.order, [

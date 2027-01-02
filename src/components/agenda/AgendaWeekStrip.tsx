@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { BrandIcon } from '@/components/ui';
+import { BrandIcon } from '@/components/ui/BrandIcon';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { haptics } from '@/utils/haptics';

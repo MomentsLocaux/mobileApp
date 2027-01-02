@@ -162,8 +162,24 @@ export type Widget = keyof typeof widgetRegistry;
 export const allWidgets = Object.keys(widgetRegistry) as Widget[];
 export const presets = {
   territory: {
-    name: 'Mon territoire',
+    name: 'Le curieux',
     order: ['publications', 'intro', 'activity', 'now', 'tonight', 'nearby', 'gem', 'pulse', 'memories'],
+  },
+  explorer: {
+    name: 'L’explorateur',
+    order: ['intro', 'publications', 'gem', 'nearby', 'pulse', 'lumia', 'memories'],
+  },
+  spontaneous: {
+    name: 'Le spontané',
+    order: ['intro', 'now', 'tonight', 'nearby', 'today', 'free', 'publications'],
+  },
+  planner: {
+    name: 'L’organisé',
+    order: ['intro', 'next', 'tomorrow', 'weekend', 'weather', 'today', 'nearby'],
+  },
+  family: {
+    name: 'En famille',
+    order: ['intro', 'weekend', 'weather', 'free', 'afternoon', 'next', 'nearby'],
   },
   daily: {
     name: 'Mon quotidien',
@@ -220,7 +236,7 @@ export function parseLayout(raw: unknown): HomeLayout | null {
   if ((data?.catalogVersion ?? 1) < 2 && order.length && !order.includes('publications')) {
     order.splice(order.indexOf('intro') + 1, 0, 'publications');
   }
-  const layout = presetLayout(data?.base === 'daily' ? 'daily' : 'territory');
+  const layout = presetLayout(data?.base && Object.prototype.hasOwnProperty.call(presets, data.base) ? data.base : 'territory');
   if (
     !old &&
     data?.custom === false &&

@@ -15,11 +15,13 @@ export function HideMomentProvider({
   user,
   guest,
   onHidden,
+  onSavingChange,
   children,
 }: {
   user?: string;
   guest: () => void;
   onHidden?: () => void;
+  onSavingChange?: (saving: boolean) => void;
   children: React.ReactNode;
 }) {
   const { closeSwipe, handleSwipeStart } = useAgendaSwipeActions();
@@ -34,21 +36,22 @@ export function HideMomentProvider({
         'Masquer ce moment ?',
         '« ' +
           event.title +
-          ' » disparaîtra de tes recherches. Tu pourras le réafficher dans Mon agenda → Masqués.',
+          ' » disparaîtra de tes recherches et de tes propositions. Tu pourras le réafficher dans Mon agenda → Masqués.',
         [
           { text: 'Annuler', style: 'cancel' },
           {
             text: 'Masquer',
             onPress: () => {
-              void changeHiddenEvents(user, [event.id], true).then(onHidden, () =>
-                Alert.alert('Masquage impossible', 'Vérifie ta connexion et réessaie.'),
-              );
+              onSavingChange?.(true);
+              void changeHiddenEvents(user, [event.id], true)
+                .then(onHidden, () => Alert.alert('Masquage impossible', 'Vérifie ta connexion et réessaie.'))
+                .finally(() => onSavingChange?.(false));
             },
           },
         ],
       );
     },
-    [user, guest, closeSwipe, onHidden],
+    [user, guest, closeSwipe, onHidden, onSavingChange],
   );
   const actions = useMemo(() => ({ confirm, onSwipeStart: handleSwipeStart }), [confirm, handleSwipeStart]);
   return <Context.Provider value={actions}>{children}</Context.Provider>;
@@ -113,10 +116,7 @@ export function HideSwipe({
             style={({ pressed }) => [styles.hide, pressed && styles.pressed]}
             onPress={() => actions.confirm(event)}
           >
-            <View style={styles.icon}>
-              <EyeOff size={20} color={colors.brand.ink} />
-            </View>
-            <Text style={styles.text}>Masquer</Text>
+            <HideActionLabel />
           </Pressable>
         </Animated.View>
       )}
@@ -146,3 +146,16 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.brand.secondary },
   text: { ...typography.label, color: colors.brand.ink },
 });
+
+export function HideActionLabel() {
+  return (
+    <>
+      <View style={styles.icon}>
+        <EyeOff size={20} color={colors.brand.ink} />
+      </View>
+      <Text style={styles.text}>Masquer</Text>
+    </>
+  );
+}
+
+export const hideActionStyles = { width: ACTION_WIDTH, action: styles.action, hide: styles.hide };

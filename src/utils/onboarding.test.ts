@@ -15,6 +15,10 @@ describe('onboarding profil en premier', () => {
   it('starts on identity and finishes on a single review', () => {
     assert.deepEqual(onboardingSteps(false, false, false),
       ['identity', 'location', 'themes', 'messaging', 'push_policy', 'permissions', 'review']);
+    assert.deepEqual(onboardingSteps(false, false, false, true),
+      ['identity', 'location', 'themes', 'home', 'messaging', 'push_policy', 'permissions', 'review']);
+    assert.equal(onboardingSteps(true, false, false, true).includes('home'), false);
+    assert.deepEqual(onboardingSteps(false, true, false, true).slice(3, 6), ['themes', 'home', 'create_themes']);
     assert.deepEqual(onboardingSteps(true, true, true).slice(-3), ['creator', 'connector', 'review']);
     assert.deepEqual(onboardingSteps(false, true, true).slice(-5), ['creator', 'review', 'tiers', 'eclairer', 'mode_hint']);
   });

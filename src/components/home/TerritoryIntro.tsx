@@ -30,6 +30,7 @@ export function HomeShortcuts({ onSearch, onSettings }: Pick<Props, 'onSearch' |
       <Pressable
         style={styles.icon}
         accessibilityRole="button"
+        collapsable={false}
         onPress={onSettings}
         accessibilityLabel="Réglages de l’accueil"
       >

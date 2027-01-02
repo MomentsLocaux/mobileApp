@@ -54,6 +54,17 @@ export function useMomentPress(
     onPressOut: release,
   };
   const outline = hide && !screenOutline ? (
+    <MomentOutline opacity={opacity} radius={radius} categoryColor={categoryColor} />
+  ) : null;
+  return { handlers, outline, hide };
+}
+
+export function MomentOutline({ opacity, radius, categoryColor }: {
+  opacity: Animated.Value | Animated.AnimatedInterpolation<number>;
+  radius: number;
+  categoryColor: string;
+}) {
+  return (
     <Animated.View
       pointerEvents="none"
       style={[
@@ -63,8 +74,7 @@ export function useMomentPress(
     >
       <View style={[styles.inner, { borderRadius: Math.max(0, radius - 3) }]} />
     </Animated.View>
-  ) : null;
-  return { handlers, outline, hide };
+  );
 }
 
 const styles = StyleSheet.create({

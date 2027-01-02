@@ -115,3 +115,17 @@ export function getSessionCreatedHeartEvents(
   });
   return Array.from(eventsById.values());
 }
+
+export function removeHiddenProposals(
+  session: ProposalSession,
+  ids: ReadonlySet<string>,
+): ProposalSession {
+  if (session.status !== 'in_progress' || !ids.size) return session;
+  // Keep the decided prefix aligned with the history and its editable choices.
+  const pool = session.pool.filter((item, index) => index < session.currentIndex || !ids.has(item.id));
+  if (pool.length === session.pool.length) return session;
+  const updatedAt = new Date().toISOString();
+  return pool.length === session.currentIndex
+    ? { ...session, pool, updatedAt, status: 'completed', completedAt: updatedAt }
+    : { ...session, pool, updatedAt };
+}

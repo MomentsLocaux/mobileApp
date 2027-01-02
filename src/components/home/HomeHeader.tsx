@@ -1,19 +1,12 @@
 import React from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BrandIcon } from '@/components/ui/BrandIcon';
 import { LUMIA_AVATAR_LOCAL, LUMIA_NAME } from '@/constants/lumia';
-import { isLumiaTourHeaderTarget, type LumiaTourTargetId } from '@/constants/lumiaTour';
 import { colors, spacing, typography } from '@/constants/theme';
-import { UserAvatar } from '@/components/ui';
-import { useLumiaTourStore } from '@/store/lumiaTourStore';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import type { TerritoryWeather } from '@/hooks/useTerritoryWeather';
 import { HomeWeatherBadge } from './HomeWeatherBadge';
 import { HomeBrandSignature } from './HomeBrandSignature';
-
-type TourTarget = {
-  ref: React.Ref<View>;
-  onLayout: () => void;
-};
 
 type Props = {
   greeting: string;
@@ -28,9 +21,8 @@ type Props = {
   territoryMode?: boolean;
   conditions?: TerritoryWeather;
   weatherPlace?: string | null;
-  profileTour?: TourTarget;
-  lumiaTour?: TourTarget;
-  notificationsTour?: TourTarget;
+  demoFocus?: 'headerProfile' | 'headerChat' | 'headerNotifications';
+  cue?: React.ReactNode;
 };
 
 export function HomeHeader({
@@ -46,24 +38,19 @@ export function HomeHeader({
   territoryMode = false,
   conditions,
   weatherPlace,
-  profileTour,
-  lumiaTour,
-  notificationsTour,
+  demoFocus,
+  cue,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const showWeather = territoryMode && conditions && conditions.weather !== 'unknown';
   const compactWeather = width < 375 || fontScale > 1.15;
   const tight = showWeather && (width < 400 || compactWeather);
-  const activeTargetId = useLumiaTourStore((s) => s.activeTargetId);
-  const setHeaderBandHeight = useLumiaTourStore((s) => s.setHeaderBandHeight);
-  const headerTour = Platform.OS === 'android' && isLumiaTourHeaderTarget(activeTargetId);
-  const highlighted = (id: LumiaTourTargetId) => headerTour && activeTargetId === id;
+  const headerTour = Boolean(demoFocus);
+  const highlighted = (id: Props['demoFocus']) => demoFocus === id;
 
   const profileButton = (
     <View
-      ref={profileTour?.ref}
       collapsable={false}
-      onLayout={profileTour?.onLayout}
       style={[
         highlighted('headerProfile') && styles.tourTarget,
         headerTour && !highlighted('headerProfile') && styles.tourDimmed,
@@ -82,13 +69,13 @@ export function HomeHeader({
           )}
         </View>
       </Pressable>
+      {highlighted('headerProfile') && cue}
     </View>
   );
 
   return (
     <View
       style={[styles.header, territoryMode && styles.compact, tight && styles.tightHeader]}
-      onLayout={(event) => setHeaderBandHeight(Math.round(event.nativeEvent.layout.height))}
     >
       {!territoryMode ? <HomeBrandSignature /> : null}
       <View style={[styles.headerTop, tight && styles.tightRow]}>
@@ -102,9 +89,7 @@ export function HomeHeader({
           ) : null}
           {showLumia ? (
             <View
-              ref={lumiaTour?.ref}
               collapsable={false}
-              onLayout={lumiaTour?.onLayout}
               style={[
                 highlighted('headerChat') && styles.tourTarget,
                 headerTour && !highlighted('headerChat') && styles.tourDimmed,
@@ -118,12 +103,11 @@ export function HomeHeader({
               >
                 <Image source={LUMIA_AVATAR_LOCAL} style={styles.lumia} accessibilityIgnoresInvertColors />
               </Pressable>
+              {highlighted('headerChat') && cue}
             </View>
           ) : null}
           <View
-            ref={notificationsTour?.ref}
             collapsable={false}
-            onLayout={notificationsTour?.onLayout}
             style={[
               highlighted('headerNotifications') && styles.tourTarget,
               headerTour && !highlighted('headerNotifications') && styles.tourDimmed,
@@ -142,6 +126,7 @@ export function HomeHeader({
               <BrandIcon name="bell" size={22} />
               {unreadNotifications > 0 ? <View style={styles.badge} /> : null}
             </Pressable>
+            {highlighted('headerNotifications') && cue}
           </View>
         </View>
         {territoryMode ? profileButton : null}

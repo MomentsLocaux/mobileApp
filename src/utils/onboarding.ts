@@ -1,14 +1,15 @@
 import { preferencePatchFromPushPolicy, type PushPersonalizationAnswers } from './push-personalization';
 
-export type StepId = 'identity' | 'create_why' | 'location' | 'themes' | 'create_themes'
+export type StepId = 'identity' | 'create_why' | 'location' | 'themes' | 'home' | 'create_themes'
   | 'messaging' | 'push_policy' | 'permissions' | 'creator' | 'connector'
   | 'review' | 'tiers' | 'eclairer' | 'mode_hint';
 
-export function onboardingSteps(pro: boolean, creator: boolean, offers: boolean): StepId[] {
+export function onboardingSteps(pro: boolean, creator: boolean, offers: boolean, dashboard = false): StepId[] {
   const steps: StepId[] = ['identity'];
   if (creator && !pro) steps.push('create_why');
   steps.push('location');
   if (!pro) steps.push('themes');
+  if (!pro && dashboard) steps.push('home');
   if (!pro && creator) steps.push('create_themes');
   steps.push('messaging', 'push_policy', 'permissions');
   if (pro || creator) steps.push('creator');

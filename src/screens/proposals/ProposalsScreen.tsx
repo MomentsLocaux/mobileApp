@@ -1,5 +1,5 @@
 import { offerAgenda, rememberAgendaIntent } from '@/services/agenda-intent';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -46,6 +46,8 @@ import {
 } from '@/utils/event-heart';
 import { haptics } from '@/utils/haptics';
 import { fetchProposalPool, waitForProposalCoverPrefetch } from './proposal-pool';
+import { HideMomentProvider } from '@/components/search/HideMoment';
+import { useHiddenEvents } from '@/store/hiddenEventsStore';
 import { ProposalSwipeDeck } from './ProposalSwipeDeck';
 import { ProposalWizard } from './ProposalWizard';
 import { ProposalHistory } from './ProposalHistory';
@@ -65,6 +67,7 @@ export default function ProposalsScreen() {
   } = useLocation();
   const categories = useTaxonomyStore((state) => state.categories);
   const loadTaxonomy = useTaxonomyStore((state) => state.load);
+  const hidden = useHiddenEvents();
   const likedEventIds = useLikesStore((state) => state.likedEventIds);
   const favoriteEvents = useFavoritesStore((state) => state.favorites);
 
@@ -148,6 +151,7 @@ export default function ProposalsScreen() {
     beginLoading(options);
 
     const exclusions = new Set(likedEventIds);
+    hidden.ids.forEach((id) => exclusions.add(id));
     favoriteEvents.forEach((event) => exclusions.add(event.id));
     current.sessions.forEach((proposalSession) => {
       proposalSession.decisions.forEach((item) => exclusions.add(item.event.id));
@@ -182,7 +186,7 @@ export default function ProposalsScreen() {
         setPool([]);
       }
     }
-  }, [beginLoading, categoryValues, favoriteEvents, likedEventIds, setPool, setWizardStep]);
+  }, [beginLoading, categoryValues, favoriteEvents, hidden.ids, likedEventIds, setPool, setWizardStep]);
 
   const openEventDetails = useCallback(
     (eventId: string) => {
@@ -217,10 +221,10 @@ export default function ProposalsScreen() {
     void requestPermission();
   }, [currentLocation, requestPermission, setAnchor]);
 
-  const handleDecision = useCallback(async (decision: ProposalDecision) => {
+  const handleDecision = useCallback(async (eventId: string, decision: ProposalDecision) => {
     const state = useProposalsStore.getState();
     const event = state.pool[state.currentIndex];
-    if (!event || processingDecision) return;
+    if (!event || event.id !== eventId || state.phase !== 'deck' || processingDecision) return;
 
     if (decision === 'pass') {
       applyDecision(event, 'pass');
@@ -257,6 +261,13 @@ export default function ProposalsScreen() {
       setProcessingDecision(false);
     }
   }, [applyDecision, processingDecision, profile?.id, session?.user?.id, user?.id]);
+
+  // The deck can be resumed from storage or return from a detail page after a hide.
+  useLayoutEffect(() => {
+    if (!hasHydrated || phase !== 'deck' || processingDecision || !hidden.user) return;
+    const state = useProposalsStore.getState();
+    if (state.ownerUserId === hidden.user) state.removeHiddenFromDeck(hidden.ids);
+  }, [hasHydrated, phase, pool, hidden.ids, hidden.user, processingDecision]);
 
   const currentEvent = pool[currentIndex];
   const nextEvent = pool[currentIndex + 1];
@@ -363,7 +374,7 @@ export default function ProposalsScreen() {
     );
   }, [deleteProposalHistory]);
 
-  if (!hasHydrated) {
+  if (!hasHydrated || (phase === 'deck' && hidden.user && !hidden.loaded)) {
     return (
       <GestureHandlerRootView style={styles.root}>
         <AppBackground />
@@ -408,19 +419,25 @@ export default function ProposalsScreen() {
       {phase === 'loading' ? <ProposalLoadingState /> : null}
 
       {phase === 'deck' && currentEvent && preferences.anchor ? (
-        <ProposalSwipeDeck
-          key={`${currentEvent.id}:${cardRevision}`}
-          event={currentEvent}
-          nextEvent={nextEvent}
-          currentIndex={currentIndex}
-          total={pool.length}
-          anchor={preferences.anchor}
-          categories={categories}
-          disabled={processingDecision}
-          onDecision={(decision) => void handleDecision(decision)}
-          onPause={pauseSession}
-          onOpenDetails={openEventDetails}
-        />
+        <HideMomentProvider
+          user={hidden.user}
+          guest={() => setGuestGate('Masquer un moment')}
+          onSavingChange={setProcessingDecision}
+        >
+          <ProposalSwipeDeck
+            key={`${currentEvent.id}:${cardRevision}`}
+            event={currentEvent}
+            nextEvent={nextEvent}
+            currentIndex={currentIndex}
+            total={pool.length}
+            anchor={preferences.anchor}
+            categories={categories}
+            disabled={processingDecision}
+            onDecision={(decision) => void handleDecision(currentEvent.id, decision)}
+            onPause={pauseSession}
+            onOpenDetails={openEventDetails}
+          />
+        </HideMomentProvider>
       ) : null}
 
       {phase === 'empty' ? (
