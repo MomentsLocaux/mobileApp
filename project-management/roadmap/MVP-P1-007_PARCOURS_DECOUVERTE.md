@@ -90,3 +90,15 @@ Références — `src/services/agenda-memories.ts`, `AgendaMoments`, `EventAlbu
 5. Pour chaque changement applicatif, exécuter `npm run typecheck`, `npm run lint`, `npm run test:filters` et les tests ciblés. Vérifier la charte et les règles de surfaces. Pour toute configuration de livraison, ajouter `npx expo config`. Joindre les preuves iOS et Android à la revue. Tenir à jour les scénarios de recette.
 
 Le premier incrément livrable est UX-01. Les arbitrages de présentation après essais concernent les libellés de navigation, la place des albums et la barre d’actions. Ils ne bloquent pas le démarrage.
+
+## Mise en œuvre sur la branche feat/mvp-p1-007-decouverte
+
+Les variantes sont regroupées sous MVP-P1-007 pour la revue. Les travaux ONBOARDING-001 déjà présents sont isolés dans le commit 5643cf8.
+
+- **UX-01 à UX-03** — Le premier ajout confirmé présente Lumia une fois par compte sur cet appareil. Le marqueur antérieur reste valable. Tester la date dans l’agenda depuis une nouveauté et depuis une proposition, puis le retour. Comparer les droits de message entre deux profils et vérifier le retour d’une exploration à la ville habituelle.
+- **UX-04 à UX-06** — Le profil avec avatar reste en premier. La visite express adapte ses étapes aux fonctions actives. Le tour complet et l’accès direct restent disponibles. Tester la sélection rapide avec une ville seule, puis sans ville ni GPS et avec une série en cours.
+- **UX-07 à UX-11** — L’ordre par défaut préserve les configurations enregistrées. La barre nomme l’onglet actif et le menu. L’agenda conserve ses quatre sections, dont Albums. La fiche conserve le cœur et le partage accessibles pendant la lecture. Les actions pratiques précèdent la description. Comparer sur petit écran avec un titre long et une taille de texte agrandie.
+- **UX-12** — Le widget du prochain moment permet une invitation pour le dernier favori éligible terminé depuis moins de 48 heures, hors exploration. Les réponses restent locales par compte, dans la limite des 100 dernières invitations traitées. Vérifier les deux réponses, la réouverture et la suppression du compte. Aucun envoi de notification ni publication automatique.
+- **UX-13 à UX-15** — Vérifier l’explication de popularité avec et sans cœurs. Contrôler les gestes alternatifs au lecteur d’écran, les permissions refusées et le changement de compte. Filmer Recherche → Accueil et Recherche → Agenda à froid et à chaud sur iOS et Android, en modes Liste et Carte. Comparer le premier affichage utilisable et le temps jusqu’à la sortie retrouvée avec la version de référence.
+
+Les tests de logique incluent `src/utils/agenda.test.ts` et les tests du tour. La visite express, le tour complet et l’accès direct ont été parcourus dans un aperçu web isolé. La recette native et la mesure auprès des utilisateurs restent à réaliser avant de conclure sur la fluidité et la cible de 60 secondes.

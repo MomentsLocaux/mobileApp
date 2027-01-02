@@ -1,3 +1,4 @@
+import { formatProposalCustomDateLabel } from './proposal-filtering';
 import { rememberAgendaIntent } from '@/services/agenda-intent';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -66,10 +67,13 @@ export default function ProposalsScreen() {
   const router = useRouter();
   const { profile, user, session } = useAuth();
   const {
-    currentLocation,
+    currentLocation: fix,
+    permissionGranted,
     isLoading: locationLoading,
     requestPermission,
   } = useLocation();
+  const currentLocation = permissionGranted ? fix : null;
+  const taxonomyPending = useTaxonomyStore(state => !state.loaded && !state.loadError);
   const categories = useTaxonomyStore((state) => state.categories);
   const loadTaxonomy = useTaxonomyStore((state) => state.load);
   const hidden = useHiddenEvents();
@@ -115,8 +119,8 @@ export default function ProposalsScreen() {
   const [historyDeleteBusy, setHistoryDeleteBusy] = useState(false);
   const [cardRevision, setCardRevision] = useState(0);
   const [customizing, setCustomizing] = useState(false);
-  const owner = profile?.id || user?.id || session?.user?.id || '';
-  const city = profile?.city?.trim() || '';
+  const owner = session?.user?.id || user?.id || '';
+  const city = profile?.id === owner ? profile.city?.trim() || '' : '';
   const quick = phase === 'wizard' && wizardStep === 0 && !customizing;
   const residence = useHomeResidence(quick && !preferences.anchor && !currentLocation, owner, city);
   const [themes, setThemes] = useState<{ owner: string; slugs: string[] }>();
@@ -394,13 +398,13 @@ export default function ProposalsScreen() {
   }, [deleteProposalHistory]);
 
   const anchor = preferences.anchor ?? (residence.center && city ? { ...residence.center, label: city } : null);
-  const waitingThemes = themes?.owner !== owner;
+  const waitingThemes = Boolean(owner && !preferences.categoryIds.length && themes?.owner !== owner) || taxonomyPending;
   const picked = categories.filter(category => preferences.categoryIds.length
     ? preferences.categoryIds.includes(category.id)
     : themes?.owner === owner && themes.slugs.includes(category.slug));
   const prepare = (edit: boolean) => {
     const snapshot = useProposalsStore.getState();
-    if (snapshot.phase !== 'wizard' || snapshot.ownerUserId !== owner) return;
+    if (snapshot.phase !== 'wizard' || snapshot.ownerUserId !== (owner || null)) return;
     if (anchor) setAnchor(anchor);
     if (!preferences.categoryIds.length) setCategories(picked.map(item => item.id));
     if (edit || !anchor || (preferences.dateWindow === 'custom' && !preferences.customStartDate)) {
@@ -442,13 +446,13 @@ export default function ProposalsScreen() {
             <Text style={styles.stateTitle}>{anchor ? anchor.label + ' · ' + preferences.radiusKm + ' km'
               : residence.pending ? 'Recherche de ta ville…' : 'Choisis un point de départ'}</Text>
             <Text style={styles.stateSubtitle}>{preferences.dateWindow === 'custom'
-              ? [preferences.customStartDate, preferences.customEndDate].filter(Boolean).join(' → ') || 'Dates à préciser'
+              ? formatProposalCustomDateLabel(preferences.customStartDate, preferences.customEndDate)
               : DATE_OPTIONS.find(item => item.value === preferences.dateWindow)?.label}</Text>
             <Text style={styles.stateSubtitle}>{waitingThemes ? "Chargement de tes envies…" : !picked.length || picked.length === categories.length
               ? 'Toutes les catégories' : picked.map(getProposalCategoryLabel).join(' · ')}</Text>
           </View>
           <Button title={anchor ? 'C’est parti !' : 'Choisir un lieu'} fullWidth
-            disabled={Boolean(owner && (!hidden.loaded || waitingThemes || residence.pending))}
+            disabled={Boolean((owner && !hidden.loaded) || waitingThemes || residence.pending)}
             onPress={() => prepare(false)} />
           <Button title="Modifier mes critères" variant="ghost" fullWidth onPress={() => prepare(true)} />
           {!!sessions.length && <Button title="Mes sélections" variant="ghost" onPress={showEntry} />}

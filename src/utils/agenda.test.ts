@@ -1,3 +1,4 @@
+import { createAgendaHints, type AgendaHint } from './first-heart';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { EventWithCreator } from '../types/database';
@@ -202,4 +203,54 @@ test('the reminder only uses the most recently finished visible outing within 48
   assert.equal(recentAgendaMoment(skipped, now, new Set()), null);
   assert.equal(recentAgendaMoment([...skipped, earlier, recent], now, new Set())?.id, 'b');
   assert.equal(recentAgendaMoment([recent, earlier], now, new Set(['b']))?.id, 'a');
+});
+
+test('First heart deduplicates concurrent actions, saves only on display and respects prior accounts', async () => {
+  let account = 'a';
+  const saved = new Set(['agenda-hint-v1-old']);
+  const hints = createAgendaHints({
+    current: () => account,
+    read: async key => saved.has(key) ? '1' : null,
+    save: async key => { saved.add(key); },
+  });
+  const messages: AgendaHint[] = [];
+  const tap = () => hints.offerAgenda(account, 'event', '2027-01-03T12:00:00');
+  await tap();
+  hints.registerAgendaHint(message => { if (message) messages.push(message); });
+  await Promise.all([tap(), tap()]);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].day, '2027-01-03');
+  assert.equal(saved.size, 1);
+  hints.acknowledgeHint(messages[0]);
+  assert.ok(saved.has('agenda-hint-v1-a'));
+  await tap();
+  account = 'old';
+  await tap();
+  assert.equal(messages.length, 1);
+  account = 'b';
+  await tap();
+  assert.equal(messages[1].user, 'b');
+});
+
+test('First heart ignores logout, removal and a presentation dismissed before display', async () => {
+  let account = 'a';
+  const hints = createAgendaHints({
+    current: () => account, read: async () => null, save: async () => assert.fail(),
+  });
+  const tap = () => hints.offerAgenda('a', 'event', '2027-01-03T12:00:00');
+  const log: string[] = [];
+  hints.registerAgendaHint(() => log.push('root'));
+  const pending = tap();
+  account = 'b';
+  await pending;
+  account = 'a';
+  const removed = tap();
+  hints.cancelAgendaHint('a', 'event');
+  await removed;
+  assert.equal(log.length, 0);
+  const close = hints.registerAgendaHint(() => log.push('story'));
+  await tap();
+  close();
+  await tap();
+  assert.deepEqual(log, ['story', 'root']);
 });

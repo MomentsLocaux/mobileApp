@@ -208,12 +208,12 @@ export default function TabsLayout() {
           tabBarInactiveTintColor: colors.brand.textSecondary,
           tabBarShowLabel: true,
           tabBarLabelPosition: 'below-icon',
-          tabBarLabel: ({ focused }) => focused || route.name === 'profile'
-            ? <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
-                style={{ color: colors.brand.forest, fontSize: 11, fontWeight: '600' }}>
+          tabBarLabel: ({ focused }) => (
+              <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
+                style={{ opacity: focused || route.name === 'profile' ? 1 : 0, color: colors.brand.forest, fontSize: 11, fontWeight: '600' }}>
                 {({ index: 'Accueil', proposals: 'Envies', map: 'Explorer', favorites: 'Agenda', profile: 'Menu' } as Record<string, string>)[route.name]}
               </Text>
-            : null,
+          ),
           // Reserve the bar inside each scene, independently of the active tab.
           // Map and settings already handle their own bottom clearance.
           sceneStyle: {
@@ -240,6 +240,7 @@ export default function TabsLayout() {
               ? { href: null }
               : {
                   title: 'Propositions',
+                  tabBarAccessibilityLabel: 'Envies, propositions de sorties',
                   tabBarIcon: ({ focused, size }) =>
                     renderTabIconSlot(
                       focused,
@@ -256,6 +257,7 @@ export default function TabsLayout() {
           name="map"
           options={{
             title: 'Recherche',
+            tabBarAccessibilityLabel: 'Explorer, recherche en liste ou sur la carte',
             tabBarIcon: ({ focused, size }) =>
               renderTabIconSlot(
                 focused,

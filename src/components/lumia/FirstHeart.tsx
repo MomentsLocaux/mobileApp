@@ -6,7 +6,7 @@ import { LUMIA_TOUR_LOCAL } from '@/constants/lumia';
 import { colors, typography } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useAuthStore } from '@/state/auth';
-import { acknowledgeHint, registerAgendaHint, type AgendaHint } from '@/services/agenda-intent';
+import { acknowledgeHint, cancelAgendaHint, registerAgendaHint, type AgendaHint } from '@/services/agenda-intent';
 
 export function FirstHeart({ closeStory }: { closeStory?: () => void }) {
   const [hint, setHint] = useState<AgendaHint | null>(null);
@@ -14,10 +14,13 @@ export function FirstHeart({ closeStory }: { closeStory?: () => void }) {
   const reduced = useReduceMotion(true);
   useEffect(() => registerAgendaHint(setHint), []);
   useEffect(() => {
-    if (hint && hint.user !== user) setHint(null);
+    if (hint && hint.user !== user) {
+      cancelAgendaHint(hint.user, hint.eventId);
+      setHint(null);
+    }
   }, [hint, user]);
   if (!hint || hint.user !== user) return null;
-  const close = () => setHint(null);
+  const close = () => { cancelAgendaHint(hint.user, hint.eventId); setHint(null); };
   const open = () => {
     close();
     closeStory?.();
