@@ -1,3 +1,4 @@
+import { FirstHeart } from '@/components/lumia/FirstHeart';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform,
@@ -177,6 +178,7 @@ export function StoryPager<T>({
           </KeyboardAvoidingView>
           {overlay}
         </Reanimated.View>
+        <FirstHeart closeStory={onClose} />
       </GestureHandlerRootView>
     </Modal>
   );

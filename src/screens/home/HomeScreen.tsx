@@ -419,6 +419,7 @@ function HomeContent({ layout, userKey, save }: {
   const intro = (
     <View style={styles.intro}>
       <TerritoryIntro
+        context={book ? 'En exploration' : feed.territorySource === 'gps' ? 'Autour de moi' : 'Mon territoire'}
         label={territoryLabel}
         radiusKm={feed.browseRadiusKm}
         onRadius={setRadius}

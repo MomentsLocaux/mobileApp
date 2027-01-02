@@ -158,7 +158,7 @@ export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: B
     }, {
       id: 'like',
       title: 'Garde une idée de sortie',
-      body: 'Touche le cœur sur une affiche pour retrouver cette sortie dans ton agenda.',
+      body: 'Le cœur garde la sortie dans ton agenda. Les autres membres peuvent voir ton intérêt, sans engagement de ta part.',
     }, {
       id: 'agendaMoments',
       title: 'Mes moments',

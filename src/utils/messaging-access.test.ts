@@ -50,5 +50,5 @@ test('private profiles require a mutual follow', () => {
 test('unknown visibility defaults to public', () => {
   assert.equal(normalizeProfileVisibility(undefined), 'public');
   assert.equal(normalizeProfileVisibility('private'), 'private');
-  assert.match(messagingBlockedCopy({ firstName: 'Léa', viewerFollowsTarget: false }), /privé/);
+  assert.match(messagingBlockedCopy({ firstName: 'Léa', viewerFollowsTarget: false }), /contacts mutuels/);
 });

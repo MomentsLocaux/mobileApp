@@ -36,7 +36,7 @@ export function TerritoryNotebook({ book, onEdit, onClose }: Props) {
         <Pencil size={16} color={colors.brand.text} />
       </Pressable>
       <Pressable style={styles.back} accessibilityRole="button" onPress={onClose}>
-        <Text style={styles.link}>Revenir à mon territoire</Text>
+        <Text style={styles.link}>Revenir chez moi</Text>
       </Pressable>
     </View>
   );

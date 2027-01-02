@@ -9,6 +9,7 @@ import { resumeAgendaIntent } from '@/services/agenda-intent';
 import Toast from 'react-native-toast-message';
 import { AppBackground } from '../src/components/ui/AppBackground';
 import { BrandStartupScreen } from '../src/components/ui/BrandStartupScreen';
+import { FirstHeart } from '@/components/lumia/FirstHeart';
 import { toastConfig } from '../src/components/ui/AppToast';
 import { brandFontAssets } from '../src/constants/fonts';
 import { useFrameworkReady } from '../hooks/useFrameworkReady';
@@ -247,6 +248,7 @@ function AppStack({ visible }: { visible: boolean }) {
       </Stack>
       {visible && <LegalAcceptanceGate />}
       <EventShareHost />
+      <FirstHeart />
       <StatusBar style="dark" />
       <Toast config={toastConfig} />
     </BottomSheetModalProvider>

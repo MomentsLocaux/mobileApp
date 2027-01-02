@@ -426,7 +426,7 @@ function AccountAgenda({ presentation = 'tab' }: Props) {
       };
       try {
         const after = await (action === 'restore'
-          ? ensureEventHearted(ownerId, event, before)
+          ? ensureEventHearted(ownerId, event, before, false)
           : action === 'remove'
             ? removeEventHeart(ownerId, event)
             : toggleEventHeart(ownerId, event, before));

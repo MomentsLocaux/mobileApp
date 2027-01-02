@@ -7,6 +7,7 @@ import { colors, spacing, typography } from '@/constants/theme';
 import { TERRITORY_RADII_KM, type TerritoryRadiusKm } from '@/utils/territory-activity';
 
 type Props = {
+  context?: string;
   label: string | null;
   radiusKm: number;
   onRadius: (radius: TerritoryRadiusKm) => void;
@@ -42,6 +43,7 @@ export function HomeShortcuts({ onSearch, onSettings }: Pick<Props, 'onSearch' |
 
 export function TerritoryIntro({
   label,
+  context,
   radiusKm,
   onRadius,
   onChoosePlace,
@@ -60,14 +62,17 @@ export function TerritoryIntro({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           accessibilityLabel={
-            label ? `${label}, ${radiusKm} kilomètres. Modifier le territoire.` : 'Choisir un lieu'
+            label ? `${context || "Lieu"}, ${label}, ${radiusKm} kilomètres. Modifier le territoire.` : 'Choisir un lieu'
           }
           onPress={() => (label ? setExpanded(!expanded) : onChoosePlace())}
         >
           <LocationIcon color={colors.brand.secondary} size={18} />
+          <View style={{ flexShrink: 1 }}>
+            {!!context && label && <Text style={{ ...typography.caption, color: colors.brand.forest }}>{context}</Text>}
           <Text numberOfLines={1} style={styles.placeLabel}>
             {label ? `${label} · ${radiusKm} km` : 'Choisir un lieu'}
           </Text>
+          </View>
           {label ? <Chevron size={18} color={colors.brand.textSecondary} /> : null}
         </Pressable>
         <View style={styles.space} />

@@ -50,7 +50,7 @@ export default function SettingsScreen() {
 
   const handleReplayOnboarding = () => {
     Alert.alert(
-      'Revoir la config du profil',
+      'Revoir mes préférences',
       'Vous allez revoir les étapes de configuration du profil. Vous pourrez quitter à tout moment.',
       [
         { text: 'Annuler', style: 'cancel' },
@@ -154,7 +154,7 @@ export default function SettingsScreen() {
           onPress={handleReplayLumiaTour}
         />
         <SettingsRow
-          label="Revoir la config du profil"
+          label="Revoir mes préférences"
           icon={RotateCcw}
           onPress={handleReplayOnboarding}
         />
@@ -218,7 +218,7 @@ export default function SettingsScreen() {
           />
         ) : null}
         <SettingsRow
-          label="Visibilité du profil"
+          label="Qui peut t’écrire ?"
           icon={Lock}
           onPress={() => router.push('/settings/privacy/profile' as any)}
         />

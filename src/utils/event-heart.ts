@@ -1,3 +1,4 @@
+import { cancelAgendaHint, offerAgenda } from '@/services/agenda-intent';
 import { markDiscoveryView } from '@/store/discoveryViews';
 import { SocialService } from '@/services/social.service';
 import { useAuthStore } from '@/state/auth';
@@ -21,7 +22,7 @@ function syncHeartStores(event: EventWithCreator, state: HeartState) {
   useFavoritesStore.getState().setFavorite(event, state.isFavorite);
 }
 
-function mutateHeart(userId: string, event: EventWithCreator, action: () => Promise<HeartState>): Promise<HeartState> {
+function mutateHeart(userId: string, event: EventWithCreator, action: () => Promise<HeartState>, announce = false): Promise<HeartState> {
   const key = `${userId}:${event.id}`;
   const existing = pending.get(key);
   if (existing) return existing;
@@ -31,6 +32,9 @@ function mutateHeart(userId: string, event: EventWithCreator, action: () => Prom
       const state = await action();
       if (!isCurrentUser(userId)) throw new Error('La session a changé.');
       syncHeartStores(event, state);
+      if (announce && state.isFavorite && state.isLiked) {
+        void offerAgenda(userId, event.id, event.starts_at).catch(() => undefined);
+      } else if (!state.isFavorite) cancelAgendaHint(userId, event.id);
       if (state.isFavorite || state.isLiked) markDiscoveryView(event.id, 'heart');
       return state;
     } catch (error) {
@@ -71,14 +75,14 @@ export function toggleEventHeart(userId: string, event: EventWithCreator, state:
     : ensureEventHearted(userId, event, state);
 }
 
-export function ensureEventHearted(userId: string, event: EventWithCreator, state: HeartState): Promise<HeartState> {
+export function ensureEventHearted(userId: string, event: EventWithCreator, state: HeartState, announce = true): Promise<HeartState> {
   return mutateHeart(userId, event, async () => {
     await settleWrites([
       state.isLiked ? Promise.resolve() : ensureToggleOn(() => SocialService.like(userId, event.id)),
       state.isFavorite ? Promise.resolve() : ensureToggleOn(() => SocialService.toggleFavorite(userId, event.id)),
     ]);
     return { isLiked: true, isFavorite: true };
-  });
+  }, announce && !isEventHearted(state.isLiked, state.isFavorite));
 }
 
 export function removeEventHeart(userId: string, event: EventWithCreator): Promise<HeartState> {

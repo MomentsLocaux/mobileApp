@@ -73,7 +73,7 @@ export function Menu({ clock, still, name, avatarUrl, dashboard, personal }: Mot
         <SettingsSectionCard title="Compte" icon={User} description="Gérer les informations visibles sur votre profil.">
           <SettingsRow label="Modifier le profil" icon={User} onPress={noop} />
           <SettingsRow label="Rejouer le tour Lumia" icon={Sparkles} onPress={noop} />
-          <SettingsRow label="Revoir la config du profil" icon={RotateCcw} onPress={noop} />
+          <SettingsRow label="Revoir mes préférences" icon={RotateCcw} onPress={noop} />
         </SettingsSectionCard>
         <SettingsSectionCard title="Notifications & préférences" icon={Bell}>
           <SettingsRow label="Gérer les notifications et les thèmes" icon={Bell} onPress={noop} />

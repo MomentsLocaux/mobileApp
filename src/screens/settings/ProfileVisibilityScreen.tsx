@@ -14,13 +14,13 @@ import { normalizeProfileVisibility, type ProfileMessagingVisibility } from '@/u
 const OPTIONS: { value: ProfileMessagingVisibility; label: string; description: string; icon: typeof Globe }[] = [
   {
     value: 'public',
-    label: 'Public',
+    label: 'Tous les membres',
     description: 'Les membres connectés peuvent t’écrire sans être amis.',
     icon: Globe,
   },
   {
     value: 'private',
-    label: 'Privé',
+    label: 'Mes contacts mutuels',
     description: 'Il faut devenir ami (suivi mutuel) avant d’envoyer un message.',
     icon: Lock,
   },
@@ -63,7 +63,7 @@ export default function ProfileVisibilityScreen() {
         'Enregistrement impossible',
         error instanceof Error
           ? error.message
-          : 'La visibilité du profil sera active après mise à jour serveur.',
+          : 'Impossible de modifier les préférences de messagerie.',
       );
     } finally {
       setSaving(false);
@@ -71,11 +71,11 @@ export default function ProfileVisibilityScreen() {
   };
 
   return (
-    <SettingsLayout title="Visibilité du profil">
+    <SettingsLayout title="Qui peut t’écrire ?">
       <SettingsSectionCard
-        title="Qui peut t’écrire"
+        title="Accès à ta messagerie"
         icon={Lock}
-        description="Un ami est une personne que tu suis et qui te suit en retour. Ton profil reste trouvable dans Membres."
+        description="Dans les deux cas, les membres peuvent voir ton nom, ta ville et te suivre."
       >
         <View style={styles.stack}>
           {OPTIONS.map((option, index) => (

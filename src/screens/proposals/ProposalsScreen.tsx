@@ -1,4 +1,4 @@
-import { offerAgenda, rememberAgendaIntent } from '@/services/agenda-intent';
+import { rememberAgendaIntent } from '@/services/agenda-intent';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -245,7 +245,6 @@ export default function ProposalsScreen() {
         isFavorite: useFavoritesStore.getState().isFavorite(event.id) || Boolean(event.is_favorited),
       };
       await ensureEventHearted(userId, event, before);
-      if (!before.isFavorite) void offerAgenda(userId, event.starts_at).catch(() => undefined);
 
       applyDecision(event, 'like', {
         heartCreatedBySession: !before.isLiked && !before.isFavorite,

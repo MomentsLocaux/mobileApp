@@ -16,7 +16,7 @@ import { getEventImageUrls, getEventLocationLabel } from '@/utils/event-card-dis
 import { isEventLive, isEventPast } from '@/utils/event-status';
 import { CONTRIBUTION_FAB_STACK_SPACE } from '@/utils/contribution-fab';
 
-const labels = { planned: 'Prévus', past: 'Passés', lived: 'Vécus', albums: 'Albums' };
+const labels = { planned: 'À venir', past: 'Passés', lived: 'Vécus', albums: 'Albums' };
 type Section = keyof typeof labels;
 const empty = {
   planned: 'Ajoute une sortie à tes favoris pour retrouver ici ton prochain moment.',
@@ -185,7 +185,7 @@ export function AgendaMoments(props: Props) {
         renderItem={({ item }) => {
           const past = isEventPast(item, now);
           const marked = livedIds.has(item.id);
-          const status = past ? (marked ? 'Vécu' : 'Passé') : isEventLive(item, now) ? 'En cours' : 'Prévu';
+          const status = past ? (marked ? 'Vécu' : 'Passé') : isEventLive(item, now) ? 'En cours' : 'À venir';
           return (
             <View style={styles.card}>
               <DiscoveryEventCard

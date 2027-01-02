@@ -83,7 +83,7 @@ export default function ConversationsInboxScreen() {
         ) : rows.length === 0 ? (
           <EmptyState
             title="Pas encore de conversation"
-            subtitle="Écris à un profil public, ou à un ami (suivi mutuel) si le profil est privé."
+            subtitle="Écris à un contact mutuel ou à un membre qui accepte les messages de tous."
             ctaLabel="Trouver des membres"
             onCtaPress={() => router.push('/(tabs)/community' as any)}
           />

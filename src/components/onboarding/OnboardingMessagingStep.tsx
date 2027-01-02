@@ -50,7 +50,7 @@ export function OnboardingMessagingStep({ visibility, onChange }: Props) {
       </View>
 
       <Text style={styles.note}>
-        Tu pourras changer ça dans Paramètres, Visibilité du profil.
+        Tu pourras changer ça dans Paramètres → Qui peut t’écrire ?
       </Text>
     </View>
   );

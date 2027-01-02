@@ -179,7 +179,7 @@ function Home({ id, dashboard, chat, avatarUrl, name, clock, still, events }: Sc
       <Animated.View style={[styles.content, move && { transform: [{ translateY: track(clock, [1050, 1870], [0, -145]) }] }]}>
         {dashboard && <Text style={styles.greeting}>{buildTerritoryGreeting(name, new Date())}</Text>}
         {dashboard && <View>
-          <TerritoryIntro label={anchor.label} radiusKm={25} onRadius={noop} onChoosePlace={noop} onSearch={noop} onSettings={noop} />
+          <TerritoryIntro context="Mon territoire" label={anchor.label} radiusKm={25} onRadius={noop} onChoosePlace={noop} onSearch={noop} onSettings={noop} />
           {id === 'widgets' && !still && <View style={styles.gear}><TourTap clock={clock} /></View>}
         </View>}
         <Text style={styles.heading}>Quoi de neuf ?</Text>

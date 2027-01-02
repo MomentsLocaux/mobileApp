@@ -19,6 +19,8 @@ import type { CommunityMember } from '../../types/community';
 import type { EventWithCreator } from '@/types/database';
 import { MapDiscoveryEventCard } from '@/components/search/MapDiscoveryEventCard';
 import { sharePublishedEvent } from '@/utils/event-share';
+import { toggleEventHeart } from '@/utils/event-heart';
+import { useAuthStore } from '@/state/auth';
 import { SocialService } from '@/services/social.service';
 import { useAuth } from '@/hooks';
 import { GAMIFICATION_ENABLED } from '@/config/gamification.flags';
@@ -185,8 +187,23 @@ export default function CommunityProfileScreen() {
     };
   }, [canSeeFriendLikes, currentUserId, id]);
 
-  const toggleProfileHeart = useCallback((item: EventWithCreator) => {
-    const liked = heartedIds.has(item.id);
+  const pendingHearts = React.useRef(new Set<string>());
+  const toggleProfileHeart = useCallback(async (item: EventWithCreator) => {
+    if (!currentUserId || pendingHearts.current.has(item.id)) return;
+    pendingHearts.current.add(item.id);
+    let liked: boolean;
+    try {
+      const before = await SocialService.getHeartState(currentUserId, item.id);
+      liked = before.isLiked || before.isFavorite;
+      await toggleEventHeart(currentUserId, item, before);
+      if (useAuthStore.getState().session?.user.id !== currentUserId) return;
+    } catch {
+      if (useAuthStore.getState().session?.user.id === currentUserId)
+        Toast.show({ type: 'error', text1: 'Impossible de modifier ce favori' });
+      return;
+    } finally {
+      pendingHearts.current.delete(item.id);
+    }
     setHeartedIds((current) => {
       const next = new Set(current);
       if (liked) next.delete(item.id);
@@ -214,9 +231,7 @@ export default function CommunityProfileScreen() {
     if (liked && currentUserId === id) {
       setLikedEvents((current) => (current ? current.filter((event) => event.id !== item.id) : current));
     }
-    if (!profile?.id) return;
-    void (liked ? SocialService.unlike(profile.id, item.id) : SocialService.like(profile.id, item.id));
-  }, [currentUserId, heartedIds, id, profile?.avatar_url, profile?.display_name, profile?.id]);
+  }, [currentUserId, id, profile?.avatar_url, profile?.display_name]);
 
   const filteredLabel = useMemo(() => {
     const parts = [];
@@ -271,8 +286,8 @@ export default function CommunityProfileScreen() {
   const isFriend = messageAccess.isFriend;
   const presenceCopy = isOwnProfile
     ? isPrivate
-      ? 'C’est votre profil privé. Les autres membres doivent être amis (suivi mutuel) pour vous écrire.'
-      : 'C’est votre profil public. Les autres membres voient votre nom, votre ville et peuvent vous écrire.'
+      ? 'Seuls tes contacts mutuels peuvent t’écrire. Ton profil reste visible.'
+      : 'Tous les membres peuvent voir ton nom, ta ville et t’écrire.'
     : isFriend
       ? `Vous et ${firstName} êtes amis. Vous pouvez vous écrire et voir vos coups de cœur.`
       : isFollowing
@@ -284,7 +299,7 @@ export default function CommunityProfileScreen() {
     if (!messageAccess.allowed) {
       Toast.show({
         type: 'info',
-        text1: 'Profil privé',
+        text1: 'Messages entre contacts mutuels',
         text2: messagingBlockedCopy({ firstName, viewerFollowsTarget: isFollowing }),
       });
       return;
@@ -364,7 +379,7 @@ export default function CommunityProfileScreen() {
           {isPrivate ? (
             <View style={styles.privateBadge}>
               <Lock size={12} color={colors.brand.ink} />
-              <Text style={styles.privateBadgeText}>Profil privé</Text>
+              <Text style={styles.privateBadgeText}>Messages entre contacts mutuels</Text>
             </View>
           ) : null}
           {isAmbassadeur ? (
@@ -410,10 +425,10 @@ export default function CommunityProfileScreen() {
               style={styles.messageButton}
               onPress={() => router.push('/settings/privacy/profile' as any)}
               accessibilityRole="button"
-              accessibilityLabel="Visibilité du profil"
+              accessibilityLabel="Qui peut t’écrire ?"
             >
               <Lock size={14} color={colors.brand.text} />
-              <Text style={styles.messageText}>{isPrivate ? 'Profil privé' : 'Profil public'}</Text>
+              <Text style={styles.messageText}>{isPrivate ? 'Messages entre contacts mutuels' : 'Messages ouverts à tous'}</Text>
             </TouchableOpacity>
           )}
           {!isOwnProfile && isPrivate && !messageAccess.allowed ? (

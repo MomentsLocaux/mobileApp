@@ -43,7 +43,7 @@ export function messagingBlockedCopy(params: {
   viewerFollowsTarget: boolean;
 }): string {
   if (params.viewerFollowsTarget) {
-    return `${params.firstName} a un profil privé. Un message sera possible quand vous vous suivrez mutuellement.`;
+    return `${params.firstName} réserve ses messages à ses contacts mutuels. Attends que cette personne te suive en retour.`;
   }
-  return `${params.firstName} a un profil privé. Suivez-vous l’un l’autre pour devenir amis, puis envoyer un message.`;
+  return `${params.firstName} réserve ses messages à ses contacts mutuels. Pour échanger, vous devez vous suivre tous les deux.`;
 }
