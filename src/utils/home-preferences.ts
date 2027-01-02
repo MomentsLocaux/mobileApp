@@ -163,7 +163,7 @@ export const allWidgets = Object.keys(widgetRegistry) as Widget[];
 export const presets = {
   territory: {
     name: 'Le curieux',
-    order: ['publications', 'intro', 'activity', 'now', 'tonight', 'nearby', 'gem', 'pulse', 'memories'],
+    order: ['publications', 'intro', 'now', 'tonight', 'next', 'gem', 'nearby', 'activity', 'pulse', 'memories'],
   },
   explorer: {
     name: 'L’explorateur',

@@ -38,6 +38,10 @@ export function useMomentPress(
   );
   const handlers = {
     ...press,
+    accessibilityActions: hide ? [{ name: 'hide', label: 'Masquer ce moment' }] : undefined,
+    onAccessibilityAction: hide ? ({ nativeEvent }: { nativeEvent: { actionName: string } }) => {
+      if (nativeEvent.actionName === 'hide') hide.confirm(event);
+    } : undefined,
     delayLongPress: hide ? HOLD_MS : undefined,
     onPressIn: (touch: GestureResponderEvent) => {
       press.onPressIn(touch);

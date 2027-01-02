@@ -178,7 +178,7 @@ export function AgendaMoments(props: Props) {
             <Pressable accessibilityRole="button"
               onPress={filtered ? props.onFilters : section === 'lived' ? () => setSection('past') : props.onExplore}
               style={({ pressed }) => [styles.pill, styles.leaf, pressed && styles.pressed]}>
-              <Text style={styles.action}>{filtered ? 'Modifier les filtres' : section === 'lived' ? 'Voir mes moments passés' : 'Explorer la carte'}</Text>
+              <Text style={styles.action}>{filtered ? 'Modifier les filtres' : section === 'lived' ? 'Voir mes moments passés' : 'Explorer les sorties'}</Text>
             </Pressable>
           </View>
         )}
@@ -220,10 +220,10 @@ export function AgendaMoments(props: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, gap: spacing.sm },
   tabs: { flexDirection: 'row', gap: 6, paddingVertical: 4 },
-  tab: { flex: 1, minHeight: 62, paddingVertical: 7, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 18, backgroundColor: colors.brand.surface, borderWidth: 1, borderColor: colors.brand.line },
+  tab: { flex: 1, minHeight: 50, paddingVertical: 4, justifyContent: 'center', alignItems: 'center',
+    borderRadius: 15, borderWidth: 1, borderColor: 'transparent' },
   selected: { backgroundColor: colors.brand.surfaceMuted, borderColor: colors.brand.secondary },
-  number: { ...typography.h4, color: colors.brand.ink },
+  number: { ...typography.h6, color: colors.brand.ink },
   caption: { ...typography.caption, color: colors.brand.textSecondary, textAlign: 'center' },
   dark: { color: colors.brand.ink, fontWeight: '700' },
   list: { paddingBottom: CONTRIBUTION_FAB_STACK_SPACE + spacing.xxl, paddingTop: 4 },

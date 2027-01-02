@@ -7,25 +7,29 @@ export function ScheduleTile({
   ids,
   error,
   onRetry,
+  onEmpty,
   onOpen,
 }: {
   name: string;
   ids?: string[];
   error: boolean;
   onRetry: () => void;
+  onEmpty?: () => void;
   onOpen: (ids: string[]) => void;
 }) {
-  const label = error ? 'Réessayer' : ids ? String(ids.length) : '…';
+  const empty = !error && ids?.length === 0;
+  const label = error ? 'Réessayer' : empty ? 'Aucune sortie' : ids ? String(ids.length) : '…';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name + ' · ' + label}
-      disabled={!error && !ids?.length}
+      accessibilityLabel={name + ' · ' + label + (empty && onEmpty ? ' · Modifier ma recherche' : '')}
+      disabled={!error && (!ids || (empty && !onEmpty))}
       style={({ pressed }) => [styles.metric, pressed && { opacity: 0.75 }]}
-      onPress={() => (error ? onRetry() : ids && onOpen(ids))}
+      onPress={() => (error ? onRetry() : empty ? onEmpty?.() : ids && onOpen(ids))}
     >
-      <Text style={error ? styles.caption : styles.value}>{label}</Text>
+      <Text style={error || empty ? styles.caption : styles.value}>{label}</Text>
       <Text style={styles.caption}>{name}</Text>
+      {empty && onEmpty && <Text style={styles.caption}>Explorer ›</Text>}
     </Pressable>
   );
 }

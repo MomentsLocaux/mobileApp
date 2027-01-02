@@ -1284,7 +1284,7 @@ export default function MapScreen() {
       // Keep a newer pending area if the map moved during the native lookup.
       setPendingSearchAreaBounds((current) => current === pendingSearchAreaBounds ? null : current);
     } catch {
-      setViewportFetchError('Impossible de rechercher cette zone. Réessayez.');
+      setViewportFetchError('Impossible de rechercher cette zone. Réessaie.');
     } finally {
       launchingAreaSearchRef.current = false;
       setLaunchingAreaSearch(false);
@@ -1332,7 +1332,7 @@ export default function MapScreen() {
   }, [mapMode, setMapMode]);
 
   const hasViewportRefine =
-    content.categories.length > 0 ||
+    content.categories.length > 0 || content.subcategories.length > 0 || content.duration.length > 0 ||
     !isDefaultDiscoveryTemporal(metaFilter, when);
 
   const sheetCoverPx = useMemo(() => {
@@ -1735,6 +1735,8 @@ export default function MapScreen() {
               selectedCategories={content.categories}
               hasViewportRefine={hasViewportRefine}
               onClearViewportFilters={handleClearViewportFilters}
+              onEditSearch={() => router.setParams({ criteria: 'open' })}
+              searchProblem={Boolean(viewportFetchError || viewportAreaWarning)}
               onOpenFilters={openRefinePanel}
               bottomContentInset={
                 TAB_BAR_ICONS_HEIGHT +
@@ -1750,6 +1752,8 @@ export default function MapScreen() {
             <DiscoveryList adsActive={isMapFocused && listMode} events={displaySheetEvents} center={sortCenter} revision={revision}
               loading={sheetStatus === 'loading' || !viewLoaded || !discoveryHydrated}
               error={viewportFetchError || viewportAreaWarning}
+              editSearch={() => router.setParams({ criteria: 'open' })}
+              clear={hasViewportRefine ? handleClearViewportFilters : undefined}
               retry={mapMounted ? () => void refreshBounds() : loadList}
               liked={id => likesSet.has(id) || favoritesSet.has(id)}
               onOpen={openSheetEventDetails} onToggleHeart={handleToggleHeart}

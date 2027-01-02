@@ -280,6 +280,7 @@ function HomeContent({ layout, userKey, save }: {
         ids={schedule.ids?.[id]?.filter((key) => !feed.hiddenIds.has(key))}
         error={schedule.error}
         onRetry={schedule.refresh}
+        onEmpty={() => router.navigate({ pathname: '/(tabs)/map', params: { criteria: 'open' } })}
         onOpen={(ids) => {
           AnalyticsService.track('territory_metric_clicked', { metric: id, count: ids.length });
           feed.openExactEvents(

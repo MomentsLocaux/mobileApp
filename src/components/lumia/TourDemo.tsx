@@ -201,10 +201,12 @@ function Tabs({ id, personal, avatarUrl, name, clock, still }: Scene) {
   return <View style={styles.tabs}>
     {icons.map(icon => <View key={icon} style={[styles.tab, current === icon && styles.active]}>
       <BrandIcon name={icon} size={26} active={current === icon} />
+      {current === icon && <Text style={styles.tabLabel}>{{ home: 'Accueil', proposals: 'Envies', search: 'Explorer', calendar: 'Agenda' }[icon]}</Text>}
       {id === 'like' && icon === 'calendar' && !still && <TourTap clock={clock} start={1580} />}
     </View>)}
     <View style={styles.tab}>
       <ProfileTabIcon avatarUrl={avatarUrl} name={name} size={26} unreadNotifications={2} />
+      <Text style={styles.tabLabel}>Menu</Text>
       {id === 'menu' && !still && <TourTap clock={clock} start={160} />}
     </View>
   </View>;
@@ -250,10 +252,16 @@ export function TourDemo({ id, still, height, width, ...account }: DemoAccount &
   }, [clock, still]);
   const scene = { ...account, id, clock, still, events };
   const scale = Math.min((width - 10) / 416, (height - 12) / 746);
+  // Briefly frame the gesture on compact screens, then show the whole phone again.
+  const atTop = id.startsWith('header') || id === 'widgets' || id === 'like' || !!agendaTabs[id];
+  const focus = scale < .5 && !still && (atTop || id === 'menu')
+    ? track(clock, [100, 430, 960, 1480], [0, 1, 1, 0]) : 0;
+  const zoom = Animated.add(Animated.multiply(focus, .38 * scale), scale);
+  const pan = Animated.multiply(focus, (atTop ? 1 : -1) * 140 * scale);
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[styles.stage, { height }]}>
-      <View style={[styles.phone, { transform: [{ scale }] }]} testID={'lumia-phone-' + id}>
+      <Animated.View style={[styles.phone, { transform: [{ translateY: pan }, { scale: zoom }] }]} testID={'lumia-phone-' + id}>
         <View style={styles.speaker} />
         <View style={styles.main}>
           <View style={styles.main}><Screen {...scene} /></View>
@@ -272,7 +280,7 @@ export function TourDemo({ id, still, height, width, ...account }: DemoAccount &
           </Reveal>}
         </View>
         <View style={styles.handle} />
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -289,6 +297,7 @@ const styles = StyleSheet.create({
   greeting: { ...typography.h2, fontSize: 26, lineHeight: 32, color: colors.brand.text },
   gear: { position: 'absolute', right: 40, top: 23, width: 1, height: 1 },
   tabs: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: 9, borderTopWidth: 1, borderColor: colors.brand.line },
+  tabLabel: { fontSize: 11, fontWeight: '600', color: colors.brand.forest },
   tab: { alignItems: 'center', justifyContent: 'center', width: 50, height: 44, borderRadius: 24 },
   active: { backgroundColor: colors.brand.surfaceMuted },
   stage: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

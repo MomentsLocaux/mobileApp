@@ -119,6 +119,8 @@ interface Props {
   sortCenter?: { latitude: number; longitude: number } | null;
   selectedCategories?: string[];
   hasViewportRefine?: boolean;
+  onEditSearch?: () => void;
+  searchProblem?: boolean;
   onClearViewportFilters?: () => void;
   onOpenFilters?: () => void;
   bottomContentInset?: number;
@@ -226,6 +228,8 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
       selectedCategories = [],
       hasViewportRefine: hasViewportRefineProp,
       onClearViewportFilters,
+      searchProblem,
+      onEditSearch,
       onOpenFilters,
       bottomContentInset = spacing.xl,
     },
@@ -339,7 +343,7 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
     const showViewportList =
       mode !== 'single' && hasEvents;
     const showSingleDetail = mode === 'single' && isExpanded && hasEvents;
-    const showEmpty = isExpanded && mode !== 'single' && !hasEvents && !isLoading;
+    const showEmpty = !searchProblem && isExpanded && mode !== 'single' && !hasEvents && !isLoading;
     const showLoadingList = isExpanded && mode !== 'single' && isInitialLoading;
     const hasViewportRefine =
       hasViewportRefineProp ?? selectedCategories.length > 0;
@@ -899,8 +903,11 @@ export const SearchResultsBottomSheet = forwardRef<SearchResultsBottomSheetHandl
             <Text style={styles.emptySubtitle}>
               {hasViewportRefine
                 ? 'Aucun événement pour ces filtres.'
-                : 'Zoomez ou déplacez la carte'}
+                : 'Dézoome ou déplace la carte'}
             </Text>
+            {onEditSearch && <TouchableOpacity onPress={onEditSearch} accessibilityRole="button" style={styles.emptyAction}>
+              <Text style={styles.emptyActionText}>Changer la date ou le lieu</Text>
+            </TouchableOpacity>}
             {hasViewportRefine && onClearViewportFilters ? (
               <TouchableOpacity
                 onPress={onClearViewportFilters}

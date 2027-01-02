@@ -262,7 +262,7 @@ export function HomeDashboard({
       <Text style={styles.retry}>
         {order.length
           ? 'Aucun contenu disponible pour le moment.'
-          : 'Aucun widget actif. Choisis tes widgets dans Profil → Réglages.'}
+          : 'Aucun widget actif. Touche la roue dentée pour personnaliser ton accueil.'}
       </Text>
     );
   return (

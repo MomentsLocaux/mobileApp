@@ -45,6 +45,11 @@ export function MapDiscoveryHeader({
           <View style={styles.headingLabel}><Image source={LUMIA_AVATAR_LOCAL} style={styles.lumia} accessibilityIgnoresInvertColors /><Text accessibilityRole="header" style={styles.title}>Les recos de Lumia</Text></View>
           <Pressable accessibilityRole="button" accessibilityLabel="Voir tous les événements" onPress={onShowAll} style={styles.seeAll}><Text style={styles.link}>Voir tout</Text></Pressable>
         </View>
+        <Text style={styles.explanation}>
+          {spotlight.some(item => (stats[item.id]?.likesCount ?? item.likes_count ?? 0) > 0)
+            ? 'Les sorties les plus aimées de ta recherche passent en premier.'
+            : 'Une sélection parmi les sorties de cette zone, selon tes filtres.'}
+        </Text>
         <CarouselPressLock lockedRef={carouselLock.lockedRef}>
           <ScrollView horizontal nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} accessibilityLabel="Les recos de Lumia" {...carouselLock.handlers}>
             {spotlight.map((event) => (
@@ -69,6 +74,7 @@ export function MapDiscoveryHeader({
 }
 
 const styles = StyleSheet.create({
+  explanation: { ...typography.caption, paddingHorizontal: spacing.md, color: colors.brand.textSecondary, marginBottom: 8 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, gap: 8 },
   headingLabel: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   lumia: { width: 28, height: 28, borderRadius: 14, overflow: 'hidden' },

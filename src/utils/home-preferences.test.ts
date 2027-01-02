@@ -117,11 +117,12 @@ describe('personal dashboard', () => {
     assert.deepEqual(initial.order, [
       'publications',
       'intro',
-      'activity',
       'now',
       'tonight',
-      'nearby',
+      'next',
       'gem',
+      'nearby',
+      'activity',
       'pulse',
       'memories',
     ]);

@@ -206,7 +206,14 @@ export default function TabsLayout() {
           ...tabTransition(reduceMotion),
           tabBarActiveTintColor: accent.accent,
           tabBarInactiveTintColor: colors.brand.textSecondary,
-          tabBarShowLabel: false,
+          tabBarShowLabel: true,
+          tabBarLabelPosition: 'below-icon',
+          tabBarLabel: ({ focused }) => focused || route.name === 'profile'
+            ? <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
+                style={{ color: colors.brand.forest, fontSize: 11, fontWeight: '600' }}>
+                {({ index: 'Accueil', proposals: 'Envies', map: 'Explorer', favorites: 'Agenda', profile: 'Menu' } as Record<string, string>)[route.name]}
+              </Text>
+            : null,
           // Reserve the bar inside each scene, independently of the active tab.
           // Map and settings already handle their own bottom clearance.
           sceneStyle: {
@@ -241,7 +248,7 @@ export default function TabsLayout() {
                         size={size}
                       />,
                     ),
-                  tabBarButton: (props) => renderProtectedTabButton(props, 'Créer vos propositions'),
+                  tabBarButton: (props) => renderProtectedTabButton(props, 'Créer tes propositions'),
                 }
           }
         />
@@ -284,7 +291,7 @@ export default function TabsLayout() {
                         color={isGuest ? colors.brand.textSecondary : colors.brand.ink}
                       />,
                     ),
-                  tabBarButton: (props) => renderProtectedTabButton(props, 'Accéder à votre agenda'),
+                  tabBarButton: (props) => renderProtectedTabButton(props, 'Accéder à ton agenda'),
                 }
           }
         />
@@ -292,6 +299,7 @@ export default function TabsLayout() {
           name="profile"
           options={{
             title: 'Profil',
+            tabBarAccessibilityLabel: 'Menu du compte',
             tabBarIcon: ({ focused, size }) =>
               renderTabIconSlot(
                 focused,
@@ -299,7 +307,7 @@ export default function TabsLayout() {
                   avatarUrl={profile?.avatar_url} name={profile?.display_name} unreadNotifications={unreadNotifications} />,
               ),
             tabBarButton: (props) =>
-              renderProtectedTabButton(props, 'Accéder à votre profil', () => toggleDrawer(true)),
+              renderProtectedTabButton(props, 'Accéder à ton profil', () => toggleDrawer(true)),
           }}
         />
         {/* Routes masquées du tab bar mais toujours accessibles */}
@@ -440,7 +448,7 @@ export default function TabsLayout() {
             ) : null}
             {!isProfessionnelAccount ? <DrawerLink icon="proposals" label="Mes propositions" onPress={() => {
               toggleDrawer(false);
-              if (isGuest) { openGuestGate('Créer vos propositions'); return; }
+              if (isGuest) { openGuestGate('Créer tes propositions'); return; }
               router.push('/(tabs)/proposals' as any);
             }} /> : null}
             {publishSurfaces.showMySuggestions ? (
@@ -519,7 +527,7 @@ export default function TabsLayout() {
         </View>
       </Animated.View>
 
-      {showContributionFab && !onSettings ? (
+      {showContributionFab && !onSettings && pathname !== '/proposals' ? (
         <View
           pointerEvents={drawerOpen || lumiaTourVisible ? 'none' : 'box-none'}
           style={styles.fabLayer}
@@ -588,10 +596,10 @@ const styles = StyleSheet.create({
   },
   tabIconSlot: {
     minWidth: 48,
-    height: 40,
+    height: 35,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
+    borderRadius: 18,
   },
   tabIconSlotActive: {
     backgroundColor: 'rgba(124, 181, 24, 0.18)',

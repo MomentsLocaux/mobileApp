@@ -1007,9 +1007,9 @@ export default function EventDetailScreen() {
     try {
       const outcome = await presentAddToDeviceCalendar(payload);
       if (outcome === 'saved') {
-        Toast.show({ type: 'success', text1: 'C’est noté dans votre agenda' });
+        Toast.show({ type: 'success', text1: 'C’est noté dans ton calendrier' });
       } else if (outcome === 'opened') {
-        Toast.show({ type: 'success', text1: 'Votre agenda est ouvert' });
+        Toast.show({ type: 'success', text1: 'Ton calendrier est ouvert' });
       }
     } catch (error) {
       console.warn('add to calendar', error);
@@ -1700,6 +1700,39 @@ export default function EventDetailScreen() {
           ) : null}
           </MotionReveal>
 
+          <View style={styles.actionRow}>
+            {mayShareEvent(event) && (
+              <PushButton
+                icon="share"
+                iconSize={18}
+                tone="secondary"
+                label="Partager"
+                onPress={() => void handleShare()}
+                accessibilityLabel={`Partager ${event.title}`}
+                style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
+              />
+            )}
+            <PushButton
+              icon="heart"
+              iconSize={18}
+              tone="secondary"
+              toggled={isEventHearted}
+              label="Favori"
+              disabled={heartPending}
+              onPress={() => void handleToggleHeart()}
+              accessibilityLabel={`${isEventHearted ? 'Retirer des favoris ·' : 'Ajouter aux favoris ·'} ${event.title}`}
+              style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
+            />
+          </View>
+          <PushButton
+            icon="navigation"
+            iconSize={18}
+            label="Voir l’itinéraire"
+            onPress={handleOpenNavigationOptions}
+            accessibilityLabel="Ouvrir l’itinéraire"
+            style={styles.itineraryButton}
+          />
+
           {event.description ? (
             <MotionReveal delay={Motion.stagger.content * 1.5} enabled={!seededEvent}>
               <View style={styles.descriptionBlock}>
@@ -1737,39 +1770,6 @@ export default function EventDetailScreen() {
               </View>
             </MotionReveal>
           ) : null}
-
-          <View style={styles.actionRow}>
-            {mayShareEvent(event) && (
-              <PushButton
-                icon="share"
-                iconSize={18}
-                tone="secondary"
-                label="Partager"
-                onPress={() => void handleShare()}
-                accessibilityLabel={`Partager ${event.title}`}
-                style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
-              />
-            )}
-            <PushButton
-              icon="heart"
-              iconSize={18}
-              tone="secondary"
-              toggled={isEventHearted}
-              label="Favori"
-              disabled={heartPending}
-              onPress={() => void handleToggleHeart()}
-              accessibilityLabel={`${isEventHearted ? 'Retirer des favoris ·' : 'Ajouter aux favoris ·'} ${event.title}`}
-              style={[styles.actionButton, stackActions && styles.actionButtonStacked]}
-            />
-          </View>
-          <PushButton
-            icon="navigation"
-            iconSize={18}
-            label="Voir l’itinéraire"
-            onPress={handleOpenNavigationOptions}
-            accessibilityLabel="Ouvrir l’itinéraire"
-            style={styles.itineraryButton}
-          />
 
           {practicalInfoRows.length > 0 ? (
             <MotionReveal delay={Motion.stagger.content * 3.5} enabled={!seededEvent}>
@@ -1892,7 +1892,7 @@ export default function EventDetailScreen() {
           <AdCard slotId={`detail-${event.id}`} />
 
           <EventMiniatureCarousel
-            title="Vous aimerez peut-être"
+            title="Tu aimeras peut-être"
             events={similarEvents}
             loading={similarLoading}
             onPressEvent={handlePressSimilarEvent}

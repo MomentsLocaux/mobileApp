@@ -16,6 +16,8 @@ type Props = Pick<DiscoveryEventCardProps, 'onOpen' | 'onToggleHeart'> & {
   loading: boolean;
   error: string | null;
   retry: () => void;
+  editSearch: () => void;
+  clear?: () => void;
   inset: number;
   sort: React.ReactNode;
   revision: number;
@@ -29,6 +31,8 @@ export function DiscoveryList({
   loading,
   error,
   retry,
+  editSearch,
+  clear,
   inset,
   sort,
   revision,
@@ -58,7 +62,15 @@ export function DiscoveryList({
           loading ? (
             <BrandLogoSpinner size={48} accessibilityLabel="Recherche en cours" />
           ) : !error ? (
-            <Text style={styles.message}>Aucune sortie ici. Essaie une autre date ou élargis la zone.</Text>
+            <View style={{ alignItems: 'center', paddingVertical: 28 }}>
+              <Text style={styles.title}>Aucune sortie pour cette recherche</Text>
+              <Pressable onPress={editSearch} accessibilityRole="button" style={styles.emptyAction}>
+                <Text style={styles.title}>Changer la date ou le lieu</Text>
+              </Pressable>
+              {clear && <Pressable onPress={clear} accessibilityRole="button" style={styles.emptyAction}>
+                <Text style={styles.title}>Réinitialiser la période et les catégories</Text>
+              </Pressable>}
+            </View>
           ) : null
         }
         renderItem={({ item, index }) => {
@@ -86,6 +98,7 @@ export function DiscoveryList({
 }
 
 const styles = StyleSheet.create({
+  emptyAction: { padding: 14, minHeight: 48, borderRadius: 22, backgroundColor: colors.brand.surfaceMuted, marginTop: 12 },
   root: { flex: 1, paddingHorizontal: spacing.md, backgroundColor: colors.brand.page },
   result: { gap: spacing.lg },
   row: {
