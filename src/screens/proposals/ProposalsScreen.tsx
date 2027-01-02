@@ -49,7 +49,12 @@ import { fetchProposalPool, waitForProposalCoverPrefetch } from './proposal-pool
 import { HideMomentProvider } from '@/components/search/HideMoment';
 import { useHiddenEvents } from '@/store/hiddenEventsStore';
 import { ProposalSwipeDeck } from './ProposalSwipeDeck';
-import { ProposalWizard } from './ProposalWizard';
+import { useHomeResidence } from '@/hooks/useHomeLocality';
+import { PreferencesService } from '@/services/preferences.service';
+import { getProposalCategoryLabel } from './proposal-category-display';
+import { Button } from '@/components/ui/Button';
+import { BrandMark } from '@/components/ui/BrandMark';
+import { DATE_OPTIONS, ProposalWizard } from './ProposalWizard';
 import { ProposalHistory } from './ProposalHistory';
 import { ProposalSessionEntry } from './ProposalSessionEntry';
 import { getSessionCreatedHeartEvents } from './proposal-session-history';
@@ -109,6 +114,21 @@ export default function ProposalsScreen() {
   const [historyBusyEventId, setHistoryBusyEventId] = useState<string | null>(null);
   const [historyDeleteBusy, setHistoryDeleteBusy] = useState(false);
   const [cardRevision, setCardRevision] = useState(0);
+  const [customizing, setCustomizing] = useState(false);
+  const owner = profile?.id || user?.id || session?.user?.id || '';
+  const city = profile?.city?.trim() || '';
+  const quick = phase === 'wizard' && wizardStep === 0 && !customizing;
+  const residence = useHomeResidence(quick && !preferences.anchor && !currentLocation, owner, city);
+  const [themes, setThemes] = useState<{ owner: string; slugs: string[] }>();
+  useEffect(() => {
+    if (!quick || !owner) return;
+    let active = true;
+    void PreferencesService.getMine(owner).then(data => {
+      if (active) setThemes({ owner, slugs: data.preferred_category_slugs });
+    }).catch(() => { if (active) setThemes({ owner, slugs: [] }); });
+    return () => { active = false; };
+  }, [owner, quick]);
+  useEffect(() => { setCustomizing(false); }, [owner]);
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -373,6 +393,24 @@ export default function ProposalsScreen() {
     );
   }, [deleteProposalHistory]);
 
+  const anchor = preferences.anchor ?? (residence.center && city ? { ...residence.center, label: city } : null);
+  const waitingThemes = themes?.owner !== owner;
+  const picked = categories.filter(category => preferences.categoryIds.length
+    ? preferences.categoryIds.includes(category.id)
+    : themes?.owner === owner && themes.slugs.includes(category.slug));
+  const prepare = (edit: boolean) => {
+    const snapshot = useProposalsStore.getState();
+    if (snapshot.phase !== 'wizard' || snapshot.ownerUserId !== owner) return;
+    if (anchor) setAnchor(anchor);
+    if (!preferences.categoryIds.length) setCategories(picked.map(item => item.id));
+    if (edit || !anchor || (preferences.dateWindow === 'custom' && !preferences.customStartDate)) {
+      setCustomizing(true);
+      if (!anchor) setWizardStep(1);
+      return;
+    }
+    void generatePool({ resetSession: true });
+  };
+
   if (!hasHydrated || (phase === 'deck' && hidden.user && !hidden.loaded)) {
     return (
       <GestureHandlerRootView style={styles.root}>
@@ -390,12 +428,32 @@ export default function ProposalsScreen() {
           sessions={sessions}
           activeSessionId={activeSessionId}
           onResume={resumeSession}
-          onStartNew={startNewSession}
+          onStartNew={() => { setCustomizing(false); startNewSession(); }}
           onHistory={() => showHistory()}
         />
       ) : null}
 
-      {phase === 'wizard' ? (
+      {quick ? (
+        <ScrollView contentContainerStyle={[styles.summaryContent, { flexGrow: 1, justifyContent: 'center', paddingTop: 64 }]}>
+          <BrandMark size={62} />
+          <Text style={styles.summaryTitle}>On te trouve une sortie ?</Text>
+          <View style={styles.quickCard}>
+            <Text style={styles.stateEyebrow}>TES PROPOSITIONS</Text>
+            <Text style={styles.stateTitle}>{anchor ? anchor.label + ' · ' + preferences.radiusKm + ' km'
+              : residence.pending ? 'Recherche de ta ville…' : 'Choisis un point de départ'}</Text>
+            <Text style={styles.stateSubtitle}>{preferences.dateWindow === 'custom'
+              ? [preferences.customStartDate, preferences.customEndDate].filter(Boolean).join(' → ') || 'Dates à préciser'
+              : DATE_OPTIONS.find(item => item.value === preferences.dateWindow)?.label}</Text>
+            <Text style={styles.stateSubtitle}>{waitingThemes ? "Chargement de tes envies…" : !picked.length || picked.length === categories.length
+              ? 'Toutes les catégories' : picked.map(getProposalCategoryLabel).join(' · ')}</Text>
+          </View>
+          <Button title={anchor ? 'C’est parti !' : 'Choisir un lieu'} fullWidth
+            disabled={Boolean(owner && (!hidden.loaded || waitingThemes || residence.pending))}
+            onPress={() => prepare(false)} />
+          <Button title="Modifier mes critères" variant="ghost" fullWidth onPress={() => prepare(true)} />
+          {!!sessions.length && <Button title="Mes sélections" variant="ghost" onPress={showEntry} />}
+        </ScrollView>
+      ) : phase === 'wizard' ? (
         <ProposalWizard
           step={wizardStep}
           preferences={preferences}
@@ -411,7 +469,7 @@ export default function ProposalsScreen() {
           onDateWindowChange={setDateWindow}
           onCustomDateChange={setCustomDateRange}
           onGenerate={() => void generatePool({ resetSession: true })}
-          onExit={showEntry}
+          onExit={() => setCustomizing(false)}
         />
       ) : null}
 
@@ -457,7 +515,7 @@ export default function ProposalsScreen() {
           onDigest={digestId ? () => router.push(`/notifications/digest?id=${digestId}` as never) : undefined}
           likedEvents={likedEvents}
           onMore={() => void generatePool({ resetSession: false })}
-          onEdit={editPreferences}
+          onEdit={() => { setCustomizing(true); editPreferences(); }}
           onFavorites={() => router.push('/(tabs)/favorites' as any)}
           onHistory={() => showHistory()}
           onOpenDetails={openEventDetails}
@@ -549,7 +607,7 @@ function ProposalEmptyState({
       <View style={styles.emptyIcon}>
         {error ? <RefreshCw size={42} color={colors.brand.secondary} /> : <LocationIcon size={42} color={colors.brand.secondary} />}
       </View>
-      <Text style={styles.stateTitle}>{error ? 'La recherche a été interrompue' : 'Pas encore de match ici'}</Text>
+      <Text style={styles.stateTitle}>{error ? 'La recherche a été interrompue' : 'On élargit un peu tes envies ?'}</Text>
       <Text style={styles.stateSubtitle}>
         {error || `Aucun événement ne correspond à tous tes critères dans un rayon de ${radiusKm} km.`}
       </Text>
@@ -621,7 +679,7 @@ function ProposalSummary({
         contentContainerStyle={[styles.summaryContent, { paddingTop: insets.top + spacing.lg }]}
       >
         <View style={styles.summaryIcon}><Sparkles size={28} color={colors.brand.primary} /></View>
-        <Text style={styles.stateEyebrow}>DECK TERMINÉ</Text>
+        <Text style={styles.stateEyebrow}>TU AS FAIT LE TOUR !</Text>
         <Text style={styles.summaryTitle}>
           {likedEvents.length > 0
             ? `${likedEvents.length} coup${likedEvents.length > 1 ? 's' : ''} de cœur`
@@ -689,7 +747,7 @@ function ProposalSummary({
         )}
         <TouchableOpacity style={styles.primaryAction} onPress={onMore}>
           <RefreshCw size={18} color={colors.brand.primary} />
-          <Text style={styles.primaryActionText}>Encore 20</Text>
+          <Text style={styles.primaryActionText}>Découvrir 20 autres sorties</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.secondaryAction} onPress={onEdit}>
           <SlidersHorizontal size={18} color={colors.brand.text} />
@@ -724,6 +782,7 @@ const styles = StyleSheet.create({
   primaryActionText: { ...typography.bodyBold, color: colors.brand.primary },
   secondaryAction: { minHeight: 52, width: '100%', maxWidth: 440, marginTop: spacing.sm, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: borderRadius.full, borderWidth: 1, borderColor: '#475569' },
   secondaryActionText: { ...typography.label, color: colors.brand.text },
+  quickCard: { width: '100%', backgroundColor: colors.brand.surface, borderRadius: 24, padding: 22, marginVertical: 24, alignItems: 'center' },
   summaryRoot: { flex: 1 },
   summaryContent: { alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 120 },
   summaryIcon: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md, backgroundColor: colors.brand.secondary },

@@ -126,6 +126,7 @@ export default function OnboardingScreen() {
   const [stepIndex, setStepIndex] = useState(0);
   const stepDirection = useSharedValue(1);
   const [displayName, setDisplayName] = useState(fallbackDisplayName);
+  const [showDetails, setShowDetails] = useState(false);
   const demographicsEdited = useRef(false);
   const [demographics, setDemographics] = useState<Demographics>(EMPTY_DEMOGRAPHICS);
 
@@ -714,7 +715,7 @@ export default function OnboardingScreen() {
     : stepId === 'messaging' ? 'Choisir mes alertes'
     : stepId === 'push_policy' ? 'Régler mon rythme'
     : stepId === 'permissions' && !canCreate && !isProfessionnel ? 'Vérifier mes choix'
-    : stepId === 'review' ? (isLastStep ? 'Découvrir mon accueil' : 'Enregistrer mon profil')
+    : stepId === 'review' ? (isLastStep ? 'Terminer ma configuration' : 'Enregistrer mon profil')
     : stepId === 'mode_hint' ? 'Voir les moments'
     : stepId === 'tiers' ? 'Voir l’offre Éclaireur'
     : stepId === 'eclairer' ? 'Choisir l’offre annuelle' : 'Continuer';
@@ -861,7 +862,12 @@ export default function OnboardingScreen() {
               onPressPhoto={chooseAvatarPhoto}
               photoBusy={uploadTarget === 'avatar'}
             />
-            <DemographicFields heading="Un peu plus sur toi" value={demographics} onChange={value => { demographicsEdited.current = true; setDemographics(value); }} />
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showDetails }}
+              style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => setShowDetails(value => !value)}>
+              <Text style={styles.label}>{showDetails ? 'Réduire les détails' : '+ Âge et foyer · facultatif'}</Text>
+            </TouchableOpacity>
+            {showDetails && <DemographicFields heading="Un peu plus sur toi" value={demographics}
+              onChange={value => { demographicsEdited.current = true; setDemographics(value); }} />}
 
             {features.diffuseur ? (
               <View style={styles.inputGroup}>

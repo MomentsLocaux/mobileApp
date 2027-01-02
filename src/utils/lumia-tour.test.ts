@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tourStillFrame, buildLumiaTourSteps, tourPanelBounds, LUMIA_TOUR_TARGET_RADIUS } from '../constants/lumiaTour';
+import { expressTour, tourStillFrame, buildLumiaTourSteps, tourPanelBounds, LUMIA_TOUR_TARGET_RADIUS } from '../constants/lumiaTour';
 
 test('the tour only visits enabled tabs, header actions and dashboard controls', () => {
   for (const isProfessionnel of [false, true]) {
@@ -69,4 +69,13 @@ test('reduced motion keeps the drawer, profile and hidden event visible before t
   assert.ok(tourStillFrame('favorites') >= 840 && tourStillFrame('favorites') < 3100);
   assert.ok(tourStillFrame('hideEvent') >= 1290 && tourStillFrame('hideEvent') < 2360);
   assert.ok(tourStillFrame('searchViews') >= 2690);
+});
+
+test('express tour reuses five demonstrations and respects disabled features', () => {
+  const full = buildLumiaTourSteps({ isProfessionnel: false, dashboard: true, lumiaChat: true });
+  assert.deepEqual(expressTour(full).map(s => s.id), ['welcome', 'home', 'searchViews', 'like', 'agendaMoments', 'headerChat']);
+  assert.match(expressTour(full)[3].body, /masquer/);
+  assert.equal(full.length, 17);
+  const pro = buildLumiaTourSteps({ isProfessionnel: true, dashboard: false, lumiaChat: false });
+  assert.deepEqual(expressTour(pro).map(s => s.id), ['welcome', 'home', 'searchViews']);
 });

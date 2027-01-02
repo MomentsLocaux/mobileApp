@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackIcon } from '@/components/ui/ActionIcons';
 import { Button } from '@/components/ui/Button';
-import type { LumiaTourStep } from '@/constants/lumiaTour';
+import { expressTour, type LumiaTourStep } from '@/constants/lumiaTour';
 import { LUMIA_NAME, LUMIA_TOUR_LOCAL } from '@/constants/lumia';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors, typography } from '@/constants/theme';
@@ -36,18 +36,20 @@ export function LumiaTourOverlay(props: Props) {
   return props.visible && props.steps.length ? <Visit {...props} /> : null;
 }
 
-function Visit({ steps, avatarUrl, city, name, onDismiss, onStepChange }: Props) {
+function Visit({ steps: full, avatarUrl, city, name, onDismiss, onStepChange }: Props) {
   const insets = useSafeAreaInsets();
+  const [express, setExpress] = useState(false);
+  const steps = React.useMemo(() => express ? expressTour(full) : full, [express, full]);
   const [index, setIndex] = useState(0);
   const [replay, setReplay] = useState(0);
   const [exit, setExit] = useState<'done' | 'skipped' | null>(null);
   const still = useReduceMotion(true);
   const { height, width, fontScale } = useWindowDimensions();
   const step = steps[Math.min(index, steps.length - 1)];
-  const last = step.id === 'closing';
+  const last = step.id === 'closing' || (express && index === steps.length - 1);
   const [enter] = useState(() => new Animated.Value(1));
 
-  const current = exit ? steps[steps.length - 1] : step;
+  const current = exit ? full[full.length - 1] : step;
   useEffect(() => {
     onStepChange?.(current);
   }, [current, onStepChange]);
@@ -67,7 +69,7 @@ function Visit({ steps, avatarUrl, city, name, onDismiss, onStepChange }: Props)
   }, [enter, step.id, still]);
 
   const available = height - insets.top - insets.bottom - 24;
-  const dashboard = steps.some(item => item.id === 'widgets');
+  const dashboard = full.some(item => item.id === 'widgets');
   const chat = steps.some(item => item.id === 'headerChat');
   const portrait = step.id === 'welcome';
   const [expanding, setExpanding] = useState(false);
@@ -90,7 +92,7 @@ function Visit({ steps, avatarUrl, city, name, onDismiss, onStepChange }: Props)
   const next = () => {
     haptics.selection();
     if (!last) setIndex(index + 1);
-    else if (still) setExit('done');
+    else if (still || express) setExit('done');
     else setExpanding(true);
   };
 
@@ -112,31 +114,31 @@ function Visit({ steps, avatarUrl, city, name, onDismiss, onStepChange }: Props)
             <View style={styles.panel}>
               <View style={[styles.row, { minHeight: 44 }]}>
                 <Text style={styles.name}>Tour de {LUMIA_NAME}</Text>
-                <Text style={styles.progress}>{Math.min(index + 1, steps.length)} / {steps.length}</Text>
-                {!last && <Pressable onPress={skip} accessibilityRole="button"
+                {!portrait && <Text style={styles.progress}>{express ? index : index + 1} / {steps.length - (express ? 1 : 0)}</Text>}
+                {!last && !portrait && <Pressable onPress={skip} accessibilityRole="button"
                   accessibilityLabel="Passer le tour Lumia" style={styles.link}>
                   <Text style={styles.label}>Passer</Text>
                 </Pressable>}
               </View>
-              <View style={styles.track}>
-                {steps.map((item, n) => <View key={item.id} style={[styles.segment, n <= index && styles.active]} />)}
-              </View>
+              {!portrait && <View style={styles.track}>
+                {steps.map((item, n) => express && !n ? null : <View key={item.id} style={[styles.segment, n <= index && styles.active]} />)}
+              </View>}
               <ScrollView key={step.id} style={styles.scroll} contentContainerStyle={styles.message}>
                 <Animated.View style={{ opacity: enter, transform: [{ translateY: enter.interpolate({
                   inputRange: [0, 1], outputRange: [14, 0],
                 }) }] }}>
                   {portrait && <View style={styles.orbit}>
-                    <TourOrbit portrait still={still} size={Math.min(stage, width - 58, 340)} />
+                    <TourOrbit portrait still={still} size={Math.min(stage - 40, width - 58, compact ? 145 : 262)} />
                   </View>}
                   {!portrait && (
                     <>
                       <TourDemo key={String(still) + replay} id={step.id} still={still}
                         height={stage} width={Math.min(width - insets.left - insets.right - 32, 390)}
-                        personal={steps.some(item => item.id === "proposals")} dashboard={dashboard} chat={chat} avatarUrl={avatarUrl} name={name} />
+                        personal={full.some(item => item.id === "proposals")} dashboard={dashboard} chat={chat} avatarUrl={avatarUrl} name={name} />
                       <View style={styles.row}>
                         <Image source={LUMIA_TOUR_LOCAL} style={styles.avatar} accessible={false} />
                         <Text style={styles.example}>Exemple</Text>
-                        {!still && !last && <Pressable style={styles.link} accessibilityRole="button"
+                        {!still && (!last || express) && <Pressable style={styles.link} accessibilityRole="button"
                           onPress={() => setReplay(n => n + 1)}>
                           <Text style={styles.label}>Revoir le geste</Text>
                         </Pressable>}
@@ -149,16 +151,20 @@ function Visit({ steps, avatarUrl, city, name, onDismiss, onStepChange }: Props)
                   </View>
                 </Animated.View>
               </ScrollView>
-              <View style={styles.row}>
+              {portrait ? <View style={{ gap: 6 }}>
+                <Button title="Visite express" onPress={() => { setExpress(true); next(); }} fullWidth />
+                <Button title="Tour complet" variant="outline" onPress={() => { setExpress(false); next(); }} fullWidth />
+                <Button title="Explorer directement" variant="ghost" onPress={skip} fullWidth />
+              </View> : <View style={styles.row}>
                 {index > 0 && <Pressable onPress={() => setIndex(index - 1)} accessibilityRole="button"
                   accessibilityLabel="Étape précédente" style={styles.previous}>
                   <BackIcon size={22} color={colors.brand.ink} />
                 </Pressable>}
                 <View style={styles.next}>
-                  <Button title={last ? 'Découvrir mon accueil' : index ? 'Suivant' : 'Commencer'}
+                  <Button title={last ? 'Découvrir mon accueil' : 'Suivant'}
                     onPress={next} fullWidth size="md" />
                 </View>
-              </View>
+              </View>}
             </View>
           </Animated.View>
         )}

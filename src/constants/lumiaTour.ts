@@ -116,7 +116,7 @@ export function buildLumiaTourSteps({ isProfessionnel, lumiaChat, dashboard }: B
     {
       id: 'welcome',
       title: 'Je suis Lumia !',
-      body: 'On fait le tour ensemble ? Je te montre les gestes utiles. Les exemples ne changent rien à ton compte.',
+      body: 'Je te montre les gestes essentiels ou toute l’app, à ton rythme. Les exemples ne changent rien à ton compte.',
     },
     {
       id: 'home',
@@ -225,4 +225,15 @@ export function tourPanelBounds(
   return above > below
     ? { top, bottom: height - target.y + 12 }
     : { top: target.y + target.height + 12, bottom };
+}
+
+/** Keep the same production scenes and honour account capabilities. */
+export function expressTour(steps: LumiaTourStep[]): LumiaTourStep[] {
+  const essential = new Set<LumiaTourStepId>(['welcome', 'home', 'searchViews', 'like', 'agendaMoments', 'headerChat']);
+  return steps.filter(step => essential.has(step.id)).map(step => {
+    if (step.id === 'like') return { ...step, body: 'Le cœur enregistre la sortie et montre ton intérêt aux membres. Pour la masquer, maintiens la photo.' };
+    if (step.id === 'home' && steps.some(item => item.id === 'widgets'))
+      return { ...step, body: 'Explore les nouveautés près de toi. Maintiens un widget pour le déplacer ou le retirer.' };
+    return step;
+  });
 }

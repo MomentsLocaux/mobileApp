@@ -50,7 +50,7 @@ type Props = {
 };
 
 const RADII: ProposalRadiusKm[] = [5, 10, 25, 50];
-const DATE_OPTIONS: { value: ProposalDateWindow; label: string; detail: string }[] = [
+export const DATE_OPTIONS: { value: ProposalDateWindow; label: string; detail: string }[] = [
   { value: 'today', label: "Aujourd'hui", detail: 'Pour une sortie maintenant' },
   { value: 'weekend', label: 'Ce week-end', detail: 'Samedi et dimanche' },
   { value: '7_days', label: '7 prochains jours', detail: 'Un peu de spontanéité' },
